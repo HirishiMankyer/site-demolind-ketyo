@@ -20,7 +20,12 @@ export default function Presenca() {
   useEffect(() => {
     const sb = clienteNavegador();
     if (!sb) return;
-    const enviar = () => { if (document.visibilityState !== 'hidden') sb.rpc('marcar_presenca', { p_local: localDe(path) }); };
+    const enviar = async () => {
+      if (document.visibilityState === 'hidden') return;
+      const { error } = await sb.rpc('marcar_presenca', { p_local: localDe(path) });
+      if (error) console.error('presença:', error.message);
+      else window.dispatchEvent(new Event('dk-presenca'));
+    };
     const t0 = setTimeout(enviar, 400); // dá tempo da página definir o local
     const t = setInterval(enviar, 60000);
     document.addEventListener('visibilitychange', enviar);
