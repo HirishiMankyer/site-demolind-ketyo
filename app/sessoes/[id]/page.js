@@ -1,0 +1,36 @@
+import { notFound } from 'next/navigation';
+import SessaoAoVivo from '../../../components/sessao/SessaoAoVivo';
+import DefinirLocal from '../../../components/DefinirLocal';
+import { clienteServidor } from '../../../lib/supabase/server';
+import { wikiDoViewer } from '../../../lib/publico';
+import { capitulosRecentes, membrosMapa, termosDaWiki, jogadoresComProtagonistas } from '../../../lib/sessoes';
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const sb = await clienteServidor();
+  if (!sb || !/^\d+$/.test(id)) return {};
+  const { data } = await sb.from('capitulos').select('rpg, numero, titulo').eq('id', id).maybeSingle();
+  return data ? { title: `${data.rpg} · Capítulo ${data.numero}` } : {};
+}
+
+export default async function Capitulo({ params }) {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
+  const sb = await clienteServidor();
+  if (!sb) notFound();
+  const { data: cap } = await sb.from('capitulos').select('*').eq('id', id).maybeSingle();
+  if (!cap) notFound();
+  const [{ data: msgs }, { v, w, narrador }, recentes, membros] = await Promise.all([
+    sb.from('mensagens').select('*').eq('capitulo', cap.id).order('id').limit(5000),
+    wikiDoViewer(), capitulosRecentes(), membrosMapa()
+  ]);
+  const { termos, ocultas } = termosDaWiki(w);
+  const viewer = v ? { id: v.id, nome: v.perfil.nome, cargo: v.perfil.cargo } : null;
+  return (
+    <>
+      <DefinirLocal texto={`na sessão · ${cap.rpg} cap. ${cap.numero}`} />
+      <SessaoAoVivo capInicial={cap} msgsIniciais={msgs || []} viewer={viewer} membros={membros} termos={termos} ocultas={ocultas}
+        recentes={recentes} jogadoresDisp={narrador ? await jogadoresComProtagonistas() : []} />
+    </>
+  );
+}
