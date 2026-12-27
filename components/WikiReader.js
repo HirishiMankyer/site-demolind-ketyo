@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Blocks, anchor } from './Blocks';
+import { secoesDe, segundosMinimos } from '../lib/secoes';
 
 
 function weight(b) {
@@ -25,7 +26,7 @@ function paginate(blocks, BUDGET) {
 
 const sheetText = (s) => s.map((b) => b.text || '').join(' ').toLowerCase();
 
-export default function WikiReader({ slug, blocks, previews }) {
+export default function WikiReader({ slug, blocks, previews, leitura }) {
   const [mode, setMode] = useState('pagina');
   const [two, setTwo] = useState(true);
   const [idx, setIdx] = useState(0);
@@ -35,6 +36,68 @@ export default function WikiReader({ slug, blocks, previews }) {
   const sheets = useMemo(() => paginate(blocks, two ? 1150 : 1700), [blocks, two]); // caracteres aproximados por página
   const toc = useMemo(() => blocks.filter((b) => b.kind === 'h1').map((b) => ({ text: b.text, id: anchor(b.text), sheet: sheets.findIndex((s) => s.includes(b)) })), [blocks, sheets]);
   const step = two ? 2 : 1;
+
+  // ---------- progresso de leitura (só para quem entrou na conta) ----------
+  const art = useRef(null);
+  const { lista: secs, deBloco } = useMemo(() => secoesDe(blocks), [blocks]);
+  const blocoSec = useMemo(() => new Map(blocks.map((b, i) => [b, deBloco[i]])), [blocks, deBloco]);
+  const [lidas, setLidas] = useState(() => new Set(leitura?.lidas || []));
+  const vis = useRef(() => []);
+  vis.current = () => {
+    if (mode === 'livro') {
+      const ids = new Set();
+      for (const sh of sheets.slice(start, start + step)) for (const b of sh) { const id = blocoSec.get(b); if (id) ids.add(id); }
+      return [...ids];
+    }
+    const el = art.current; if (!el) return [];
+    const H = window.innerHeight, heads = [...el.querySelectorAll('.dk-h1')];
+    const box = el.getBoundingClientRect();
+    const tops = []; let h = 0;
+    for (const sc of secs) tops.push(sc.id === '_inicio' ? box.top : (heads[h++]?.getBoundingClientRect().top ?? box.bottom));
+    return secs.filter((sc, i) => { const top = tops[i], bot = i + 1 < tops.length ? tops[i + 1] : box.bottom; return top < H * 0.85 && bot > H * 0.15; }).map((sc) => sc.id);
+  };
+  useEffect(() => {
+    if (!leitura?.ativo || !secs.length) return;
+    const tempo = {}; let pendente = 0, novas = false, ultima = null, ativoEm = Date.now();
+    const lidasAgora = new Set(leitura.lidas || []);
+    const mexeu = () => { ativoEm = Date.now(); };
+    const evs = ['scroll', 'mousemove', 'keydown', 'touchstart', 'wheel', 'click'];
+    evs.forEach((e) => window.addEventListener(e, mexeu, { passive: true }));
+    const enviar = (fim) => {
+      if (!pendente && !novas) return;
+      const body = JSON.stringify({ slug, versao: leitura.versao, secoes: [...lidasAgora], total: secs.length, ultima, segundos: pendente });
+      pendente = 0; novas = false;
+      fetch('/api/leitura', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: !!fim }).catch(() => {});
+    };
+    const tick = setInterval(() => {
+      if (document.visibilityState !== 'visible' || Date.now() - ativoEm > 120000) return;
+      const ids = vis.current();
+      if (!ids.length) return;
+      pendente += 1; ultima = ids[0];
+      for (const id of ids) {
+        tempo[id] = (tempo[id] || 0) + 1 / ids.length * Math.min(ids.length, 2);
+        const sc = secs.find((x) => x.id === id);
+        if (sc && !lidasAgora.has(id) && tempo[id] >= segundosMinimos(sc)) { lidasAgora.add(id); novas = true; setLidas(new Set(lidasAgora)); }
+      }
+      if (novas) enviar();
+    }, 1000);
+    const envio = setInterval(() => enviar(), 20000);
+    const sair = () => { if (document.visibilityState === 'hidden') enviar(true); };
+    document.addEventListener('visibilitychange', sair);
+    const fechar = () => enviar(true);
+    window.addEventListener('pagehide', fechar);
+    return () => { clearInterval(tick); clearInterval(envio); document.removeEventListener('visibilitychange', sair); window.removeEventListener('pagehide', fechar); evs.forEach((e) => window.removeEventListener(e, mexeu)); enviar(true); };
+  }, [leitura?.ativo, leitura?.versao, slug, secs]);
+  const pct = secs.length ? Math.round((secs.filter((x) => lidas.has(x.id)).length / secs.length) * 100) : 0;
+  const continuar = () => {
+    const alvo = secs.find((x) => !lidas.has(x.id));
+    if (!alvo) return;
+    if (mode === 'livro') { const i = blocks.findIndex((b, k) => deBloco[k] === alvo.id); go(sheets.findIndex((sh) => sh.includes(blocks[i]))); return; }
+    if (alvo.id === '_inicio') { art.current?.scrollIntoView({ behavior: 'smooth' }); return; }
+    const heads = [...(art.current?.querySelectorAll('.dk-h1') || [])];
+    const n = secs.filter((x) => x.id !== '_inicio').findIndex((x) => x.id === alvo.id);
+    heads[n]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   useEffect(() => {
     try {
@@ -81,9 +144,16 @@ export default function WikiReader({ slug, blocks, previews }) {
         <input id="busca-pagina" className="search" style={{ width: 200 }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && findQ()} placeholder="Ex.: Preceito" />
         <button className="btn" onClick={findQ}>Buscar</button>
       </div>
+      {leitura?.ativo && secs.length > 0 && (
+        <div className="progresso" title="Seu progresso de leitura nesta página fica salvo na sua conta.">
+          <div className="barra"><span style={{ width: pct + '%' }} /></div>
+          <span className="small">{pct === 100 ? 'Lida inteira' : `Você leu ${pct}%`}</span>
+          {pct > 0 && pct < 100 && <button className="btn" onClick={continuar}>Continuar de onde parei</button>}
+        </div>
+      )}
 
       {mode === 'pagina' ? (
-        <article><Blocks blocks={blocks} q={q} /></article>
+        <article ref={art}><Blocks blocks={blocks} q={q} /></article>
       ) : (
         <div className="layout">
           <nav className="side tree small" aria-label="Sumário">

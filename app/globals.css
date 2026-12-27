@@ -131,3 +131,20 @@ body.com-membros .wrap { margin-right: 280px; }
 [data-theme='dark'] .aviso-equipe { background: rgba(180,83,9,.14); color: #f3c48f; border-color: rgba(240,196,138,.35); }
 .painel-equipe { margin-top: 22px; }
 .painel-equipe summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+
+/* ---------- etapa 3 ---------- */
+.progresso { display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; flex-wrap: wrap; }
+.progresso .barra { width: 160px; height: 6px; border-radius: 99px; background: var(--surf2); overflow: hidden; border: 1px solid var(--border); }
+.progresso .barra span { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.marca { font-size: 11px; margin-left: 5px; }
+.marca.inteira { color: #16a34a; } .marca.parcial { color: #d97706; } .marca.atualizada { color: #7c3aed; }
+.sino { position: relative; }
+.sino .qtd { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; border-radius: 99px; background: #dc2626; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+.avisos-pop { position: absolute; right: 0; top: 42px; width: 340px; max-width: 92vw; max-height: 70vh; overflow-y: auto; background: var(--surf); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.16); z-index: 45; }
+.aviso { display: block; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.aviso:hover { background: var(--surf2); }
+.aviso.nova { border-left: 3px solid var(--accent); }
+.aviso .t { font-weight: 600; } .aviso .d { color: var(--mute); font-size: 12px; margin-top: 2px; }
+.sessao { display: flex; gap: 14px; align-items: flex-start; }
+.sessao .dia { min-width: 62px; text-align: center; border-radius: 10px; background: var(--accentBg); color: var(--accent); padding: 6px 4px; font-weight: 700; line-height: 1.2; }
+.sessao .dia small { display: block; font-weight: 500; font-size: 11px; }

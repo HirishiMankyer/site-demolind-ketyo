@@ -4,10 +4,11 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import MembrosPanel from './MembrosPanel';
+import Sino from './Sino';
 import { sair } from '../app/acoes/auth';
 import { salvarTema } from '../app/acoes/conta';
 
-export default function Topbar({ viewer, loginLigado }) {
+export default function Topbar({ viewer, loginLigado, naoLidas }) {
   const path = usePathname() || '/';
   const [dark, setDark] = useState(false);
   const [membros, setMembros] = useState(false);
@@ -44,12 +45,14 @@ export default function Topbar({ viewer, loginLigado }) {
         <div className="spacer" />
         {loginLigado && <button className="btn" onClick={alternarMembros} aria-pressed={membros}>On-line</button>}
         <button className="btn" onClick={toggle} aria-pressed={dark}>{dark ? 'Tema claro' : 'Tema escuro'}</button>
+        {viewer && <Sino inicial={naoLidas} />}
         {loginLigado && (viewer ? (
           <details className="conta-menu">
             <summary><Avatar perfil={viewer} /><span>{viewer.nome}</span></summary>
             <div className="pop">
               <Link href={`/membros/${viewer.id}`}>Meu perfil</Link>
               <Link href="/conta">Minha conta</Link>
+              <Link href="/notificacoes">Notificações</Link>
               {equipe && <Link href="/equipe">Painel da equipe</Link>}
               <form action={sair}><button type="submit" style={{ width: '100%' }}>Sair</button></form>
             </div>

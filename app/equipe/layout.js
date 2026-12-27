@@ -14,6 +14,8 @@ export default async function EquipeLayout({ children }) {
         <h1 style={{ fontSize: 24, margin: 0, marginRight: 12 }}>Painel da equipe</h1>
         <Link className="btn" href="/equipe/membros">Membros</Link>
         <Link className="btn" href="/equipe/wikis">Wikis</Link>
+        <Link className="btn" href="/equipe/leitura">Leitura</Link>
+        <Link className="btn" href="/equipe/visitas">Visualizações</Link>
       </div>
       {children}
     </div>
