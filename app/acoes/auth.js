@@ -22,8 +22,9 @@ async function origem() {
 export async function entrar(_, form) {
   const sb = await clienteServidor();
   if (!sb) return { erro: 'O login ainda não foi configurado no site.' };
-  const { error } = await sb.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('senha')) });
+  const { data, error } = await sb.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('senha')) });
   if (error) return { erro: erroPt(error.message) };
+  if (!data.session) return { erro: 'O Supabase não devolveu a sessão. Confira se "Confirm email" está desligado.' };
   const para = String(form.get('para') || '/');
   redirect(para.startsWith('/') && !para.startsWith('//') ? para : '/');
 }
