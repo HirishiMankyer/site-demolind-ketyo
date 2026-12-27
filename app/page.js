@@ -2,9 +2,11 @@ import Link from 'next/link';
 import { loadWiki, pageFolder } from '../lib/wiki';
 import { dataValor, dataCurta } from '../lib/datas';
 import WikiSearch from '../components/WikiSearch';
+import { getViewer } from '../lib/viewer';
+import { supabaseLigado } from '../lib/supabase/env';
 
 export default async function Home() {
-  const w = await loadWiki();
+  const [w, v] = await Promise.all([loadWiki('publico'), getViewer()]);
   const recentes = [...w.pages].sort((a, b) => dataValor(b.atualizada || b.postada) - dataValor(a.atualizada || a.postada)).slice(0, 8);
   const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, folder: pageFolder(p, w.conf).replace('/', ' › ') }));
   const sec = (title, a, b) => <h2 className="dk-h1" style={{ background: a, borderLeftColor: b, marginTop: 0 }}>{title}</h2>;
@@ -31,7 +33,7 @@ export default async function Home() {
             ))}
           </div>
           {sec('PRÓXIMAS SESSÕES', '#002b80', '#001a4d')}
-          <div className="card small muted" style={{ marginBottom: 24 }}>A agenda das sessões entra junto com o cadastro e as notificações (etapa 3).</div>
+          <div className="card small muted" style={{ marginBottom: 24 }}>A agenda das sessões entra junto com as notificações (etapa 3).</div>
         </main>
         <aside style={{ flex: '1 1 260px', maxWidth: 340, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card">
@@ -43,7 +45,11 @@ export default async function Home() {
               })}
             </div>
           </div>
-          <div className="card small muted" style={{ lineHeight: 1.6 }}>Progresso de leitura, membros on-line e notificações aparecem quando o login estiver no ar (etapas 2 e 3).</div>
+          {supabaseLigado && (v ? (
+            <div className="card small" style={{ lineHeight: 1.6 }}>Olá, <b>{v.perfil.nome}</b>! <Link className="wl" href="/conta">Sua conta</Link> · <Link className="wl" href="/membros">Membros</Link><div className="muted" style={{ marginTop: 6 }}>Progresso de leitura e notificações chegam na etapa 3.</div></div>
+          ) : (
+            <div className="card small" style={{ lineHeight: 1.6 }}><b>Faça parte</b><div className="muted" style={{ margin: '4px 0 10px' }}>Crie uma conta para ter perfil, aparecer na lista de on-line e, em breve, acompanhar sua leitura.</div><div className="row"><Link className="btn primary" href="/cadastrar">Criar conta</Link><Link className="btn" href="/entrar">Entrar</Link></div></div>
+          ))}
         </aside>
       </div>
     </div>

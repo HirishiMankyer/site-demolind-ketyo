@@ -9,17 +9,27 @@ Site Oficial da Light Novel/RPG Demolind Ketyo.
 - Links automáticos: toda vez que o nome de outra página aparece no texto (mesmas maiúsculas e acentos, ou no plural), vira link.
 - Modo página e modo livro (uma ou duas páginas), busca dentro da página, prévia ao passar o mouse, tema claro e escuro.
 
-### Como atualizar uma wiki (por enquanto)
+### Como atualizar uma wiki
 
-1. No GitHub, abra a pasta `content/wiki`.
-2. Clique em **Add file › Upload files** e envie o `.docx` com o mesmo nome do arquivo antigo.
-3. Confirme em **Commit changes**. O Vercel publica a nova versão sozinho em um ou dois minutos.
+Pelo site (recomendado): entre com a conta da equipe, abra a página e use **Equipe › Enviar nova versão**. Cada envio vira uma versão numerada no histórico, pode ir como rascunho e pode ser restaurada depois.
 
-O histórico de versões de cada arquivo fica no próprio GitHub. O botão "Enviar nova versão" dentro do site chega na etapa 2, junto com o login.
+Pelo GitHub: trocar o `.docx` em `content/wiki` também funciona para páginas que ainda não receberam versões pelo site.
+
+**Atenção:** este repositório é público. Wikis ocultas (anti-spoiler) e rascunhos devem ser enviados **só pelo site** (Painel da equipe › Wikis › Criar página nova), nunca pelo GitHub.
 
 ### Pastas e apelidos
 
 `content/categorias.json` define as pastas da árvore, para onde vai cada categoria e os apelidos (nomes antigos) de cada página.
+
+## Etapa 2 — Contas e equipe
+
+- Cadastro com Nome, E-mail e Senha; recuperação de senha por e-mail. A primeira conta criada vira Narrador; as demais entram como Leitor.
+- Perfis (foto, descrição, apelidos, idade; protagonistas e tempo no RPG definidos pelo Narrador).
+- Cargos: só o Narrador muda para Jogador ou Editor. Editores corrigem e travam nomes.
+- Wikis: estados Publicada / Oculta / Rascunho, nova versão, histórico, restaurar e apelidos.
+- Lista de membros on-line (botão "On-line"), com modo invisível e local oculto.
+- Banco: `supabase/etapa-2.sql` (rodar uma vez no SQL Editor do Supabase).
+- Variáveis no Vercel: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`.
 
 ## Rodar no computador
 

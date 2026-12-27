@@ -14,7 +14,7 @@ export function Runs({ runs, q, hideLinks }) {
     let el = mark(r.t, q);
     if (r.b) el = <strong>{el}</strong>;
     if (r.i) el = <em>{el}</em>;
-    if (r.link && !hideLinks) return <Link key={i} href={`/wiki/${r.link}`} className="wl" data-slug={r.link}>{el}</Link>;
+    if (r.link && !hideLinks) return <Link key={i} href={`/wiki/${r.link}`} className={r.oculta ? 'wl oculta' : 'wl'} data-slug={r.link} title={r.oculta ? 'Wiki oculta: só a equipe vê este link' : undefined}>{el}</Link>;
     return <span key={i}>{el}</span>;
   });
 }

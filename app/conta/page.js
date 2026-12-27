@@ -1,0 +1,61 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import FormAcao from '../../components/FormAcao';
+import FotoPerfil from '../../components/FotoPerfil';
+import AvisoNome from '../../components/AvisoNome';
+import { salvarPerfil, salvarPrivacidade } from '../acoes/conta';
+import { redefinirSenha } from '../acoes/auth';
+import { getViewer, CARGOS } from '../../lib/viewer';
+import { clienteServidor } from '../../lib/supabase/server';
+
+export const metadata = { title: 'Minha conta' };
+
+export default async function Conta({ searchParams }) {
+  const v = await getViewer();
+  if (!v) redirect('/entrar?para=/conta');
+  const sp = await searchParams;
+  const sb = await clienteServidor();
+  const [{ data: pres }, { data: avisos }] = await Promise.all([
+    sb.from('presenca').select('invisivel, ocultar_local').eq('id', v.id).single(),
+    sb.from('nomes_alterados').select('nome_anterior, nome_novo, em').eq('perfil', v.id).eq('visto', false).order('em', { ascending: false })
+  ]);
+  const p = v.perfil;
+  return (
+    <div className="wrap" style={{ maxWidth: 760 }}>
+      <h1 style={{ fontSize: 26, margin: '0 0 4px' }}>Minha conta</h1>
+      <p className="small muted" style={{ marginTop: 0 }}>{v.email} · <span className="tag cargo">{CARGOS[p.cargo]}</span> · <Link className="wl" href={`/membros/${v.id}`}>ver meu perfil</Link></p>
+      {sp?.novo && <div className="msg ok" style={{ marginBottom: 14 }}>Conta criada! Complete seu perfil quando quiser.</div>}
+      <AvisoNome avisos={avisos || []} />
+
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Perfil</h2>
+        <div style={{ marginBottom: 16 }}><FotoPerfil perfil={p} /></div>
+        <FormAcao acao={salvarPerfil} botao="Salvar perfil">
+          <label>Nome{p.nome_travado && <span className="small muted"> — travado pela equipe</span>}
+            <input className="input" name="nome" defaultValue={p.nome} disabled={p.nome_travado} minLength={2} maxLength={40} />
+          </label>
+          <label>Apelidos (separados por vírgula)<input className="input" name="apelidos" defaultValue={(p.apelidos || []).join(', ')} /></label>
+          <label>Idade<input className="input" name="idade" type="number" min={1} max={120} defaultValue={p.idade || ''} style={{ width: 120 }} /></label>
+          <label>Descrição<textarea name="descricao" defaultValue={p.descricao} maxLength={2000} /></label>
+        </FormAcao>
+      </section>
+
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Lista de on-line</h2>
+        <FormAcao acao={salvarPrivacidade} botao="Salvar">
+          <label className="check"><input type="checkbox" name="invisivel" defaultChecked={pres?.invisivel} /> Aparecer como invisível</label>
+          <label className="check"><input type="checkbox" name="ocultar_local" defaultChecked={pres?.ocultar_local} /> Ocultar onde estou no site</label>
+          <p className="small muted" style={{ margin: 0 }}>O Narrador e os editores continuam vendo quem está invisível e onde cada um está.</p>
+        </FormAcao>
+      </section>
+
+      <section className="card">
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Trocar senha</h2>
+        <FormAcao acao={redefinirSenha} botao="Salvar senha">
+          <label>Senha nova<input className="input" name="senha" type="password" required minLength={8} autoComplete="new-password" /></label>
+          <label>Repita a senha<input className="input" name="senha2" type="password" required minLength={8} autoComplete="new-password" /></label>
+        </FormAcao>
+      </section>
+    </div>
+  );
+}
