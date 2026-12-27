@@ -31,6 +31,14 @@ Pelo GitHub: trocar o `.docx` em `content/wiki` também funciona para páginas q
 - Banco: `supabase/etapa-2.sql` (rodar uma vez no SQL Editor do Supabase).
 - Variáveis no Vercel: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`.
 
+## Etapa 3 — Leitura, avisos e agenda
+
+- Progresso de leitura por seção (Título 1), nos dois modos, com "continuar de onde parei" e aviso "Atualizada desde sua leitura" mostrando as seções que mudaram.
+- Visualizações por página, cargo e período (Painel da equipe › Visualizações) e quem leu cada página (› Leitura).
+- Notificações no site (sino) e no celular (aplicativo instalável + push), com preferências por tipo.
+- Agenda das sessões (Sessões) com lembretes 1 dia antes, 1 hora antes e no início.
+- Banco: `supabase/etapa-3.sql` e depois `supabase/etapa-3-agendador.sql`.
+
 ## Rodar no computador
 
 ```bash

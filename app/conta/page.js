@@ -49,6 +49,11 @@ export default async function Conta({ searchParams }) {
         </FormAcao>
       </section>
 
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Leitura e avisos</h2>
+        <p className="small" style={{ margin: 0, lineHeight: 1.6 }}>O site registra até onde você leu cada wiki, para mostrar seu progresso e o "continuar de onde parei". O Narrador e os editores também veem esse progresso. Escolha quais avisos receber em <Link className="wl" href="/notificacoes">Notificações</Link>.</p>
+      </section>
+
       <section className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Trocar senha</h2>
         <FormAcao acao={redefinirSenha} botao="Salvar senha">

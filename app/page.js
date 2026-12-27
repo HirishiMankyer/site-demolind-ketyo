@@ -4,9 +4,13 @@ import { dataValor, dataCurta } from '../lib/datas';
 import WikiSearch from '../components/WikiSearch';
 import { getViewer } from '../lib/viewer';
 import { supabaseLigado } from '../lib/supabase/env';
+import { sessoes, diaCurto, hora } from '../lib/agenda';
+import { minhasLeituras, estadoLeitura } from '../lib/leituras';
 
 export default async function Home() {
-  const [w, v] = await Promise.all([loadWiki('publico'), getViewer()]);
+  const [w, v, prox, leituras] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras()]);
+  const continuar = leituras ? Object.values(leituras).filter((l) => w.bySlug[l.slug] && estadoLeitura(l, w.bySlug[l.slug]) !== 'inteira').sort((a, b) => new Date(b.atualizado_em) - new Date(a.atualizado_em)).slice(0, 4) : [];
+  const lidasInteiras = leituras ? w.pages.filter((p) => estadoLeitura(leituras[p.slug], p) === 'inteira').length : 0;
   const recentes = [...w.pages].sort((a, b) => dataValor(b.atualizada || b.postada) - dataValor(a.atualizada || a.postada)).slice(0, 8);
   const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, folder: pageFolder(p, w.conf).replace('/', ' › ') }));
   const sec = (title, a, b) => <h2 className="dk-h1" style={{ background: a, borderLeftColor: b, marginTop: 0 }}>{title}</h2>;
@@ -33,7 +37,11 @@ export default async function Home() {
             ))}
           </div>
           {sec('PRÓXIMAS SESSÕES', '#002b80', '#001a4d')}
-          <div className="card small muted" style={{ marginBottom: 24 }}>A agenda das sessões entra junto com as notificações (etapa 3).</div>
+          {prox.length ? (
+            <div className="list" style={{ marginBottom: 24 }}>
+              {prox.map((s) => <Link key={s.id} href="/sessoes"><span><b>{s.titulo}</b> <span className="muted small">· {s.rpg}</span></span><span className="small muted">{diaCurto(s.inicio)} às {hora(s.inicio)}</span></Link>)}
+            </div>
+          ) : <div className="card small muted" style={{ marginBottom: 24 }}>Nenhuma sessão marcada por enquanto.</div>}
         </main>
         <aside style={{ flex: '1 1 260px', maxWidth: 340, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card">
@@ -46,9 +54,11 @@ export default async function Home() {
             </div>
           </div>
           {supabaseLigado && (v ? (
-            <div className="card small" style={{ lineHeight: 1.6 }}>Olá, <b>{v.perfil.nome}</b>! <Link className="wl" href="/conta">Sua conta</Link> · <Link className="wl" href="/membros">Membros</Link><div className="muted" style={{ marginTop: 6 }}>Progresso de leitura e notificações chegam na etapa 3.</div></div>
+            <div className="card small" style={{ lineHeight: 1.6 }}>Olá, <b>{v.perfil.nome}</b>! <Link className="wl" href="/conta">Sua conta</Link> · <Link className="wl" href="/membros">Membros</Link><div style={{ marginTop: 8 }}>Você leu <b>{lidasInteiras}</b> de {w.pages.length} wikis por inteiro.</div>
+              {continuar.length > 0 && <div style={{ marginTop: 8 }}><div className="muted">Continuar lendo</div>{continuar.map((l) => <div key={l.slug}><Link className="wl" href={`/wiki/${l.slug}`}>{w.bySlug[l.slug].name}</Link> <span className="muted">· {Math.round(Math.min(1, l.secoes.length / l.total_secoes) * 100)}%</span></div>)}</div>}
+            </div>
           ) : (
-            <div className="card small" style={{ lineHeight: 1.6 }}><b>Faça parte</b><div className="muted" style={{ margin: '4px 0 10px' }}>Crie uma conta para ter perfil, aparecer na lista de on-line e, em breve, acompanhar sua leitura.</div><div className="row"><Link className="btn primary" href="/cadastrar">Criar conta</Link><Link className="btn" href="/entrar">Entrar</Link></div></div>
+            <div className="card small" style={{ lineHeight: 1.6 }}><b>Faça parte</b><div className="muted" style={{ margin: '4px 0 10px' }}>Crie uma conta para ter perfil, acompanhar sua leitura das wikis e receber avisos de sessões e páginas novas.</div><div className="row"><Link className="btn primary" href="/cadastrar">Criar conta</Link><Link className="btn" href="/entrar">Entrar</Link></div></div>
           ))}
         </aside>
       </div>

@@ -6,6 +6,8 @@ import WikiReader from '../../../components/WikiReader';
 import WikiTree from '../../../components/WikiTree';
 import WikiEquipe from '../../../components/WikiEquipe';
 import DefinirLocal from '../../../components/DefinirLocal';
+import ContarVisita from '../../../components/ContarVisita';
+import { leituraDaPagina, minhasLeituras, marcasDeLeitura } from '../../../lib/leituras';
 
 const dataCurta = (d) => d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : null;
 
@@ -37,12 +39,15 @@ export default async function WikiPage({ params, searchParams }) {
   const citedBy = w.citedBy[page.slug] || [];
   const folder = pageFolder(page, w.conf);
   const atualizada = info.atualizada || dataCurta(info.enviadoEm);
+  const leitura = vista ? { ativo: false } : await leituraDaPagina(w, page, blocks);
+  const marcas = marcasDeLeitura(await minhasLeituras(), w.pages);
 
   return (
     <div className="wrap">
       <DefinirLocal texto={page.estado === 'publicada' ? `lendo ${page.name}` : 'na Wiki'} />
+      {!vista && <ContarVisita slug={page.slug} />}
       <div className="layout">
-        <aside className="side"><WikiTree tree={buildTree(w.pages, w.conf)} current={page.slug} /></aside>
+        <aside className="side"><WikiTree tree={buildTree(w.pages, w.conf)} current={page.slug} marcas={marcas} /></aside>
         <main className="main">
           {page.estado !== 'publicada' && (
             <div className="aviso-equipe">{page.estado === 'oculta' ? 'Wiki oculta: só o Narrador e os editores veem esta página, e o nome dela não vira link para os demais.' : 'Rascunho: só o Narrador e os editores veem esta página.'}</div>
@@ -53,12 +58,18 @@ export default async function WikiPage({ params, searchParams }) {
               <Link className="btn" href={`/wiki/${page.slug}`}>Voltar para a atual</Link>
             </div>
           )}
+          {leitura.desde && (
+            <div className="aviso-equipe" style={{ borderColor: '#c4b0f5', background: 'var(--accentBg)', color: 'var(--fg)' }}>
+              <b>Atualizada desde sua leitura</b> (você leu a versão {leitura.desde.versao}; agora é a {page.versao}).{' '}
+              {leitura.desde.mudou.length ? <>Mudou: {leitura.desde.mudou.map((m, i) => <span key={m.id}>{i > 0 && ', '}<a className="wl" href={`#${m.id === '_inicio' ? '' : m.id}`}>{m.titulo}</a>{m.tipo === 'nova' && ' (nova)'}</span>)}. As outras seções continuam marcadas como lidas.</> : 'O texto das seções não mudou.'}
+            </div>
+          )}
           <div className="small muted">Wiki › {folder.replace('/', ' › ')}</div>
           <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{info.title}</h1>
           <div className="small muted" style={{ marginBottom: 16 }}>
             {info.file} · versão {info.versao} {info.postada && <>· postada em {info.postada}</>} {atualizada && <>· atualizada em {atualizada}</>}
           </div>
-          <WikiReader key={`${page.slug}-${info.versao}`} slug={page.slug} blocks={blocks} previews={previews} />
+          <WikiReader key={`${page.slug}-${info.versao}`} slug={page.slug} blocks={blocks} previews={previews} leitura={leitura} />
           <div className="card small" style={{ marginTop: 28 }}>
             <b>Citado em</b>
             <div style={{ marginTop: 6, lineHeight: 1.9 }}>
