@@ -39,6 +39,14 @@ Pelo GitHub: trocar o `.docx` em `content/wiki` também funciona para páginas q
 - Agenda das sessões (Sessões) com lembretes 1 dia antes, 1 hora antes e no início.
 - Banco: `supabase/etapa-3.sql` e depois `supabase/etapa-3-agendador.sql`.
 
+## Etapa 4A — Sessões ao vivo
+
+- Novo capítulo (Narrador): RPG, número único por RPG (sugere o próximo livre), título, protagonistas e tempo máximo de ausência.
+- Cena em tempo real: A.N. e A.P., "-" e "--" (ou os botões Encerrar ação e Encerrar turno do grupo), desfazer em 1 minuto (o Narrador pode desfazer depois), ausência, Pausar, Encerrar (com prazo do SC) e entrada/saída de protagonistas.
+- Formatação no padrão Discord (**negrito**, *itálico*, ***os dois***) e botões B, I, — e ".
+- Chats: SC (todos), SP (protagonistas, Narrador e editores; visível a todos depois) e privado com o Narrador.
+- Todas as regras de turno ficam no banco: `supabase/etapa-4a.sql`.
+
 ## Rodar no computador
 
 ```bash
