@@ -60,3 +60,13 @@ export async function marcarAvisoNome() {
   await sb.from('nomes_alterados').update({ visto: true }).eq('perfil', v.id).eq('visto', false);
   revalidatePath('/conta');
 }
+
+export async function salvarCores(cores) {
+  const v = await getViewer();
+  if (!v) return { erro: 'Entre na sua conta.' };
+  const limpo = {};
+  for (const [k, c] of Object.entries(cores || {})) if (/^(narrador|p:.{1,60})$/.test(k) && /^#[0-9a-f]{6}$/i.test(c)) limpo[k] = c;
+  const sb = await clienteServidor();
+  const { error } = await sb.from('perfis').update({ cores: limpo }).eq('id', v.id);
+  return error ? { erro: error.message } : { ok: true };
+}

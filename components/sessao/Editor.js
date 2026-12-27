@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 
 // Campo de escrita com os botões Negrito, Itálico, Travessão e Aspas (padrão Discord).
-export default function Editor({ valor, setValor, onEnviar, desabilitado, placeholder, linhas = 4, enterEnvia = false }) {
+export default function Editor({ valor, setValor, onEnviar, desabilitado, placeholder, linhas = 4, enterEnvia = false, autoFocus = false }) {
   const ref = useRef(null);
   const envolver = (antes, depois = antes) => {
     const el = ref.current; if (!el) return;
@@ -34,7 +34,7 @@ export default function Editor({ valor, setValor, onEnviar, desabilitado, placeh
         <button type="button" className="btn" title="Travessão de diálogo" onClick={travessao} disabled={desabilitado}>—</button>
         <button type="button" className="btn" title="Aspas para pensamento" onClick={() => envolver('"')} disabled={desabilitado}>"</button>
       </div>
-      <textarea ref={ref} value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={tecla} rows={linhas} disabled={desabilitado} placeholder={placeholder} maxLength={8000} />
+      <textarea ref={ref} value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={tecla} rows={linhas} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder} maxLength={8000} />
     </div>
   );
 }

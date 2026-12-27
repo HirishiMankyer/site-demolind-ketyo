@@ -195,3 +195,32 @@ body.com-membros .wrap { margin-right: 280px; }
 }
 .painel-sessao, .sessao-cab, .sessao-envio, .sessao-aviso { flex-shrink: 0; }
 [data-theme='dark'] .btn.danger { color: #f87171; }
+
+/* ---------- etapa 4B ---------- */
+.link-btn { background: none; border: 0; padding: 0; font-size: 12px; color: var(--mute); text-decoration: underline dotted; cursor: pointer; }
+.link-btn:hover { color: var(--accent); }
+.m-rodape { display: flex; gap: 12px; align-items: center; margin-top: 6px; min-height: 14px; }
+.m-acoes { display: inline-flex; gap: 10px; margin-left: auto; opacity: .0; transition: opacity .15s; }
+.m:hover .m-acoes, .chat-m:hover .m-acoes, .m-acoes:focus-within { opacity: 1; }
+@media (hover: none) { .m-acoes { opacity: 1; } }
+.vistos { position: relative; }
+.vistos-pop { position: absolute; left: 0; top: 20px; z-index: 30; background: var(--surf); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 240px; max-height: 260px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.15); font-size: 12.5px; font-family: var(--sans); display: grid; gap: 4px; }
+.vistos-pop .presente { background: var(--accentBg); border-radius: 6px; padding: 2px 6px; }
+.m.marcada { box-shadow: 0 0 0 2px #f59e0b; }
+.objecao-faixa { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 10px 18px 0; padding: 10px 14px; border-radius: 10px; background: #fef3c7; color: #78350f; font-size: 13.5px; flex-shrink: 0; }
+[data-theme='dark'] .objecao-faixa { background: rgba(146,64,14,.3); color: #fde68a; }
+.estado.objecao { background: #fee2e2; color: #991b1b; } [data-theme='dark'] .estado.objecao { background: rgba(153,27,27,.35); color: #fca5a5; }
+.sessao-faixa { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 12px 4px; background: var(--surf); }
+.sessao-faixa.esq { border-right: 1px solid var(--border); } .sessao-faixa.dir { border-left: 1px solid var(--border); }
+.sessao-faixa .btn { width: 34px; padding: 0; justify-content: center; }
+body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right: auto; }
+.painel-wiki { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.painel-wiki-corpo { flex: 1; overflow-y: auto; margin-top: 10px; font-size: 14px; line-height: 1.6; }
+.painel-wiki-corpo .dk-h1 { font-size: 12.5px; margin: 18px 0 10px; }
+.sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.edicao { border-top: 1px solid var(--border); padding: 10px 0; display: grid; gap: 8px; }
+.lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-family: var(--serif); font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.lado-a-lado > div { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.dif-del { background: #fee2e2; color: #991b1b; text-decoration: line-through; } .dif-add { background: #dcfce7; color: #166534; }
+[data-theme='dark'] .dif-del { background: rgba(153,27,27,.35); color: #fca5a5; } [data-theme='dark'] .dif-add { background: rgba(22,101,52,.35); color: #86efac; }
+@media (max-width: 1000px) { .sessao-tela { grid-template-columns: 1fr !important; } .so-pc, .sessao-faixa { display: none !important; } .lado-a-lado { grid-template-columns: 1fr; } }

@@ -20,16 +20,19 @@ export default async function Capitulo({ params }) {
   if (!sb) notFound();
   const { data: cap } = await sb.from('capitulos').select('*').eq('id', id).maybeSingle();
   if (!cap) notFound();
-  const [{ data: msgs }, { v, w, narrador }, recentes, membros] = await Promise.all([
+  const [{ data: msgs }, { data: objecoes }, { data: vistos }, { v, w, narrador }, recentes, membros] = await Promise.all([
     sb.from('mensagens').select('*').eq('capitulo', cap.id).order('id').limit(5000),
+    sb.from('objecoes').select('*').eq('capitulo', cap.id),
+    sb.from('vistos').select('perfil, ate, em').eq('capitulo', cap.id).limit(20000),
     wikiDoViewer(), capitulosRecentes(), membrosMapa()
   ]);
+  const paginas = w.pages.map((p) => ({ slug: p.slug, name: p.name }));
   const { termos, ocultas } = termosDaWiki(w);
-  const viewer = v ? { id: v.id, nome: v.perfil.nome, cargo: v.perfil.cargo } : null;
+  const viewer = v ? { id: v.id, nome: v.perfil.nome, cargo: v.perfil.cargo, cores: v.perfil.cores || {} } : null;
   return (
     <>
       <DefinirLocal texto={`na sessão · ${cap.rpg} cap. ${cap.numero}`} />
-      <SessaoAoVivo capInicial={cap} msgsIniciais={msgs || []} viewer={viewer} membros={membros} termos={termos} ocultas={ocultas}
+      <SessaoAoVivo capInicial={cap} msgsIniciais={msgs || []} objecoesIniciais={objecoes || []} vistosIniciais={vistos || []} paginas={paginas} viewer={viewer} membros={membros} termos={termos} ocultas={ocultas}
         recentes={recentes} jogadoresDisp={narrador ? await jogadoresComProtagonistas() : []} />
     </>
   );
