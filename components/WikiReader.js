@@ -1,0 +1,127 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Blocks, anchor } from './Blocks';
+
+
+function weight(b) {
+  if (b.kind === 'h1') return 260;
+  if (b.kind === 'h2' || b.kind === 'h3') return 180;
+  if (b.kind === 'table') return 120 + b.rows.length * 90;
+  if (b.kind === 'li') return 70 + b.text.length;
+  return 40 + b.text.length;
+}
+
+function paginate(blocks, BUDGET) {
+  const sheets = [[]]; let used = 0;
+  blocks.forEach((b, i) => {
+    const w = weight(b);
+    const isHead = /^h\d$/.test(b.kind);
+    const nextW = isHead && blocks[i + 1] ? Math.min(weight(blocks[i + 1]), 400) : 0;
+    if (sheets[sheets.length - 1].length && used + w + nextW > BUDGET) { sheets.push([]); used = 0; }
+    sheets[sheets.length - 1].push(b); used += w;
+  });
+  return sheets;
+}
+
+const sheetText = (s) => s.map((b) => b.text || '').join(' ').toLowerCase();
+
+export default function WikiReader({ slug, blocks, previews }) {
+  const [mode, setMode] = useState('pagina');
+  const [two, setTwo] = useState(true);
+  const [idx, setIdx] = useState(0);
+  const [q, setQ] = useState('');
+  const [pv, setPv] = useState(null);
+  const box = useRef(null);
+  const sheets = useMemo(() => paginate(blocks, two ? 1150 : 1700), [blocks, two]); // caracteres aproximados por página
+  const toc = useMemo(() => blocks.filter((b) => b.kind === 'h1').map((b) => ({ text: b.text, id: anchor(b.text), sheet: sheets.findIndex((s) => s.includes(b)) })), [blocks, sheets]);
+  const step = two ? 2 : 1;
+
+  useEffect(() => {
+    try {
+      const m = localStorage.getItem('dk-modo'); if (m === 'livro' || m === 'pagina') setMode(m);
+      const t = localStorage.getItem('dk-duas'); if (t) setTwo(t === '1'); else setTwo(window.innerWidth > 900);
+      const s = Number(localStorage.getItem('dk-marca-' + slug)); if (s > 0) setIdx(s);
+    } catch {}
+  }, [slug]);
+  useEffect(() => { try { localStorage.setItem('dk-modo', mode); localStorage.setItem('dk-duas', two ? '1' : '0'); } catch {} }, [mode, two]);
+  useEffect(() => { try { localStorage.setItem('dk-marca-' + slug, String(idx)); } catch {} }, [idx, slug]);
+
+  const start = two ? Math.floor(idx / 2) * 2 : idx;
+  const go = (i) => setIdx(Math.max(0, Math.min(sheets.length - 1, i)));
+  const findQ = () => {
+    if (!q) return;
+    const ql = q.toLowerCase();
+    if (mode === 'livro') {
+      const from = sheets.findIndex((s, i) => i > start + step - 1 && sheetText(s).includes(ql));
+      const any = from >= 0 ? from : sheets.findIndex((s) => sheetText(s).includes(ql));
+      if (any >= 0) go(any);
+    } else {
+      const el = [...(box.current?.querySelectorAll('mark') || [])][0];
+      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  };
+
+  const over = (e) => {
+    const a = e.target.closest && e.target.closest('.wl');
+    if (!a) { if (pv) setPv(null); return; }
+    const d = previews[a.dataset.slug];
+    if (!d) return;
+    const r = a.getBoundingClientRect();
+    const x = Math.min(r.left, window.innerWidth - 340), y = r.bottom + 8 + 160 > window.innerHeight ? r.top - 150 : r.bottom + 8;
+    setPv({ ...d, x: Math.max(8, x), y });
+  };
+
+  return (
+    <div ref={box} onMouseOver={over} onMouseLeave={() => setPv(null)}>
+      <div className="bookbar" style={{ marginTop: 0, marginBottom: 16 }}>
+        <button className="btn" aria-pressed={mode === 'pagina'} onClick={() => setMode('pagina')}>Modo página</button>
+        <button className="btn" aria-pressed={mode === 'livro'} onClick={() => setMode('livro')}>Modo livro</button>
+        <div className="spacer" />
+        <label className="small muted" htmlFor="busca-pagina">Buscar nesta página</label>
+        <input id="busca-pagina" className="search" style={{ width: 200 }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && findQ()} placeholder="Ex.: Preceito" />
+        <button className="btn" onClick={findQ}>Buscar</button>
+      </div>
+
+      {mode === 'pagina' ? (
+        <article><Blocks blocks={blocks} q={q} /></article>
+      ) : (
+        <div className="layout">
+          <nav className="side tree small" aria-label="Sumário">
+            <div className="muted">Sumário</div>
+            {toc.map((t) => (
+              <a key={t.id} href="#" className={t.sheet >= start && t.sheet < start + step ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(t.sheet); }}>{t.text}</a>
+            ))}
+            <p className="muted" style={{ marginTop: 12, lineHeight: 1.5 }}>Marcador: página {start + 1}</p>
+          </nav>
+          <div className="main book">
+            <div className="sheets" style={{ maxWidth: two ? 1000 : 560 }}>
+              {sheets.slice(start, start + step).map((s, i) => (
+                <div key={start + i} className="sheet" style={two && i === 1 ? { borderLeft: 0 } : undefined}>
+                  <Blocks blocks={s} q={q} />
+                  <div className="num">{start + i + 1}</div>
+                </div>
+              ))}
+            </div>
+            <div className="bookbar">
+              <span className="small" style={{ fontWeight: 600 }}>
+                {two ? `Páginas ${start + 1}–${Math.min(start + 2, sheets.length)} / ${sheets.length}` : `Página ${start + 1} / ${sheets.length}`}
+              </span>
+              <div className="spacer" />
+              <button className="btn" aria-pressed={!two} onClick={() => setTwo(false)}>Uma página</button>
+              <button className="btn" aria-pressed={two} onClick={() => setTwo(true)}>Duas páginas</button>
+              <button className="btn" aria-label="Voltar" onClick={() => go(start - step)}>‹</button>
+              <button className="btn" aria-label="Avançar" onClick={() => go(start + step)}>›</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pv && (
+        <div className="preview" style={{ left: pv.x, top: pv.y }} role="tooltip">
+          <b>{pv.name}</b>
+          <span className="muted">{pv.summary}</span>
+        </div>
+      )}
+    </div>
+  );
+}
