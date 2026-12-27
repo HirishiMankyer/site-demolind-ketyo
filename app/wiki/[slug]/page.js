@@ -1,46 +1,64 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { loadWiki, buildTree, pageFolder } from '../../../lib/wiki';
+import { buildTree, pageFolder, lerVersao } from '../../../lib/wiki';
+import { wikiDoViewer } from '../../../lib/publico';
 import WikiReader from '../../../components/WikiReader';
 import WikiTree from '../../../components/WikiTree';
+import WikiEquipe from '../../../components/WikiEquipe';
+import DefinirLocal from '../../../components/DefinirLocal';
 
-export const dynamicParams = false;
-
-export async function generateStaticParams() {
-  const w = await loadWiki();
-  return w.pages.map((p) => ({ slug: p.slug }));
-}
+const dataCurta = (d) => d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : null;
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const w = await loadWiki();
+  const { w } = await wikiDoViewer();
   const p = w.bySlug[slug];
   return p ? { title: p.name, description: p.summary } : {};
 }
 
-export default async function WikiPage({ params }) {
+export default async function WikiPage({ params, searchParams }) {
   const { slug } = await params;
-  const w = await loadWiki();
+  const sp = await searchParams;
+  const { w, equipe, narrador } = await wikiDoViewer();
   const page = w.bySlug[slug];
   if (!page) notFound();
-  const blocks = page.linked;
+
+  // A equipe pode abrir uma versão específica (rascunho ou antiga).
+  let blocks = page.linked, vista = null, info = page;
+  const pedida = equipe && sp?.versao ? Number(sp.versao) : null;
+  if (pedida && pedida !== page.versao) {
+    vista = await lerVersao(w, page, pedida);
+    if (vista) { blocks = vista.linked; info = { ...page, ...vista.data, file: vista.versao.nomeArquivo, versao: vista.versao.numero, enviadoEm: vista.versao.enviadoEm }; }
+  }
+
   const linked = new Set();
   for (const b of blocks) for (const r of b.runs || []) if (r.link) linked.add(r.link);
-  const previews = Object.fromEntries([...linked].map((s) => [s, { name: w.bySlug[s].name, summary: w.bySlug[s].summary }]));
+  const previews = Object.fromEntries([...linked].filter((s) => w.bySlug[s]).map((s) => [s, { name: w.bySlug[s].name, summary: w.bySlug[s].summary }]));
   const citedBy = w.citedBy[page.slug] || [];
   const folder = pageFolder(page, w.conf);
+  const atualizada = info.atualizada || dataCurta(info.enviadoEm);
 
   return (
     <div className="wrap">
+      <DefinirLocal texto={page.estado === 'publicada' ? `lendo ${page.name}` : 'na Wiki'} />
       <div className="layout">
         <aside className="side"><WikiTree tree={buildTree(w.pages, w.conf)} current={page.slug} /></aside>
         <main className="main">
+          {page.estado !== 'publicada' && (
+            <div className="aviso-equipe">{page.estado === 'oculta' ? 'Wiki oculta: só o Narrador e os editores veem esta página, e o nome dela não vira link para os demais.' : 'Rascunho: só o Narrador e os editores veem esta página.'}</div>
+          )}
+          {vista && (
+            <div className="aviso-equipe row" style={{ justifyContent: 'space-between' }}>
+              <span>Você está vendo a <b>versão {vista.versao.numero}</b>{vista.versao.rascunho ? ' (rascunho)' : ''}. A versão atual é a {page.versao}.</span>
+              <Link className="btn" href={`/wiki/${page.slug}`}>Voltar para a atual</Link>
+            </div>
+          )}
           <div className="small muted">Wiki › {folder.replace('/', ' › ')}</div>
-          <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{page.title}</h1>
+          <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{info.title}</h1>
           <div className="small muted" style={{ marginBottom: 16 }}>
-            {page.file} {page.postada && <>· postada em {page.postada}</>} {page.atualizada && <>· atualizada em {page.atualizada}</>}
+            {info.file} · versão {info.versao} {info.postada && <>· postada em {info.postada}</>} {atualizada && <>· atualizada em {atualizada}</>}
           </div>
-          <WikiReader slug={page.slug} blocks={blocks} previews={previews} />
+          <WikiReader key={`${page.slug}-${info.versao}`} slug={page.slug} blocks={blocks} previews={previews} />
           <div className="card small" style={{ marginTop: 28 }}>
             <b>Citado em</b>
             <div style={{ marginTop: 6, lineHeight: 1.9 }}>
@@ -48,6 +66,7 @@ export default async function WikiPage({ params }) {
             </div>
             <div className="muted" style={{ marginTop: 10 }}>Categorias: {page.categories.join(', ') || '—'}</div>
           </div>
+          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} apelidos={page.aliases} />}
         </main>
       </div>
     </div>

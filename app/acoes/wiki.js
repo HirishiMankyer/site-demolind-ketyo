@@ -1,0 +1,105 @@
+'use server';
+import { revalidateTag } from 'next/cache';
+import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
+import { getViewer, ehEquipe, ehNarrador } from '../../lib/viewer';
+import { arquivosDoRepositorio, conferirDocx, slugify } from '../../lib/wiki';
+
+const atualizar = () => revalidateTag('wiki', { expire: 0 });
+
+async function equipe() {
+  const v = await getViewer();
+  if (!ehEquipe(v)) throw new Error('Apenas a equipe.');
+  return { v, sb: await clienteServidor() };
+}
+
+// Garante que a página tenha linha no banco (as que vieram do repositório ganham a versão 1).
+async function adotar(sb, slug) {
+  const { data } = await sb.from('wiki_paginas').select('slug').eq('slug', slug).maybeSingle();
+  if (data) return true;
+  const repo = arquivosDoRepositorio().find((r) => r.slug === slug);
+  if (!repo) return false;
+  const { error } = await sb.rpc('adotar_pagina_do_repositorio', { p_slug: slug, p_nome: repo.name, p_arquivo: repo.file });
+  if (error) throw new Error(error.message);
+  return true;
+}
+
+// Depois que o navegador envia o .docx ao Storage, registra a versão.
+// novaPagina: cria a página (o nome vem do nome do arquivo).
+export async function registrarVersao({ slug, caminho, nomeArquivo, rascunho, novaPagina, estado }) {
+  try {
+    const { v, sb } = await equipe();
+    const admin = clienteAdmin();
+    if (!admin) return { erro: 'Falta a chave secreta do Supabase no Vercel.' };
+    if (!caminho.startsWith(`${slug}/`)) return { erro: 'Caminho de arquivo inválido.' };
+    const { data: blob, error: e1 } = await admin.storage.from('wiki').download(caminho);
+    if (e1) return { erro: 'O arquivo não chegou ao servidor: ' + e1.message };
+    try { await conferirDocx(Buffer.from(await blob.arrayBuffer())); }
+    catch (err) { await admin.storage.from('wiki').remove([caminho]); return { erro: 'Não consegui ler este .docx: ' + err.message }; }
+
+    if (novaPagina) {
+      const nome = nomeArquivo.replace(/\.docx$/i, '').normalize('NFC').trim();
+      if (slugify(nome) !== slug) return { erro: 'Nome do arquivo inválido.' };
+      const existe = arquivosDoRepositorio().some((r) => r.slug === slug) || (await sb.from('wiki_paginas').select('slug').eq('slug', slug).maybeSingle()).data;
+      if (existe) return { erro: `Já existe a página "${nome}". Abra-a e use "Enviar nova versão".` };
+      const est = ehNarrador(v) && ['publicada', 'oculta', 'rascunho'].includes(estado) ? estado : 'rascunho';
+      const { error } = await sb.from('wiki_paginas').insert({ slug, nome, estado: est, versao_atual: 1 });
+      if (error) return { erro: error.message };
+      const { error: e2 } = await sb.from('wiki_versoes').insert({ slug, numero: 1, arquivo: caminho, nome_arquivo: nomeArquivo, rascunho: false, enviado_por: v.id });
+      if (e2) return { erro: e2.message };
+      atualizar();
+      return { ok: true, slug };
+    }
+
+    if (!(await adotar(sb, slug))) return { erro: 'Página não encontrada.' };
+    const { data: ult } = await sb.from('wiki_versoes').select('numero').eq('slug', slug).order('numero', { ascending: false }).limit(1);
+    const numero = (ult?.[0]?.numero || 0) + 1;
+    const { error } = await sb.from('wiki_versoes').insert({ slug, numero, arquivo: caminho, nome_arquivo: nomeArquivo, rascunho: !!rascunho, enviado_por: v.id });
+    if (error) return { erro: error.message };
+    if (!rascunho) {
+      const { error: e3 } = await sb.from('wiki_paginas').update({ versao_atual: numero }).eq('slug', slug);
+      if (e3) return { erro: e3.message };
+    }
+    atualizar();
+    return { ok: true, numero };
+  } catch (err) { return { erro: err.message }; }
+}
+
+// Torna uma versão a atual (publica um rascunho ou restaura uma versão antiga).
+export async function tornarAtual(slug, numero) {
+  try {
+    const { sb } = await equipe();
+    await adotar(sb, slug);
+    const { error } = await sb.from('wiki_versoes').update({ rascunho: false }).eq('slug', slug).eq('numero', numero);
+    if (error) return { erro: error.message };
+    const { error: e2 } = await sb.from('wiki_paginas').update({ versao_atual: numero }).eq('slug', slug);
+    if (e2) return { erro: e2.message };
+    atualizar();
+    return { ok: true };
+  } catch (err) { return { erro: err.message }; }
+}
+
+export async function mudarEstado(slug, estado) {
+  try {
+    const v = await getViewer();
+    if (!ehNarrador(v)) return { erro: 'Só o Narrador publica ou oculta uma página.' };
+    if (!['publicada', 'oculta', 'rascunho'].includes(estado)) return { erro: 'Estado inválido.' };
+    const sb = await clienteServidor();
+    await adotar(sb, slug);
+    const { error } = await sb.from('wiki_paginas').update({ estado }).eq('slug', slug);
+    if (error) return { erro: error.message };
+    atualizar();
+    return { ok: true };
+  } catch (err) { return { erro: err.message }; }
+}
+
+export async function salvarApelidos(slug, texto) {
+  try {
+    const { sb } = await equipe();
+    await adotar(sb, slug);
+    const apelidos = [...new Set(String(texto || '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 30);
+    const { error } = await sb.from('wiki_paginas').update({ apelidos }).eq('slug', slug);
+    if (error) return { erro: error.message };
+    atualizar();
+    return { ok: true };
+  } catch (err) { return { erro: err.message }; }
+}
