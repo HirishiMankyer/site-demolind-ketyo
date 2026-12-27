@@ -267,6 +267,19 @@ drop policy if exists "versões: equipe altera" on public.wiki_versoes;
 create policy "versões: equipe altera" on public.wiki_versoes for update
   using (public.eh_equipe()) with check (public.eh_equipe());
 
+-- Projetos novos do Supabase não liberam tabelas novas para o site sozinhos.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.perfis to anon, authenticated;
+grant update on public.perfis to authenticated;
+grant select, update on public.presenca to authenticated;
+grant select, update on public.nomes_alterados to authenticated;
+grant select on public.wiki_paginas to anon, authenticated;
+grant insert, update, delete on public.wiki_paginas to authenticated;
+grant select, insert, update on public.wiki_versoes to authenticated;
+grant all on public.perfis, public.presenca, public.nomes_alterados,
+             public.wiki_paginas, public.wiki_versoes to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
 grant execute on function public.membros_online() to anon, authenticated;
 grant execute on function public.marcar_presenca(text) to authenticated;
 grant execute on function public.adotar_pagina_do_repositorio(text, text, text) to authenticated;
