@@ -1,35 +1,71 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { clienteNavegador } from '../../lib/supabase/browser';
-import { montarLinker } from '../../lib/fmt';
+import { montarLinker, comLinks } from '../../lib/fmt';
+import { slugify } from '../../lib/slug';
+import { diferenca } from '../../lib/diff';
+import { salvarCores } from '../../app/acoes/conta';
+import { mudarEstado } from '../../app/acoes/wiki';
 import Texto from './Texto';
 import Editor from './Editor';
+import PainelWiki from './PainelWiki';
 import Avatar from '../Avatar';
 
-const hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+const TZ = 'America/Sao_Paulo';
+const hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+const dataHora = (d) => `${new Date(d).toLocaleDateString('pt-BR', { timeZone: TZ })} às ${hora(d)}`;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const SC_OPCOES = [[0, 'Fechar agora'], [30, '30 minutos'], [60, '1 hora'], [180, '3 horas'], [1440, '1 dia'], [10080, '7 dias']];
+const COR_NARRADOR = '#7c3aed', COR_JOGADOR = '#16a34a';
+const lerLocal = (k, padrao) => { try { const v = localStorage.getItem(k); return v === null ? padrao : JSON.parse(v); } catch { return padrao; } };
+const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros, termos, ocultas, recentes, jogadoresDisp }) {
+export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciais, vistosIniciais, viewer, membros, termos, ocultas, paginas, recentes, jogadoresDisp }) {
+  const router = useRouter();
+  const params = useSearchParams();
   const [cap, setCap] = useState(capInicial);
   const [msgs, setMsgs] = useState(msgsIniciais);
-  const [aba, setAba] = useState('cena');           // celular: cena | chats | capitulos
+  const [objecoes, setObjecoes] = useState(objecoesIniciais);
+  const [vistos, setVistos] = useState(vistosIniciais);
+  const [aba, setAba] = useState('cena');           // celular: cena | lado | capitulos
+  const [lado, setLado] = useState('chats');        // painel direito: chats | wiki
   const [chat, setChat] = useState('sc');
+  const [pagina, setPagina] = useState(null);
   const [texto, setTexto] = useState('');
   const [textoChat, setTextoChat] = useState('');
   const [personagem, setPersonagem] = useState('');
   const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
-  const [painel, setPainel] = useState(null);       // encerrar | protagonistas
+  const [painel, setPainel] = useState(params?.get('edicoes') ? 'edicoes' : null); // encerrar | pausar | protagonistas | objecao | cores | edicoes
+  const [marcada, setMarcada] = useState(null);
   const [conversa, setConversa] = useState('');
+  const [editando, setEditando] = useState(null);   // { id, texto }
+  const [verVistos, setVerVistos] = useState(null);
+  const [ocultasSet, setOcultasSet] = useState(() => new Set(ocultas || []));
+  const [citadaAgora, setCitadaAgora] = useState([]);
+  const [semLinks, setSemLinks] = useState(false);
+  const [esqFechada, setEsqFechada] = useState(false);
+  const [dirFechada, setDirFechada] = useState(false);
+  const [cores, setCores] = useState(viewer?.cores || {});
+  const [celular, setCelular] = useState(false);
+  useEffect(() => { const mq = window.matchMedia('(max-width: 1000px)'); const f = () => setCelular(mq.matches); f(); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
   const lista = useRef(null);
   const colado = useRef(true);
   const sb = clienteNavegador();
 
+  // preferências lembradas neste aparelho
+  useEffect(() => {
+    setSemLinks(lerLocal('dk-sem-links', false));
+    const p = lerLocal('dk-paineis', {}); setEsqFechada(!!p.esq); setDirFechada(!!p.dir);
+    if (!viewer) setCores(lerLocal('dk-cores', {}));
+  }, [viewer]);
+  useEffect(() => { gravarLocal('dk-paineis', { esq: esqFechada, dir: dirFechada }); document.body.classList.toggle('foco', esqFechada && dirFechada); return () => document.body.classList.remove('foco'); }, [esqFechada, dirFechada]);
+
   const linker = useMemo(() => montarLinker(termos), [termos]);
-  const setOcultas = useMemo(() => new Set(ocultas || []), [ocultas]);
   const jogadores = useMemo(() => [...new Set((cap.protagonistas || []).map((p) => p.perfil))], [cap.protagonistas]);
   const souNarrador = viewer?.cargo === 'narrador';
   const souEquipe = souNarrador || viewer?.cargo === 'editor';
@@ -38,8 +74,13 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
   const meusPers = (cap.protagonistas || []).filter((p) => p.perfil === viewer?.id).map((p) => p.nome);
   const encerrado = cap.estado === 'encerrado';
   const podeVerSP = encerrado || souEquipe || souJogador;
+  const objecao = objecoes.find((o) => o.id === cap.objecao_ativa) || null;
+  const naObjecao = !!objecao && !!viewer && objecao.participantes?.includes(viewer.id);
+  const nome = (id) => membros[id]?.nome || 'Membro';
+  const nomesPagina = useMemo(() => Object.fromEntries(paginas.map((p) => [p.slug, p.name])), [paginas]);
+  const fichas = meusPers.map((n) => ({ nome: n, slug: slugify(n) })).filter((f) => nomesPagina[f.slug]);
 
-  // ---------- dados em tempo real ----------
+  // ---------- tempo real ----------
   const juntar = useCallback((novas) => setMsgs((atual) => {
     const m = new Map(atual.map((x) => [x.id, x]));
     for (const n of novas) m.set(n.id, { ...m.get(n.id), ...n });
@@ -52,12 +93,16 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
   const buscar = useCallback(async () => {
     if (!sb) return;
     const desde = ultimaBusca.current; ultimaBusca.current = new Date().toISOString();
-    const [{ data: novas }, { data: c }] = await Promise.all([
+    const [{ data: novas }, { data: c }, { data: obs }, { data: vs }] = await Promise.all([
       sb.from('mensagens').select('*').eq('capitulo', cap.id).or(`id.gt.${ultimoId.current},alterada_em.gt.${desde}`).order('id').limit(500),
-      sb.from('capitulos').select('*').eq('id', cap.id).single()
+      sb.from('capitulos').select('*').eq('id', cap.id).single(),
+      sb.from('objecoes').select('*').eq('capitulo', cap.id),
+      sb.from('vistos').select('perfil, ate, em').eq('capitulo', cap.id).gt('em', desde)
     ]);
     if (novas?.length) juntar(novas);
     if (c) setCap(c);
+    if (obs) setObjecoes(obs);
+    if (vs?.length) setVistos((v) => [...v, ...vs]);
   }, [sb, cap.id, juntar]);
 
   useEffect(() => {
@@ -65,14 +110,45 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
     const canal = sb.channel(`capitulo-${cap.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mensagens', filter: `capitulo=eq.${cap.id}` }, (p) => { if (p.new?.id) juntar([p.new]); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'capitulos', filter: `id=eq.${cap.id}` }, (p) => setCap((c) => ({ ...c, ...p.new })))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'objecoes', filter: `capitulo=eq.${cap.id}` }, (p) => { if (p.new?.id) setObjecoes((o) => [...o.filter((x) => x.id !== p.new.id), p.new]); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'vistos', filter: `capitulo=eq.${cap.id}` }, (p) => { if (p.new) setVistos((v) => [...v, p.new]); })
       .subscribe();
-    const t = setInterval(buscar, 10000); // garantia, caso o tempo real caia
+    const t = setInterval(buscar, 10000);
     return () => { sb.removeChannel(canal); clearInterval(t); };
   }, [sb, cap.id, juntar, buscar]);
 
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
 
-  // rola para a última mensagem quando chegar algo novo (se a pessoa estiver no fim)
+  // "Visto por": avisa até qual mensagem a pessoa já viu
+  const vistoEnviado = useRef(0);
+  useEffect(() => {
+    if (!sb || !viewer) return;
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const ate = ultimoId.current;
+      if (ate > vistoEnviado.current) { vistoEnviado.current = ate; sb.rpc('marcar_visto', { p_capitulo: cap.id, p_ate: ate }); }
+    }, 4000);
+    return () => clearInterval(t);
+  }, [sb, viewer, cap.id]);
+  const primeiraVez = useMemo(() => { // perfil → lista [ate, em] ordenada
+    const m = {};
+    for (const v of vistos) (m[v.perfil] = m[v.perfil] || []).push(v);
+    for (const k in m) m[k].sort((a, b) => a.ate - b.ate || new Date(a.em) - new Date(b.em));
+    return m;
+  }, [vistos]);
+  const quemViu = useCallback((msg) => {
+    const out = [];
+    for (const [perfil, lst] of Object.entries(primeiraVez)) {
+      if (perfil === msg.autor) continue;
+      if (msg.canal === 'sp' && !(jogadores.includes(perfil) || ['narrador', 'editor'].includes(membros[perfil]?.cargo))) continue;
+      if (msg.canal === 'privada' && !(perfil === msg.conversa_com || membros[perfil]?.cargo === 'narrador')) continue;
+      const v = lst.find((x) => x.ate >= msg.id);
+      if (v) out.push({ perfil, em: v.em, presente: jogadores.includes(perfil) });
+    }
+    return out.sort((a, b) => (b.presente - a.presente) || new Date(a.em) - new Date(b.em));
+  }, [primeiraVez, jogadores, membros]);
+
+  // rolagem
   const cena = useMemo(() => msgs.filter((m) => m.canal === 'cena' && !(m.tipo === 'marca' && m.desfeita)), [msgs]);
   useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; }, [cena.length]);
   const rolou = () => { const el = lista.current; if (el) colado.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; };
@@ -81,6 +157,7 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
   let podeCena = false, motivo = '';
   if (!viewer) motivo = 'Entre na sua conta para comentar no SC.';
   else if (encerrado) motivo = 'Capítulo encerrado.';
+  else if (objecao) motivo = 'Objeção em andamento: a cena volta depois da Conclusão.';
   else if (cap.estado === 'pausado') motivo = 'Sessão pausada. O SP, o SC e as mensagens privadas continuam liberados.';
   else if (souNarrador) { podeCena = cap.turno === 'narrador'; if (!podeCena) motivo = grupo ? 'Vez dos jogadores. Espere o "--".' : 'Vez do jogador. Espere o "-".'; }
   else if (souJogador) { podeCena = cap.turno === 'jogadores'; if (!podeCena) motivo = 'Vez do Narrador. Espere o "-".'; }
@@ -89,65 +166,132 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
   const ultimaCena = [...cena].reverse().find((m) => m.tipo !== 'sistema');
   const idade = ultimaCena ? (agora - new Date(ultimaCena.criada_em)) / 1000 : 0;
   const podeDesfazer = ultimaCena?.tipo === 'marca' && !encerrado && (souNarrador || (idade <= 60 && (ultimaCena.autor === viewer?.id || (ultimaCena.marca === 'fim_grupo' && souJogador))));
-  const ausente = souNarrador && cap.estado === 'ao_vivo' && cap.turno === 'jogadores' && cap.ausencia_desde
+  const ausente = souNarrador && cap.estado === 'ao_vivo' && !objecao && cap.turno === 'jogadores' && cap.ausencia_desde
     ? { passou: Math.max(0, (agora - new Date(cap.ausencia_desde)) / 1000), limite: cap.ausencia_min * 60 } : null;
+  const podeObjecao = !!viewer && !encerrado && !objecao && (souNarrador || souJogador);
+  const citadasPendentes = (cap.ocultas_citadas || []).filter((s) => ocultasSet.has(s));
 
   const rpc = async (fn, args) => {
     setErro('');
-    const { error } = await sb.rpc(fn, args);
-    if (error) { setErro(error.message); return false; }
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) { setErro(error.message); return null; }
     buscar();
-    return true;
+    return data ?? true;
   };
+
+  // wiki oculta citada num A.N.
+  const conferirOcultas = async (t) => {
+    if (!souNarrador || !linker) return;
+    const achadas = new Set();
+    for (const p of comLinks([{ t }], linker)) if (p.link && ocultasSet.has(p.link)) achadas.add(p.link);
+    const novas = [...achadas].filter((s) => !(cap.ocultas_citadas || []).includes(s));
+    for (const s of novas) await sb.rpc('registrar_oculta_citada', { p_capitulo: cap.id, p_slug: s, p_nome: nomesPagina[s] || s });
+    if (novas.length) setCitadaAgora((c) => [...new Set([...c, ...novas])]);
+  };
+  const publicarOculta = async (s) => {
+    const r = await mudarEstado(s, 'publicada');
+    if (r?.erro) { setErro(r.erro); return; }
+    await sb.rpc('resolver_oculta_citada', { p_capitulo: cap.id, p_slug: s });
+    setOcultasSet((o) => { const n = new Set(o); n.delete(s); return n; });
+    setCitadaAgora((c) => c.filter((x) => x !== s));
+    setAviso(`A wiki ${nomesPagina[s] || s} foi publicada. Todos foram avisados.`);
+    buscar();
+  };
+
   const enviarCena = async (t) => {
     if (!t.trim() || enviando) return;
     setEnviando(true);
     const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: t, p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
-    if (ok && t === texto) setTexto('');
+    if (ok && t === texto) { setTexto(''); if (!['-', '--'].includes(t.trim())) conferirOcultas(t); }
     setEnviando(false);
     colado.current = true;
   };
+  const canalChat = lado === 'chats' ? chat : 'sc';
   const enviarChat = async () => {
     if (!textoChat.trim()) return;
-    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: chat, p_texto: textoChat, p_personagem: null, p_conversa_com: chat === 'privada' && souNarrador ? conversa || null : null });
+    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: canalChat, p_texto: textoChat, p_personagem: null, p_conversa_com: canalChat === 'privada' && souNarrador ? conversa || null : null });
     if (ok) setTextoChat('');
   };
+  const salvarEdicao = async () => {
+    const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: editando.texto });
+    if (!r) return;
+    setEditando(null);
+    if (r === 'pendente') setAviso('Edição enviada. Todos continuam vendo a versão atual até o Narrador aprovar.');
+  };
+  const abrirWiki = (slug) => { setPagina(slug); setLado('wiki'); setDirFechada(false); setAba('lado'); };
+  const pausarOuEncerrar = (qual) => { if (citadasPendentes.length) setPainel(qual === 'encerrar' ? 'encerrar' : 'pausar'); else if (qual === 'encerrar') setPainel('encerrar'); else rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); };
 
   // ---------- chats ----------
-  const msgsChat = msgs.filter((m) => m.canal === chat && (chat !== 'privada' || !souNarrador || m.conversa_com === conversa));
+  const msgsChat = msgs.filter((m) => m.canal === chat && (chat !== 'privada' || !souNarrador || m.conversa_com === conversa) && (chat !== 'objecao' || m.objecao === cap.objecao_ativa));
   const conversas = souNarrador ? [...new Set(msgs.filter((m) => m.canal === 'privada').map((m) => m.conversa_com))] : [];
   useEffect(() => { if (souNarrador && !conversa && conversas.length) setConversa(conversas[conversas.length - 1]); }, [souNarrador, conversa, conversas.length]);
-  const nome = (id) => membros[id]?.nome || 'Membro';
+  useEffect(() => { if (naObjecao) { setChat('objecao'); setLado('chats'); } else if (chat === 'objecao') setChat('sc'); }, [naObjecao]); // eslint-disable-line
 
+  const corDe = (m) => (m.tipo === 'an' ? cores.narrador || COR_NARRADOR : cores['p:' + m.personagem] || COR_JOGADOR);
   const rotuloMarca = (m) => {
     if (m.texto) return m.texto;
-    const quem = m.autor === cap.criado_por || membros[m.autor]?.cargo === 'narrador' ? 'Narrador' : (cap.protagonistas.filter((p) => p.perfil === m.autor).map((p) => p.nome).join(', ') || nome(m.autor));
+    const quem = membros[m.autor]?.cargo === 'narrador' ? 'Narrador' : (cap.protagonistas.filter((p) => p.perfil === m.autor).map((p) => p.nome).join(', ') || nome(m.autor));
     if (m.marca === 'fim_grupo') return `Turno do grupo encerrado por ${quem}`;
     return quem === 'Narrador' ? 'O Narrador encerrou a ação' : `Fim da ação de ${quem}`;
   };
+  const estadoTxt = encerrado ? 'Encerrado' : objecao ? 'Objeção' : cap.estado === 'pausado' ? 'Pausada' : cap.turno === 'narrador' ? 'Vez do Narrador' : grupo ? 'Vez dos jogadores' : 'Vez do jogador';
+  const podeEditar = (m) => !!viewer && m.autor === viewer.id && ['an', 'ap', 'texto'].includes(m.tipo) && m.canal !== 'objecao' && !cap.revisado;
 
-  const estadoTxt = encerrado ? 'Encerrado' : cap.estado === 'pausado' ? 'Pausada' : cap.turno === 'narrador' ? 'Vez do Narrador' : grupo ? 'Vez dos jogadores' : 'Vez do jogador';
+  const vistosDe = (m) => {
+    const q = quemViu(m);
+    if (!q.length) return null;
+    return (
+      <span className="vistos">
+        <button className="link-btn" onClick={() => setVerVistos(verVistos === m.id ? null : m.id)}>Visto por {q.length}</button>
+        {verVistos === m.id && (
+          <div className="vistos-pop" role="dialog" aria-label="Quem visualizou">
+            {q.map((x) => <div key={x.perfil} className={x.presente ? 'presente' : ''}><b>{nome(x.perfil)}</b> · {dataHora(x.em)}</div>)}
+          </div>
+        )}
+      </span>
+    );
+  };
+  const acoesDe = (m) => (
+    <span className="m-acoes">
+      {podeEditar(m) && <button className="link-btn" onClick={() => setEditando({ id: m.id, texto: m.texto })}>Editar</button>}
+      {podeObjecao && m.canal === 'cena' && <button className="link-btn" title="Levantar Objeção sobre esta mensagem" onClick={() => { setMarcada(m.id); setPainel('objecao'); }}>⚑ Objeção</button>}
+    </span>
+  );
+  const corpoDe = (m) => editando?.id === m.id ? (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <Editor valor={editando.texto} setValor={(t) => setEditando({ ...editando, texto: t })} onEnviar={salvarEdicao} autoFocus />
+      <div className="row"><button className="btn primary" onClick={salvarEdicao}>Salvar edição</button><button className="btn" onClick={() => setEditando(null)}>Cancelar</button>{!souNarrador && <span className="small muted">O Narrador precisa aprovar.</span>}</div>
+    </div>
+  ) : <Texto texto={m.texto} linker={linker} ocultas={ocultasSet} onLink={abrirWiki} semLinks={semLinks} />;
+  const selosDe = (m) => <>{m.editada && <span className="tag rascunho">editada</span>}{m.edicao_pendente && <span className="tag oculta">edição pendente</span>}</>;
+
+  const cols = celular ? undefined : `${esqFechada ? '44px' : '220px'} minmax(0, 1fr) ${dirFechada ? '44px' : '360px'}`;
 
   return (
-    <div className="sessao-tela">
+    <div className="sessao-tela" style={{ gridTemplateColumns: cols }}>
       <nav className="sessao-abas" aria-label="Seções da sessão">
-        {[['cena', 'Cena'], ['chats', 'Chats'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}</button>)}
+        {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}</button>)}
       </nav>
 
-      <aside className={`sessao-esq ${aba === 'capitulos' ? 'mostrar' : ''}`} aria-label="Capítulos recentes">
-        {recentes.map((g) => (
-          <div key={g.rpg} style={{ marginBottom: 14 }}>
-            <div className="small muted" style={{ fontWeight: 600, marginBottom: 4 }}>{g.rpg}</div>
-            {g.lista.map((c) => (
-              <Link key={c.id} href={`/sessoes/${c.id}`} className={`cap-item ${c.id === cap.id ? 'on' : ''}`}>
-                <span>Cap. {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</span>
-                {c.estado !== 'encerrado' && <span className="tag cargo">{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
-              </Link>
-            ))}
-          </div>
-        ))}
-        <Link className="small wl" href="/sessoes">Todas as sessões e a agenda</Link>
-      </aside>
+      {esqFechada && !celular ? (
+        <aside className="sessao-faixa esq"><button className="btn" title="Mostrar capítulos" aria-label="Mostrar capítulos" onClick={() => setEsqFechada(false)}>☰</button></aside>
+      ) : (
+        <aside className={`sessao-esq ${aba === 'capitulos' ? 'mostrar' : ''}`} aria-label="Capítulos recentes">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}><b className="small">Capítulos</b><button className="btn so-pc" title="Recolher" aria-label="Recolher capítulos" onClick={() => setEsqFechada(true)}>‹</button></div>
+          {recentes.map((g) => (
+            <div key={g.rpg} style={{ marginBottom: 14 }}>
+              <div className="small muted" style={{ fontWeight: 600, marginBottom: 4 }}>{g.rpg}</div>
+              {g.lista.map((c) => (
+                <Link key={c.id} href={`/sessoes/${c.id}`} className={`cap-item ${c.id === cap.id ? 'on' : ''}`}>
+                  <span>Cap. {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</span>
+                  {c.estado !== 'encerrado' && <span className="tag cargo">{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
+                </Link>
+              ))}
+            </div>
+          ))}
+          <Link className="small wl" href="/sessoes">Todas as sessões e a agenda</Link>
+        </aside>
+      )}
 
       <main className={`sessao-centro ${aba === 'cena' ? 'mostrar' : ''}`}>
         <header className="sessao-cab">
@@ -156,42 +300,78 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
             <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
             <div className="small muted">Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}</div>
           </div>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <span className={`estado ${encerrado ? 'fim' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+          <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+            <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+            <button className="btn so-pc" aria-pressed={esqFechada && dirFechada} onClick={() => { const f = !(esqFechada && dirFechada); setEsqFechada(f); setDirFechada(f); }}>Modo foco</button>
+            <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>
+            <button className="btn" aria-pressed={painel === 'cores'} onClick={() => setPainel(painel === 'cores' ? null : 'cores')}>Cores</button>
+            {podeObjecao && <button className="btn" onClick={() => { setMarcada(null); setPainel('objecao'); }}>Objeção</button>}
+            {souNarrador && <BotaoEdicoes ativo={painel === 'edicoes'} onClick={() => setPainel(painel === 'edicoes' ? null : 'edicoes')} pendentes={msgs.filter((m) => m.edicao_pendente).length} />}
             {souNarrador && !encerrado && (
               <>
-                <button className="btn" onClick={() => rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: cap.estado !== 'pausado' })}>{cap.estado === 'pausado' ? 'Retomar' : 'Pausar'}</button>
+                <button className="btn" onClick={() => (cap.estado === 'pausado' ? rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: false }) : pausarOuEncerrar('pausar'))}>{cap.estado === 'pausado' ? 'Retomar' : 'Pausar'}</button>
                 <button className="btn" onClick={() => setPainel(painel === 'protagonistas' ? null : 'protagonistas')}>Protagonistas</button>
-                <button className="btn danger" onClick={() => setPainel(painel === 'encerrar' ? null : 'encerrar')}>Encerrar</button>
+                <button className="btn danger" onClick={() => pausarOuEncerrar('encerrar')}>Encerrar</button>
               </>
             )}
           </div>
         </header>
 
+        {citadaAgora.filter((s) => ocultasSet.has(s)).map((s) => (
+          <div key={s} className="aviso-equipe row" style={{ margin: '10px 18px 0', justifyContent: 'space-between' }}>
+            <span>A wiki <b>{nomesPagina[s] || s}</b>, que está oculta, foi citada. Quer publicá-la agora?</span>
+            <span className="row" style={{ gap: 6 }}><button className="btn primary" onClick={() => publicarOculta(s)}>Publicar agora</button><button className="btn" onClick={() => setCitadaAgora((c) => c.filter((x) => x !== s))}>Depois</button></span>
+          </div>
+        ))}
+        {(painel === 'pausar' || (painel === 'encerrar' && citadasPendentes.length > 0)) && (
+          <div className="card painel-sessao">
+            <b>Wikis ocultas citadas nesta sessão</b>
+            <p className="small" style={{ margin: '6px 0 8px' }}>Elas foram citadas num A.N. e continuam ocultas. Quer publicar alguma antes de {painel === 'pausar' ? 'pausar' : 'encerrar'}?</p>
+            <div style={{ display: 'grid', gap: 6 }}>{citadasPendentes.map((s) => <div key={s} className="row"><span style={{ flex: 1 }}>{nomesPagina[s] || s}</span><button className="btn primary" onClick={() => publicarOculta(s)}>Publicar agora</button></div>)}</div>
+            <div className="row" style={{ marginTop: 10 }}>
+              {painel === 'pausar' && <button className="btn" onClick={async () => { await rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); setPainel(null); }}>Pausar sem publicar</button>}
+              <button className="btn" onClick={() => setPainel(null)}>Voltar</button>
+            </div>
+          </div>
+        )}
         {painel === 'encerrar' && <PainelEncerrar onCancelar={() => setPainel(null)} onConfirmar={async (min) => { if (await rpc('encerrar_capitulo', { p_capitulo: cap.id, p_sc_minutos: min })) setPainel(null); }} />}
-        {painel === 'protagonistas' && <PainelProtagonistas atuais={cap.protagonistas} jogadores={jogadoresDisp} onCancelar={() => setPainel(null)} onSalvar={async (lista) => { if (await rpc('ajustar_protagonistas', { p_capitulo: cap.id, p_protagonistas: lista })) setPainel(null); }} />}
+        {painel === 'protagonistas' && <PainelProtagonistas atuais={cap.protagonistas} jogadores={jogadoresDisp} onCancelar={() => setPainel(null)} onSalvar={async (l) => { if (await rpc('ajustar_protagonistas', { p_capitulo: cap.id, p_protagonistas: l })) setPainel(null); }} />}
+        {painel === 'objecao' && <PainelObjecao marcada={cena.find((m) => m.id === marcada)} souNarrador={souNarrador} onCancelar={() => setPainel(null)} onLevantar={async (motivoObj) => { if (await rpc('levantar_objecao', { p_capitulo: cap.id, p_mensagem: marcada, p_motivo: motivoObj })) setPainel(null); }} />}
+        {painel === 'cores' && <PainelCores cap={cap} cores={cores} onMudar={(c) => { setCores(c); if (viewer) salvarCores(c); else gravarLocal('dk-cores', c); }} onFechar={() => setPainel(null)} />}
+        {painel === 'edicoes' && souNarrador && <PainelEdicoes sb={sb} capitulo={cap.id} msgs={msgs} nome={nome} onDecidir={async (id, ap) => { await rpc('decidir_edicao', { p_edicao: id, p_aprovar: ap }); }} onFechar={() => { setPainel(null); if (params?.get('edicoes')) router.replace(`/sessoes/${cap.id}`); }} />}
+
+        {objecao && (
+          <div className="objecao-faixa">
+            <div><b>Objeção levantada por {nome(objecao.levantada_por)}.</b> A cena está parada até a Conclusão.{objecao.mensagem && <> <a href={`#m-${objecao.mensagem}`} className="wl">Ver a mensagem marcada</a></>}</div>
+            {(souNarrador || objecao.levantada_por === viewer?.id) && <button className="btn primary" onClick={() => rpc('concluir_objecao', { p_capitulo: cap.id })}>Conclusão</button>}
+          </div>
+        )}
 
         <div className="cena" ref={lista} onScroll={rolou} aria-live="polite">
           {cena.map((m) => {
             if (m.tipo === 'sistema') return <div key={m.id} className="m-sistema">{m.texto}</div>;
             if (m.tipo === 'marca') return <div key={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)}</span></div>;
             const an = m.tipo === 'an';
+            const cor = corDe(m);
             return (
-              <article key={m.id} className={`m ${an ? 'an' : 'ap'}`}>
+              <article key={m.id} id={`m-${m.id}`} className={`m ${an ? 'an' : 'ap'} ${objecao?.mensagem === m.id ? 'marcada' : ''}`} style={{ borderLeftColor: cor }}>
                 <div className="m-cab">
-                  <b>{an ? 'Narrador' : m.personagem}</b>
+                  <b style={{ color: cor }}>{an ? 'Narrador' : m.personagem}</b>
                   {!an && <span className="muted small"> · {nome(m.autor)}</span>}
+                  {selosDe(m)}
                   <span className="muted small" style={{ marginLeft: 'auto' }}>{hora(m.criada_em)}</span>
                 </div>
-                <div className="m-corpo"><Texto texto={m.texto} linker={linker} ocultas={setOcultas} /></div>
+                <div className="m-corpo">{corpoDe(m)}</div>
+                <div className="m-rodape">{vistosDe(m)}{acoesDe(m)}</div>
               </article>
             );
           })}
           {!cena.length && <p className="muted small">Nada na cena ainda.</p>}
         </div>
 
-        {(podeDesfazer || ausente) && (
+        {(podeDesfazer || ausente || aviso) && (
           <div className="sessao-aviso row">
+            {aviso && <span className="small" style={{ flex: '1 1 100%' }}>{aviso} <button className="link-btn" onClick={() => setAviso('')}>ok</button></span>}
             {podeDesfazer && (
               <span className="row" style={{ gap: 8 }}>
                 <span className="small">{rotuloMarca(ultimaCena)}</span>
@@ -221,47 +401,71 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, viewer, membros
             </div>
           </div>
         ) : <div className="sessao-envio small muted">{motivo}</div>}
-        {erro && <div className="msg erro" style={{ margin: '0 0 10px' }}>{erro}</div>}
+        {erro && <div className="msg erro" style={{ margin: '0 18px 10px' }}>{erro} <button className="link-btn" onClick={() => setErro('')}>ok</button></div>}
       </main>
 
-      <aside className={`sessao-dir ${aba === 'chats' ? 'mostrar' : ''}`} aria-label="Chats">
-        <div className="row" style={{ gap: 6, marginBottom: 8 }}>
-          <button className="btn" aria-pressed={chat === 'sc'} onClick={() => setChat('sc')}>SC</button>
-          {podeVerSP && <button className="btn" aria-pressed={chat === 'sp'} onClick={() => setChat('sp')}>SP</button>}
-          {viewer && !encerrado && <button className="btn" aria-pressed={chat === 'privada'} onClick={() => setChat('privada')}>{souNarrador ? 'Privadas' : 'Narrador'}</button>}
-        </div>
-        <div className="small muted" style={{ marginBottom: 8 }}>
-          {chat === 'sc' && 'Chat do Capítulo: aberto a todos.'}
-          {chat === 'sp' && 'Só os protagonistas presentes, o Narrador e os editores escrevem aqui. Fica visível a todos depois do capítulo.'}
-          {chat === 'privada' && (souNarrador ? 'Conversas privadas com os membros.' : 'Só você e o Narrador veem.')}
-        </div>
-        {chat === 'privada' && souNarrador && (
-          <select className="input" value={conversa} onChange={(e) => setConversa(e.target.value)} style={{ marginBottom: 8 }}>
-            <option value="">Escolha a conversa…</option>
-            {[...new Set([...conversas, ...jogadores])].map((id) => <option key={id} value={id}>{nome(id)}</option>)}
-          </select>
-        )}
-        <div className="chat-lista">
-          {msgsChat.map((m) => (
-            <div key={m.id} className="chat-m">
-              <Avatar perfil={membros[m.autor]} />
-              <div style={{ minWidth: 0 }}>
-                <div className="small"><b>{nome(m.autor)}</b> <span className="muted">{hora(m.criada_em)}</span></div>
-                <Texto texto={m.texto} linker={linker} ocultas={setOcultas} />
-              </div>
-            </div>
-          ))}
-          {!msgsChat.length && <p className="small muted">Nenhuma mensagem.</p>}
-        </div>
-        {viewer && (chat === 'sc' ? !(encerrado && cap.sc_fecha_em && new Date(cap.sc_fecha_em) < new Date(agora)) : chat === 'sp' ? !encerrado && (souJogador || souEquipe) : !encerrado && (!souNarrador || conversa)) ? (
-          <div className="chat-envio">
-            <Editor valor={textoChat} setValor={setTextoChat} onEnviar={enviarChat} linhas={2} enterEnvia placeholder="Mensagem (Enter envia, Shift+Enter quebra a linha)" />
-            <button className="btn primary" disabled={!textoChat.trim()} onClick={enviarChat}>Enviar</button>
+      {dirFechada && !celular ? (
+        <aside className="sessao-faixa dir">
+          <button className="btn" title="Mostrar chats" aria-label="Mostrar chats" onClick={() => { setLado('chats'); setDirFechada(false); }}>💬</button>
+          <button className="btn" title="Mostrar wiki" aria-label="Mostrar wiki" onClick={() => { setLado('wiki'); setDirFechada(false); }}>📖</button>
+        </aside>
+      ) : (
+        <aside className={`sessao-dir ${aba === 'lado' ? 'mostrar' : ''}`} aria-label="Chats e wiki">
+          <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+            <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats</button>
+            <button className="btn" aria-pressed={lado === 'wiki'} onClick={() => setLado('wiki')}>Wiki{fichas.length ? ' e ficha' : ''}</button>
+            <span style={{ flex: 1 }} />
+            <button className="btn so-pc" title="Recolher" aria-label="Recolher painel" onClick={() => setDirFechada(true)}>›</button>
           </div>
-        ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só protagonistas, Narrador e editores escrevem aqui.') : 'Escolha a conversa.'}</p>}
-      </aside>
+          {lado === 'wiki' ? <PainelWiki pagina={pagina} abrir={setPagina} paginas={paginas} fichas={fichas} /> : (
+            <>
+              <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+                {naObjecao && <button className="btn" aria-pressed={chat === 'objecao'} onClick={() => setChat('objecao')}>Objeção</button>}
+                <button className="btn" aria-pressed={chat === 'sc'} onClick={() => setChat('sc')}>SC</button>
+                {podeVerSP && <button className="btn" aria-pressed={chat === 'sp'} onClick={() => setChat('sp')}>SP</button>}
+                {viewer && !encerrado && <button className="btn" aria-pressed={chat === 'privada'} onClick={() => setChat('privada')}>{souNarrador ? 'Privadas' : 'Narrador'}</button>}
+              </div>
+              <div className="small muted" style={{ marginBottom: 8 }}>
+                {chat === 'objecao' && 'Chat da Objeção: só os participantes veem. Não entra no capítulo nem na Biblioteca.'}
+                {chat === 'sc' && 'Chat do Capítulo: aberto a todos.'}
+                {chat === 'sp' && 'Só os protagonistas presentes, o Narrador e os editores escrevem aqui. Fica visível a todos depois do capítulo.'}
+                {chat === 'privada' && (souNarrador ? 'Conversas privadas com os membros.' : 'Só você e o Narrador veem.')}
+              </div>
+              {chat === 'privada' && souNarrador && (
+                <select className="input" value={conversa} onChange={(e) => setConversa(e.target.value)} style={{ marginBottom: 8 }}>
+                  <option value="">Escolha a conversa…</option>
+                  {[...new Set([...conversas, ...jogadores])].map((id) => <option key={id} value={id}>{nome(id)}</option>)}
+                </select>
+              )}
+              <div className="chat-lista">
+                {msgsChat.map((m) => (
+                  <div key={m.id} className="chat-m">
+                    <Avatar perfil={membros[m.autor]} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="small"><b>{nome(m.autor)}</b> <span className="muted">{hora(m.criada_em)}</span> {selosDe(m)}</div>
+                      {corpoDe(m)}
+                      <div className="m-rodape">{vistosDe(m)}{acoesDe(m)}</div>
+                    </div>
+                  </div>
+                ))}
+                {!msgsChat.length && <p className="small muted">Nenhuma mensagem.</p>}
+              </div>
+              {viewer && (chat === 'objecao' ? naObjecao : chat === 'sc' ? !(encerrado && cap.sc_fecha_em && new Date(cap.sc_fecha_em) < new Date(agora)) : chat === 'sp' ? !encerrado && (souJogador || souEquipe) : !encerrado && (!souNarrador || conversa)) ? (
+                <div className="chat-envio">
+                  <Editor valor={textoChat} setValor={setTextoChat} onEnviar={enviarChat} linhas={2} enterEnvia placeholder="Mensagem (Enter envia, Shift+Enter quebra a linha)" />
+                  <button className="btn primary" disabled={!textoChat.trim()} onClick={enviarChat}>Enviar</button>
+                </div>
+              ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só protagonistas, Narrador e editores escrevem aqui.') : 'Escolha a conversa.'}</p>}
+            </>
+          )}
+        </aside>
+      )}
     </div>
   );
+}
+
+function BotaoEdicoes({ ativo, onClick, pendentes }) {
+  return <button className="btn" aria-pressed={ativo} onClick={onClick}>Edições{pendentes ? <span className="tag oculta">{pendentes}</span> : ''}</button>;
 }
 
 function PainelEncerrar({ onCancelar, onConfirmar }) {
@@ -275,6 +479,69 @@ function PainelEncerrar({ onCancelar, onConfirmar }) {
         <button className="btn danger" onClick={() => onConfirmar(min)}>Encerrar capítulo</button>
         <button className="btn" onClick={onCancelar}>Voltar</button>
       </div>
+    </div>
+  );
+}
+
+function PainelObjecao({ marcada, souNarrador, onCancelar, onLevantar }) {
+  const [motivo, setMotivo] = useState('');
+  return (
+    <div className="card painel-sessao">
+      <b>Levantar Objeção</b>
+      <p className="small" style={{ margin: '6px 0 8px' }}>A cena para até a Conclusão. {souNarrador ? 'Todos os protagonistas presentes entram no chat da Objeção.' : 'O chat da Objeção fica só entre você e o Narrador.'}</p>
+      {marcada ? <div className="small card" style={{ marginBottom: 8 }}><span className="muted">Mensagem marcada:</span> {marcada.texto.slice(0, 220)}{marcada.texto.length > 220 ? '…' : ''}</div> : <p className="small muted" style={{ margin: '0 0 8px' }}>Para marcar uma mensagem, use "⚑ Objeção" embaixo dela (opcional).</p>}
+      <textarea className="input" style={{ height: 70, padding: 8 }} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="O que pode ter saído errado? (opcional)" />
+      <div className="row" style={{ marginTop: 8 }}><button className="btn primary" onClick={() => onLevantar(motivo)}>Levantar Objeção</button><button className="btn" onClick={onCancelar}>Voltar</button></div>
+    </div>
+  );
+}
+
+function PainelCores({ cap, cores, onMudar, onFechar }) {
+  const itens = [['narrador', 'Narrador', COR_NARRADOR], ...cap.protagonistas.map((p) => ['p:' + p.nome, p.nome, COR_JOGADOR])];
+  return (
+    <div className="card painel-sessao">
+      <b>Cores das mensagens</b>
+      <p className="small muted" style={{ margin: '4px 0 8px' }}>Só você vê as cores que escolher. Ficam salvas na sua conta.</p>
+      <div className="row" style={{ gap: 14 }}>
+        {itens.map(([k, n, padrao]) => (
+          <label key={k} className="check small"><input type="color" value={cores[k] || padrao} onChange={(e) => onMudar({ ...cores, [k]: e.target.value })} /> {n}</label>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 10 }}><button className="btn" onClick={() => onMudar({})}>Voltar às cores padrão</button><button className="btn" onClick={onFechar}>Fechar</button></div>
+    </div>
+  );
+}
+
+function PainelEdicoes({ sb, capitulo, msgs, nome, onDecidir, onFechar }) {
+  const [lista, setLista] = useState(null);
+  const pend = msgs.filter((m) => m.edicao_pendente).map((m) => m.id).join(',');
+  const carregar = useCallback(async () => {
+    const ids = msgs.filter((m) => m.edicao_pendente).map((m) => m.id);
+    if (!ids.length) { setLista([]); return; }
+    const { data } = await sb.from('edicoes').select('*').eq('estado', 'pendente').in('mensagem', ids).order('criada_em');
+    setLista(data || []);
+  }, [sb, pend]); // eslint-disable-line
+  useEffect(() => { carregar(); }, [carregar]);
+  const msgDe = (id) => msgs.find((m) => m.id === id);
+  return (
+    <div className="card painel-sessao" style={{ maxHeight: '50vh', overflowY: 'auto' }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}><b>Edições para aprovar</b><button className="btn" onClick={onFechar}>Fechar</button></div>
+      {!lista && <p className="small muted">Carregando…</p>}
+      {lista && !lista.length && <p className="small muted">Nenhuma edição pendente neste capítulo.</p>}
+      {lista?.map((e) => {
+        const m = msgDe(e.mensagem); if (!m) return null;
+        const d = diferenca(m.texto, e.texto_novo);
+        return (
+          <div key={e.id} className="edicao">
+            <div className="small muted">{nome(e.autor)} · {m.canal === 'cena' ? (m.tipo === 'ap' ? `A.P. de ${m.personagem}` : 'A.N.') : m.canal.toUpperCase()}</div>
+            <div className="lado-a-lado">
+              <div><div className="small muted">Antes</div>{d.antes.map((p, i) => <span key={i} className={p.tipo === 'del' ? 'dif-del' : ''}>{p.t}</span>)}</div>
+              <div><div className="small muted">Depois</div>{d.depois.map((p, i) => <span key={i} className={p.tipo === 'add' ? 'dif-add' : ''}>{p.t}</span>)}</div>
+            </div>
+            <div className="row"><button className="btn primary" onClick={async () => { await onDecidir(e.id, true); carregar(); }}>Aprovar</button><button className="btn" onClick={async () => { await onDecidir(e.id, false); carregar(); }}>Recusar</button></div>
+          </div>
+        );
+      })}
     </div>
   );
 }

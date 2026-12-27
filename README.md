@@ -47,6 +47,16 @@ Pelo GitHub: trocar o `.docx` em `content/wiki` também funciona para páginas q
 - Chats: SC (todos), SP (protagonistas, Narrador e editores; visível a todos depois) e privado com o Narrador.
 - Todas as regras de turno ficam no banco: `supabase/etapa-4a.sql`.
 
+## Etapa 4B — Recursos da sessão
+
+- Objeção/Conclusão (com mensagem marcada opcional e chat só dos participantes).
+- Edição de mensagens: as do Narrador valem direto; as dos demais aguardam aprovação, com as diferenças lado a lado (botão Edições).
+- "Visto por" em cada mensagem, com data e hora; protagonistas presentes no topo.
+- Painel lateral com a wiki e a ficha (página com o nome do protagonista), busca e links que abrem no painel.
+- Painéis retráteis, Modo foco, Ocultar links e cores por pessoa.
+- Aviso de wiki oculta citada num A.N. (Publicar agora / Depois; pergunta de novo ao pausar e encerrar).
+- Banco: `supabase/etapa-4b.sql` (depois do etapa-4a.sql).
+
 ## Rodar no computador
 
 ```bash
