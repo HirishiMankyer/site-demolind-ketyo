@@ -20,12 +20,14 @@ export default function MembrosPanel({ onClose }) {
     const sb = clienteNavegador();
     let vivo = true;
     const carregar = async () => {
-      const { data } = await sb.rpc('membros_online');
+      const { data, error } = await sb.rpc('membros_online');
+      if (error) console.error('on-line:', error.message);
       if (vivo) setLista(data || []);
     };
     carregar();
     const t = setInterval(carregar, 30000);
-    return () => { vivo = false; clearInterval(t); };
+    window.addEventListener('dk-presenca', carregar); // atualiza logo depois de marcar a própria presença
+    return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', carregar); };
   }, []);
   return (
     <aside className="membros" aria-label="Membros on-line">
