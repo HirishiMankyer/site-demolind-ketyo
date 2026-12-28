@@ -8,6 +8,7 @@ import { sessoes, diaCurto, hora } from '../lib/agenda';
 import { minhasLeituras, estadoLeitura, progressoDe } from '../lib/leituras';
 import { ultimosNaBiblioteca } from '../lib/biblioteca';
 import { rotuloRpg } from '../lib/rpgs';
+import { FaixaApp } from '../components/InstalarApp';
 
 export default async function Home() {
   const [w, v, prox, leituras, novos] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras(), ultimosNaBiblioteca(4)]);
@@ -19,6 +20,7 @@ export default async function Home() {
 
   return (
     <div className="wrap">
+      <FaixaApp />
       <section style={{ borderRadius: 16, padding: '26px 28px', background: 'var(--hero)', color: '#fff', marginBottom: 24 }}>
         <div style={{ fontSize: 12, letterSpacing: 2, opacity: 0.85 }}>LIGHT NOVEL / RPG</div>
         <h1 style={{ margin: '6px 0 8px', fontSize: 34 }}>Demolind Ketyo</h1>
