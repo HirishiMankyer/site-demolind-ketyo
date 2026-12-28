@@ -231,3 +231,5 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 .fichas { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .ficha-prot { display: flex; flex-direction: column; gap: 10px; }
 .ficha-intro { margin: 0; font-family: var(--serif); font-size: 14.5px; line-height: 1.65; white-space: pre-line; flex: 1; }
+
+.foto-prot { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); flex: none; }

@@ -22,7 +22,7 @@ const COR_NARRADOR = '#7c3aed', COR_JOGADOR = '#16a34a';
 const lerLocal = (k, padrao) => { try { const v = localStorage.getItem(k); return v === null ? padrao : JSON.parse(v); } catch { return padrao; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciais, vistosIniciais, viewer, membros, termos, ocultas, paginas, recentes, jogadoresDisp }) {
+export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciais, objecoesIniciais, vistosIniciais, viewer, membros, termos, ocultas, paginas, recentes, jogadoresDisp }) {
   const router = useRouter();
   const params = useSearchParams();
   const [cap, setCap] = useState(capInicial);
@@ -227,7 +227,7 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciai
   useEffect(() => { if (souNarrador && !conversa && conversas.length) setConversa(conversas[conversas.length - 1]); }, [souNarrador, conversa, conversas.length]);
   useEffect(() => { if (naObjecao) { setChat('objecao'); setLado('chats'); } else if (chat === 'objecao') setChat('sc'); }, [naObjecao]); // eslint-disable-line
 
-  const corDe = (m) => (m.tipo === 'an' ? cores.narrador || COR_NARRADOR : cores['p:' + m.personagem] || COR_JOGADOR);
+  const corDe = (m) => (m.tipo === 'an' ? cores.narrador || COR_NARRADOR : cores['p:' + m.personagem] || coresPadrao[m.personagem] || COR_JOGADOR);
   const rotuloMarca = (m) => {
     if (m.texto) return m.texto;
     const quem = membros[m.autor]?.cargo === 'narrador' ? 'Narrador' : (cap.protagonistas.filter((p) => p.perfil === m.autor).map((p) => p.nome).join(', ') || nome(m.autor));
@@ -337,7 +337,7 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciai
         {painel === 'encerrar' && <PainelEncerrar onCancelar={() => setPainel(null)} onConfirmar={async (min) => { if (await rpc('encerrar_capitulo', { p_capitulo: cap.id, p_sc_minutos: min })) setPainel(null); }} />}
         {painel === 'protagonistas' && <PainelProtagonistas atuais={cap.protagonistas} rpg={cap.rpg} jogadores={jogadoresDisp} onCancelar={() => setPainel(null)} onSalvar={async (l) => { if (await rpc('ajustar_protagonistas', { p_capitulo: cap.id, p_protagonistas: l })) setPainel(null); }} />}
         {painel === 'objecao' && <PainelObjecao marcada={cena.find((m) => m.id === marcada)} souNarrador={souNarrador} onCancelar={() => setPainel(null)} onLevantar={async (motivoObj) => { if (await rpc('levantar_objecao', { p_capitulo: cap.id, p_mensagem: marcada, p_motivo: motivoObj })) setPainel(null); }} />}
-        {painel === 'cores' && <PainelCores cap={cap} cores={cores} onMudar={(c) => { setCores(c); if (viewer) salvarCores(c); else gravarLocal('dk-cores', c); }} onFechar={() => setPainel(null)} />}
+        {painel === 'cores' && <PainelCores cap={cap} padrao={coresPadrao} cores={cores} onMudar={(c) => { setCores(c); if (viewer) salvarCores(c); else gravarLocal('dk-cores', c); }} onFechar={() => setPainel(null)} />}
         {painel === 'edicoes' && souNarrador && <PainelEdicoes sb={sb} capitulo={cap.id} msgs={msgs} nome={nome} onDecidir={async (id, ap) => { await rpc('decidir_edicao', { p_edicao: id, p_aprovar: ap }); }} onFechar={() => { setPainel(null); if (params?.get('edicoes')) router.replace(`/sessoes/${cap.id}`); }} />}
 
         {objecao && (
@@ -496,12 +496,12 @@ function PainelObjecao({ marcada, souNarrador, onCancelar, onLevantar }) {
   );
 }
 
-function PainelCores({ cap, cores, onMudar, onFechar }) {
-  const itens = [['narrador', 'Narrador', COR_NARRADOR], ...cap.protagonistas.map((p) => ['p:' + p.nome, p.nome, COR_JOGADOR])];
+function PainelCores({ cap, padrao, cores, onMudar, onFechar }) {
+  const itens = [['narrador', 'Narrador', COR_NARRADOR], ...cap.protagonistas.map((p) => ['p:' + p.nome, p.nome, padrao[p.nome] || COR_JOGADOR])];
   return (
     <div className="card painel-sessao">
       <b>Cores das mensagens</b>
-      <p className="small muted" style={{ margin: '4px 0 8px' }}>Só você vê as cores que escolher. Ficam salvas na sua conta.</p>
+      <p className="small muted" style={{ margin: '4px 0 8px' }}>Só você vê as cores que escolher. Ficam salvas na sua conta. "Voltar às cores padrão" usa as cores definidas pelo Narrador.</p>
       <div className="row" style={{ gap: 14 }}>
         {itens.map(([k, n, padrao]) => (
           <label key={k} className="check small"><input type="color" value={cores[k] || padrao} onChange={(e) => onMudar({ ...cores, [k]: e.target.value })} /> {n}</label>
