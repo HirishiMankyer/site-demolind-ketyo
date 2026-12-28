@@ -86,7 +86,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
         ))}
         </div>
       </header>
-      {loginLigado && membros && <MembrosPanel onClose={alternarMembros} dentro={[botaoOnline]} narrador={viewer?.cargo === 'narrador'} eu={viewer?.id} />}
+      {loginLigado && membros && <MembrosPanel onClose={alternarMembros} dentro={[botaoOnline]} narrador={viewer?.cargo === 'narrador'} equipe={['narrador', 'editor'].includes(viewer?.cargo)} eu={viewer?.id} />}
     </>
   );
 }

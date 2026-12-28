@@ -32,7 +32,7 @@ function saiu(d) {
   return `saiu em ${dia} às ${h}`;
 }
 
-export default function MembrosPanel({ onClose, dentro = [], narrador = false, eu = null }) {
+export default function MembrosPanel({ onClose, dentro = [], narrador = false, equipe = false, eu = null }) {
   const fixados = useFixados();
   const [menu, setMenu] = useState(null); // id do membro com o menu ⋯ aberto
   const menuRef = useRef(null);
@@ -92,6 +92,12 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
             <span className="lixo-menu membro-menu" role="menu">
               {m.id !== eu && <button role="menuitem" onClick={() => { alternarFixado(m.id); setMenu(null); }}>{fixados.includes(m.id) ? '📌 Desafixar' : '📌 Fixar no topo'}</button>}
               <button role="menuitem" onClick={() => { setMenu(null); window.location.href = `/membros/${m.id}`; }}>👤 Ver perfil</button>
+              {equipe && m.cargo !== 'narrador' && m.id !== eu && <>
+                <span className="small muted" style={{ padding: '6px 12px 2px' }}>Silenciar nos chats</span>
+                <span className="row" style={{ gap: 4, padding: '0 8px 4px' }}>
+                  {[[1, '1 h'], [24, '24 h'], [168, '7 d'], [0, 'tirar']].map(([h, t]) => <button key={h} className="btn" style={{ padding: '4px 8px' }} onClick={async () => { const { error } = await clienteNavegador().rpc('silenciar', { p_perfil: m.id, p_horas: h, p_motivo: null }); alert(error ? error.message : h ? `${m.nome} silenciado por ${t}.` : 'Silêncio retirado.'); setMenu(null); }}>{t}</button>)}
+                </span>
+              </>}
               {narrador && m.cargo !== 'narrador' && <>
                 <span className="small muted" style={{ padding: '6px 12px 2px' }}>Cargo</span>
                 {[['leitor', 'Leitor'], ['jogador', 'Jogador'], ['editor', 'Editor']].map(([k, t]) => (
@@ -120,7 +126,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
       {on && fixados.some((id) => on.some((m) => m.id === id)) && (
         <section>
           <h3>📌 Fixados — {on.filter((m) => fixados.includes(m.id)).length}</h3>
-          {comFixadosPrimeiro(on.filter((m) => fixados.includes(m.id)), []).map((m) => item(m, <span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')}{m.local ? ' · ' + m.local : ''}</span>))}
+          {comFixadosPrimeiro(on.filter((m) => fixados.includes(m.id)), []).map((m) => item(m, <span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')}{m.local ? ' · ' + (m.local.startsWith('no Chat') ? 'no Chat' : m.local) : ''}</span>))}
         </section>
       )}
       {on && GRUPOS.map(([cargo, titulo]) => {
@@ -131,7 +137,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
             <h3>{titulo} — {g.length}</h3>
             {g.map((m) => item(m, <>
               {m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>{cargo !== 'jogador' && <b>{rotulosCargo(m).join(' · ')} · </b>}{m.protagonistas.join(', ')} · {tempo(m.no_rpg_desde)}</span>}
-              {m.local && <span className="sub" style={{ display: 'block' }}>{m.local}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>}
+              {m.local && <span className="sub" style={{ display: 'block' }}>{m.local.startsWith('no Chat') ? 'no Chat' : m.local}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>}
             </>))}
           </section>
         );

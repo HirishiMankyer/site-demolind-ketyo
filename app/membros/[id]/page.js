@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { rotuloCargo } from '../../../lib/cargos';
+import BotaoDenunciar from '../../../components/BotaoDenunciar';
 import { notFound } from 'next/navigation';
 import Avatar from '../../../components/Avatar';
 import { clienteServidor } from '../../../lib/supabase/server';
@@ -21,7 +22,7 @@ export default async function PerfilMembro({ params }) {
           <Avatar perfil={m} grande />
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: 26, margin: '4px 0 6px' }}>{m.nome}</h1>
-            <div className="row small"><span className="tag cargo" style={{ marginLeft: 0 }}>{rotuloCargo(m)}</span><span className="muted">membro desde {desde}</span></div>
+            <div className="row small"><span className="tag cargo" style={{ marginLeft: 0 }}>{rotuloCargo(m)}</span><span className="muted">membro desde {desde}</span>{v && v.id !== m.id && <BotaoDenunciar tipo="perfil" alvo={m.id} rotulo="🚩 Denunciar perfil" />}</div>
             {m.apelidos?.length > 0 && <div className="small" style={{ marginTop: 8 }}><span className="muted">Apelidos:</span> {m.apelidos.join(', ')}</div>}
             {m.idade && <div className="small" style={{ marginTop: 4 }}><span className="muted">Idade:</span> {m.idade} anos</div>}
           </div>

@@ -5,6 +5,7 @@ import { clienteNavegador } from '../lib/supabase/browser';
 import Avatar from './Avatar';
 import Texto from './sessao/Texto';
 import { rotulosCargo } from '../lib/cargos';
+import BotaoDenunciar from './BotaoDenunciar';
 
 const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
 const quando = (d) => {
@@ -79,6 +80,7 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
           <button className="link-btn" onClick={() => setRespondendo(respondendo === c.id ? null : c.id)}>Responder</button>
           {c.autor === eu && <button className="link-btn" onClick={() => setEditando(c.id)}>Editar</button>}
           {(c.autor === eu || equipe) && <button className="link-btn" onClick={() => confirm('Apagar este comentário?') && rpc('apagar_comentario', { p_id: c.id })}>Apagar</button>}
+          {eu && c.autor !== eu && <BotaoDenunciar tipo="comentario" alvo={c.id} />}
         </div>
       )}
       {respondendo === c.id && <Caixa botao="Responder" autoFocus placeholder={`Responder ${c.perfil?.nome || ''}…`} onCancelar={() => setRespondendo(null)} onEnviar={async (t) => { const ok = await rpc('comentar', { p_tipo: tipo, p_alvo: String(alvo), p_pai: c.id, p_texto: t }); if (ok) setRespondendo(null); return ok; }} />}

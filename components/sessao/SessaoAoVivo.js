@@ -16,6 +16,7 @@ import Dados from './Dados';
 import Compositor from './Compositor';
 import Contador from './Contador';
 import Exportar from './Exportar';
+import BotaoDenunciar from '../BotaoDenunciar';
 import ImagemChat from '../ImagemChat';
 import { enviarImagem } from '../../lib/imagens';
 import { useFora } from '../../lib/useFora';
@@ -364,6 +365,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     <span className="m-acoes">
       {podeEditar(m) && <button className="link-btn" onClick={() => setEditando({ id: m.id, texto: m.texto })}>Editar</button>}
       {podeObjecao && m.canal === 'cena' && <button className="link-btn" title="Levantar Objeção sobre esta mensagem" onClick={() => { setMarcada(m.id); setPainel('objecao'); }}>⚑ Objeção</button>}
+      {viewer && m.canal !== 'cena' && m.autor !== viewer.id && <BotaoDenunciar tipo="sessao" alvo={m.id} />}
     </span>
   );
   const corpoDe = (m) => editando?.id === m.id ? (

@@ -17,7 +17,7 @@ export default async function Notificacoes() {
   const v = await getViewer();
   if (!v) redirect('/entrar?para=/notificacoes');
   const sb = await clienteServidor();
-  const { data: lista } = await sb.from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste)').order('criada_em', { ascending: false }).limit(100);
+  const { data: lista } = await sb.from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste,chat_msg)').order('criada_em', { ascending: false }).limit(100);
   const prefs = v.perfil.avisos || {};
   const novas = (lista || []).filter((n) => !n.lida).length;
   return (
