@@ -7,6 +7,7 @@ import Avatar from './Avatar';
 import MembrosPanel from './MembrosPanel';
 import { useFora } from '../lib/useFora';
 import Sino from './Sino';
+import ContadorChat from './ContadorChat';
 import { sair } from '../app/acoes/auth';
 import { salvarTema } from '../app/acoes/conta';
 
@@ -58,7 +59,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           <Link href="/" className={on('/')}>Início</Link>
           <Link href="/wiki" className={on('/wiki')}>Wiki</Link>
           <Link href="/sessoes" className={on('/sessoes')}>Sessões</Link>
-          {viewer && <Link href="/chat" className={on('/chat')}>Chat</Link>}
+          {viewer && <Link href="/chat" className={on('/chat')}>Chat<ContadorChat /></Link>}
           <Link href="/biblioteca" className={on('/biblioteca')}>Biblioteca</Link>
           <Link href="/protagonistas" className={on('/protagonistas')}>Protagonistas</Link>
           <Link href="/membros" className={on('/membros')}>Membros</Link>
