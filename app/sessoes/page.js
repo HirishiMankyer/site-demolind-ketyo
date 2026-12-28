@@ -43,7 +43,7 @@ export default async function Sessoes() {
               <div key={g.rpg} className="card">
                 <b>{g.rpg}</b>
                 <div className="small" style={{ marginTop: 6, display: 'grid', gap: 4 }}>
-                  {g.lista.map((c) => <Link key={c.id} className="wl" href={`/sessoes/${c.id}`} style={{ width: 'fit-content' }}>Capítulo {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}{c.estado !== 'encerrado' ? ' (ao vivo)' : ''}</Link>)}
+                  {g.lista.map((c) => <Link key={c.id} className="wl" href={c.tipo === 'narracao' ? `/biblioteca/${c.id}` : `/sessoes/${c.id}`} style={{ width: 'fit-content' }}>Capítulo {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}{c.estado !== 'encerrado' ? ' (ao vivo)' : ''}</Link>)}
                 </div>
               </div>
             ))}

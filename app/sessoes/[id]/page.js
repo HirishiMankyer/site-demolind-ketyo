@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import SessaoAoVivo from '../../../components/sessao/SessaoAoVivo';
 import DefinirLocal from '../../../components/DefinirLocal';
 import { clienteServidor } from '../../../lib/supabase/server';
@@ -20,6 +20,7 @@ export default async function Capitulo({ params }) {
   if (!sb) notFound();
   const { data: cap } = await sb.from('capitulos').select('*').eq('id', id).maybeSingle();
   if (!cap) notFound();
+  if (cap.tipo === 'narracao') redirect(`/biblioteca/${cap.id}`);
   const [{ data: msgs }, { data: objecoes }, { data: vistos }, { v, w, narrador }, recentes, membros] = await Promise.all([
     sb.from('mensagens').select('*').eq('capitulo', cap.id).order('id').limit(5000),
     sb.from('objecoes').select('*').eq('capitulo', cap.id),

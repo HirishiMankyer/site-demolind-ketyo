@@ -282,7 +282,7 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciai
             <div key={g.rpg} style={{ marginBottom: 14 }}>
               <div className="small muted" style={{ fontWeight: 600, marginBottom: 4 }}>{g.rpg}</div>
               {g.lista.map((c) => (
-                <Link key={c.id} href={`/sessoes/${c.id}`} className={`cap-item ${c.id === cap.id ? 'on' : ''}`}>
+                <Link key={c.id} href={c.tipo === 'narracao' ? `/biblioteca/${c.id}` : `/sessoes/${c.id}`} className={`cap-item ${c.id === cap.id ? 'on' : ''}`}>
                   <span>Cap. {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</span>
                   {c.estado !== 'encerrado' && <span className="tag cargo">{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
                 </Link>
@@ -298,7 +298,7 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciai
           <div style={{ minWidth: 0 }}>
             <div className="small muted">{cap.rpg}</div>
             <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
-            <div className="small muted">Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}</div>
+            <div className="small muted">Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}</div>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
