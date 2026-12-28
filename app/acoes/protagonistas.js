@@ -1,0 +1,42 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { clienteServidor } from '../../lib/supabase/server';
+import { getViewer, ehNarrador } from '../../lib/viewer';
+import { slugify } from '../../lib/slug';
+
+const RPGS = ['RPG D.K.', 'RPG P.S.', 'Gaiden'];
+const atualizar = () => { revalidatePath('/protagonistas'); revalidatePath('/equipe/membros'); revalidatePath('/membros'); };
+
+export async function salvarProtagonista(_, form) {
+  const v = await getViewer();
+  if (!ehNarrador(v)) return { erro: 'Só o Narrador cadastra protagonistas.' };
+  const sb = await clienteServidor();
+  const id = form.get('id') ? Number(form.get('id')) : null;
+  const nome = String(form.get('nome') || '').trim();
+  const rpg = String(form.get('rpg'));
+  if (!nome) return { erro: 'Dê um nome ao protagonista.' };
+  if (!RPGS.includes(rpg)) return { erro: 'Escolha o RPG.' };
+  const wiki = String(form.get('wiki') || '').trim();
+  const campos = {
+    nome, rpg,
+    jogador: form.get('jogador') || null,
+    ativo: form.get('ativo') !== 'nao',
+    wiki: wiki ? slugify(wiki) : null,
+    introducao: String(form.get('introducao') || '').trim().slice(0, 1500),
+    no_rpg_desde: form.get('no_rpg_desde') || null
+  };
+  const { error } = id ? await sb.from('protagonistas').update(campos).eq('id', id) : await sb.from('protagonistas').insert(campos);
+  if (error) return { erro: error.message.includes('duplicate') ? `Já existe um protagonista chamado ${nome}.` : error.message };
+  atualizar();
+  return { ok: id ? 'Protagonista salvo.' : `${nome} foi cadastrado.` };
+}
+
+export async function apagarProtagonista(id) {
+  const v = await getViewer();
+  if (!ehNarrador(v)) return { erro: 'Só o Narrador.' };
+  const sb = await clienteServidor();
+  const { error } = await sb.from('protagonistas').delete().eq('id', Number(id));
+  if (error) return { erro: error.message };
+  atualizar();
+  return { ok: true };
+}

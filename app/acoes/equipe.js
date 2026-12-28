@@ -22,18 +22,29 @@ export async function alterarMembro(_, form) {
   if (ehNarrador(v) && atual.cargo !== 'narrador') {
     const cargo = String(form.get('cargo') || atual.cargo);
     if (['editor', 'jogador', 'leitor'].includes(cargo)) campos.cargo = cargo;
-    campos.protagonistas = [...new Set(String(form.get('protagonistas') || '').split(',').map((x) => x.trim()).filter(Boolean))];
     campos.no_rpg_desde = form.get('no_rpg_desde') ? String(form.get('no_rpg_desde')) : null;
     if (cargo === 'jogador' && !campos.no_rpg_desde && !atual.no_rpg_desde) campos.no_rpg_desde = new Date().toISOString().slice(0, 10);
   }
   if (ehNarrador(v) && atual.cargo === 'narrador' && id === v.id) {
-    campos.protagonistas = [...new Set(String(form.get('protagonistas') || '').split(',').map((x) => x.trim()).filter(Boolean))];
     campos.no_rpg_desde = form.get('no_rpg_desde') ? String(form.get('no_rpg_desde')) : null;
   }
+  // Protagonistas: escolhidos entre os cadastrados na aba Protagonistas (no máximo 3).
+  let mudouProt = false;
+  if (ehNarrador(v) && form.get('prot_lista') === '1') {
+    const escolhidos = form.getAll('prot').map(Number).filter(Boolean);
+    if (escolhidos.length > 3) return { erro: 'Um jogador controla no máximo 3 protagonistas.' };
+    const { data: dele } = await sb.from('protagonistas').select('id').eq('jogador', id).eq('ativo', true);
+    const atuais = (dele || []).map((x) => x.id);
+    const tirar = atuais.filter((x) => !escolhidos.includes(x));
+    const por = escolhidos.filter((x) => !atuais.includes(x));
+    if (tirar.length) { const { error } = await sb.from('protagonistas').update({ jogador: null }).in('id', tirar); if (error) return { erro: error.message }; }
+    if (por.length) { const { error } = await sb.from('protagonistas').update({ jogador: id }).in('id', por); if (error) return { erro: error.message }; }
+    mudouProt = tirar.length + por.length > 0;
+  }
   for (const k of Object.keys(campos)) if (JSON.stringify(campos[k]) === JSON.stringify(atual[k])) delete campos[k];
-  if (!Object.keys(campos).length) return { ok: 'Nada mudou.' };
+  if (!Object.keys(campos).length) { if (mudouProt) { revalidatePath('/equipe/membros'); revalidatePath('/protagonistas'); return { ok: 'Protagonistas salvos.' }; } return { ok: 'Nada mudou.' }; }
   const { error } = await sb.from('perfis').update(campos).eq('id', id);
   if (error) return { erro: error.message };
-  revalidatePath('/equipe/membros'); revalidatePath(`/membros/${id}`);
+  revalidatePath('/equipe/membros'); revalidatePath(`/membros/${id}`); revalidatePath('/protagonistas');
   return { ok: campos.nome ? 'Salvo. O nome foi travado e o membro será avisado.' : 'Salvo.' };
 }

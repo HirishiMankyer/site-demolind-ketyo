@@ -335,7 +335,7 @@ export default function SessaoAoVivo({ capInicial, msgsIniciais, objecoesIniciai
           </div>
         )}
         {painel === 'encerrar' && <PainelEncerrar onCancelar={() => setPainel(null)} onConfirmar={async (min) => { if (await rpc('encerrar_capitulo', { p_capitulo: cap.id, p_sc_minutos: min })) setPainel(null); }} />}
-        {painel === 'protagonistas' && <PainelProtagonistas atuais={cap.protagonistas} jogadores={jogadoresDisp} onCancelar={() => setPainel(null)} onSalvar={async (l) => { if (await rpc('ajustar_protagonistas', { p_capitulo: cap.id, p_protagonistas: l })) setPainel(null); }} />}
+        {painel === 'protagonistas' && <PainelProtagonistas atuais={cap.protagonistas} rpg={cap.rpg} jogadores={jogadoresDisp} onCancelar={() => setPainel(null)} onSalvar={async (l) => { if (await rpc('ajustar_protagonistas', { p_capitulo: cap.id, p_protagonistas: l })) setPainel(null); }} />}
         {painel === 'objecao' && <PainelObjecao marcada={cena.find((m) => m.id === marcada)} souNarrador={souNarrador} onCancelar={() => setPainel(null)} onLevantar={async (motivoObj) => { if (await rpc('levantar_objecao', { p_capitulo: cap.id, p_mensagem: marcada, p_motivo: motivoObj })) setPainel(null); }} />}
         {painel === 'cores' && <PainelCores cap={cap} cores={cores} onMudar={(c) => { setCores(c); if (viewer) salvarCores(c); else gravarLocal('dk-cores', c); }} onFechar={() => setPainel(null)} />}
         {painel === 'edicoes' && souNarrador && <PainelEdicoes sb={sb} capitulo={cap.id} msgs={msgs} nome={nome} onDecidir={async (id, ap) => { await rpc('decidir_edicao', { p_edicao: id, p_aprovar: ap }); }} onFechar={() => { setPainel(null); if (params?.get('edicoes')) router.replace(`/sessoes/${cap.id}`); }} />}
@@ -546,10 +546,10 @@ function PainelEdicoes({ sb, capitulo, msgs, nome, onDecidir, onFechar }) {
   );
 }
 
-function PainelProtagonistas({ atuais, jogadores, onCancelar, onSalvar }) {
+function PainelProtagonistas({ atuais, rpg, jogadores, onCancelar, onSalvar }) {
   const chave = (p) => `${p.perfil}|${p.nome}`;
   const [sel, setSel] = useState(() => new Set(atuais.map(chave)));
-  const todos = jogadores.flatMap((j) => j.protagonistas.map((n) => ({ perfil: j.perfil, nome: n, jogador: j.nome })));
+  const todos = jogadores.flatMap((j) => j.protagonistas.filter((n) => !j.rpgs?.[n] || j.rpgs[n] === rpg || atuais.some((a) => a.nome === n)).map((n) => ({ perfil: j.perfil, nome: n, jogador: j.nome })));
   return (
     <div className="card painel-sessao">
       <b>Protagonistas desta sessão</b>
