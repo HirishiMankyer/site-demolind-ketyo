@@ -6,9 +6,10 @@ import { getViewer } from '../lib/viewer';
 import { supabaseLigado } from '../lib/supabase/env';
 import { sessoes, diaCurto, hora } from '../lib/agenda';
 import { minhasLeituras, estadoLeitura } from '../lib/leituras';
+import { ultimosNaBiblioteca } from '../lib/biblioteca';
 
 export default async function Home() {
-  const [w, v, prox, leituras] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras()]);
+  const [w, v, prox, leituras, novos] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras(), ultimosNaBiblioteca(4)]);
   const continuar = leituras ? Object.values(leituras).filter((l) => w.bySlug[l.slug] && estadoLeitura(l, w.bySlug[l.slug]) !== 'inteira').sort((a, b) => new Date(b.atualizado_em) - new Date(a.atualizado_em)).slice(0, 4) : [];
   const lidasInteiras = leituras ? w.pages.filter((p) => estadoLeitura(leituras[p.slug], p) === 'inteira').length : 0;
   const recentes = [...w.pages].sort((a, b) => dataValor(b.atualizada || b.postada) - dataValor(a.atualizada || a.postada)).slice(0, 8);
@@ -20,7 +21,7 @@ export default async function Home() {
       <section style={{ borderRadius: 16, padding: '26px 28px', background: 'var(--hero)', color: '#fff', marginBottom: 24 }}>
         <div style={{ fontSize: 12, letterSpacing: 2, opacity: 0.85 }}>LIGHT NOVEL / RPG</div>
         <h1 style={{ margin: '6px 0 8px', fontSize: 34 }}>Demolind Ketyo</h1>
-        <p style={{ margin: 0, maxWidth: 640, lineHeight: 1.6, opacity: 0.92 }}>A enciclopédia do universo de Demolind Ketyo. As sessões ao vivo e a Biblioteca de capítulos chegam nas próximas etapas do site.</p>
+        <p style={{ margin: 0, maxWidth: 640, lineHeight: 1.6, opacity: 0.92 }}>A enciclopédia do universo de Demolind Ketyo. Wiki, sessões ao vivo e a Biblioteca com todos os capítulos.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
           <Link href="/wiki" style={{ padding: '11px 18px', borderRadius: 10, background: '#fff', color: '#26215c', fontWeight: 600 }}>Abrir a wiki</Link>
           <Link href="/wiki/caminho" style={{ padding: '11px 18px', borderRadius: 10, border: '1px solid rgba(255,255,255,.5)', fontWeight: 600 }}>Ler: Caminho</Link>
@@ -36,6 +37,12 @@ export default async function Home() {
               <Link key={p.slug} href={`/wiki/${p.slug}`}><span style={{ color: 'var(--accent)' }}>{p.name}</span><span className="small muted">{p.atualizada ? 'atualizada ' + dataCurta(p.atualizada) : 'postada ' + dataCurta(p.postada)}</span></Link>
             ))}
           </div>
+          {novos.length > 0 && <>
+            {sec('NOVOS NA BIBLIOTECA', '#3c3489', '#26215c')}
+            <div className="list" style={{ marginBottom: 24 }}>
+              {novos.map((c) => <Link key={c.id} href={`/biblioteca/${c.id}`}><span><b>{c.rpg} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}</span><span className="small muted">{c.tipo === 'narracao' ? 'narração' : c.revisado ? 'versão revisada' : 'registro da sessão'}</span></Link>)}
+            </div>
+          </>}
           {sec('PRÓXIMAS SESSÕES', '#002b80', '#001a4d')}
           {prox.length ? (
             <div className="list" style={{ marginBottom: 24 }}>

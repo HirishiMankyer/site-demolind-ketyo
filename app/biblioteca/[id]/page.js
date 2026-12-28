@@ -1,0 +1,71 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import WikiReader from '../../../components/WikiReader';
+import EnviarCapitulo from '../../../components/biblioteca/EnviarCapitulo';
+import Versoes from '../../../components/biblioteca/Versoes';
+import ChatsCapitulo from '../../../components/biblioteca/ChatsCapitulo';
+import DefinirLocal from '../../../components/DefinirLocal';
+import { clienteServidor } from '../../../lib/supabase/server';
+import { wikiDoViewer } from '../../../lib/publico';
+import { blocosDoCapitulo } from '../../../lib/biblioteca';
+import { membrosMapa } from '../../../lib/sessoes';
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const sb = await clienteServidor();
+  if (!sb || !/^\d+$/.test(id)) return {};
+  const { data } = await sb.from('capitulos').select('rpg, numero, titulo').eq('id', id).maybeSingle();
+  return data ? { title: `${data.rpg} · Capítulo ${data.numero}${data.titulo ? ' · ' + data.titulo : ''}` } : {};
+}
+
+export default async function CapituloBiblioteca({ params }) {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
+  const sb = await clienteServidor();
+  if (!sb) notFound();
+  const { data: cap } = await sb.from('capitulos').select('*').eq('id', id).maybeSingle();
+  if (!cap || cap.estado !== 'encerrado') notFound();
+  const [{ data: versoes }, { data: msgs }, { w, narrador }, membros, { data: vizinhos }] = await Promise.all([
+    sb.from('capitulo_versoes').select('*').eq('capitulo', cap.id).order('numero'),
+    sb.from('mensagens').select('id, canal, tipo, autor, personagem, texto, criada_em').eq('capitulo', cap.id).in('canal', ['cena', 'sc', 'sp']).order('id').limit(10000),
+    wikiDoViewer(), membrosMapa(),
+    sb.from('capitulos').select('id, numero').eq('rpg', cap.rpg).eq('estado', 'encerrado').order('numero')
+  ]);
+  const conteudo = await blocosDoCapitulo(w, cap, versoes || [], msgs || []);
+  const linked = new Set();
+  for (const b of conteudo.blocks) for (const r of b.runs || []) if (r.link) linked.add(r.link);
+  const previews = Object.fromEntries([...linked].filter((s) => w.bySlug[s]).map((s) => [s, { name: w.bySlug[s].name, summary: w.bySlug[s].summary }]));
+  const i = (vizinhos || []).findIndex((c) => c.id === cap.id);
+  const ant = vizinhos?.[i - 1], prox = vizinhos?.[i + 1];
+  const nomes = Object.fromEntries(Object.entries(membros).map(([k, m]) => [k, m.nome]));
+  const sc = (msgs || []).filter((m) => m.canal === 'sc');
+  const sp = (msgs || []).filter((m) => m.canal === 'sp');
+  return (
+    <div className="wrap">
+      <DefinirLocal texto={`na Biblioteca · ${cap.rpg} cap. ${cap.numero}`} />
+      <div className="small muted"><Link href="/biblioteca">Biblioteca</Link> › {cap.rpg}</div>
+      <h1 style={{ margin: '6px 0 4px', fontSize: 28 }}>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
+      <div className="small muted" style={{ marginBottom: 14 }}>
+        {conteudo.fonte === 'docx' ? `${conteudo.versao.nome_arquivo} · versão ${conteudo.versao.numero}` : 'Registro da sessão, tal como aconteceu'}
+        {cap.tipo === 'sessao' && cap.protagonistas?.length > 0 && <> · Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}</>}
+        {cap.tipo === 'sessao' && <> · <Link className="wl" href={`/sessoes/${cap.id}`}>abrir a sessão</Link></>}
+      </div>
+      {conteudo.fonte === 'registro' && <div className="aviso-equipe" style={{ borderColor: 'var(--border)', background: 'var(--surf)', color: 'var(--fg2)' }}>A versão revisada deste capítulo ainda não foi publicada. Até lá, as mensagens ainda podem ser editadas (com a aprovação do Narrador) na página da sessão.</div>}
+      {conteudo.blocks.length ? (
+        <WikiReader key={`${cap.id}-${conteudo.versao?.numero || 'r'}`} slug={`cap-${cap.id}-${conteudo.versao?.numero || 'r'}`} blocks={conteudo.blocks} previews={previews} leitura={{ ativo: false }} chaveModo="dk-modo-cap" modoPadrao="livro" />
+      ) : <div className="card small muted">Este capítulo não tem A.N. nem A.P.</div>}
+      <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
+        {ant ? <Link className="btn" href={`/biblioteca/${ant.id}`}>‹ Capítulo {ant.numero}</Link> : <span />}
+        {prox && <Link className="btn" href={`/biblioteca/${prox.id}`}>Capítulo {prox.numero} ›</Link>}
+      </div>
+      {cap.tipo === 'sessao' && <ChatsCapitulo sc={sc} sp={sp} membros={membros} />}
+      {narrador && (
+        <section className="card" style={{ marginTop: 24, display: 'grid', gap: 16 }}>
+          <b>Narrador: versões deste capítulo</b>
+          <EnviarCapitulo modo="revisao" capitulo={cap.id} rpgCap={cap.rpg} numeroCap={cap.numero} />
+          {versoes?.length > 0 && <Versoes capitulo={cap.id} versoes={versoes} atual={cap.versao_atual} nomes={nomes} />}
+        </section>
+      )}
+    </div>
+  );
+}

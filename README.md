@@ -57,6 +57,14 @@ Pelo GitHub: trocar o `.docx` em `content/wiki` também funciona para páginas q
 - Aviso de wiki oculta citada num A.N. (Publicar agora / Depois; pergunta de novo ao pausar e encerrar).
 - Banco: `supabase/etapa-4b.sql` (depois do etapa-4a.sql).
 
+## Etapa 5 — Biblioteca
+
+- Todos os capítulos encerrados de cada RPG, em ordem, abrindo no modo livro (marcador, busca, uma ou duas páginas).
+- Sem versão revisada, o capítulo mostra o registro da sessão; com o .docx revisado (enviado pelo Narrador na página do capítulo), ele passa a ser o exibido, com histórico e restauração, e as mensagens deixam de poder ser editadas.
+- Chats SP e SC junto do capítulo.
+- Capítulos só de narração publicados direto (Biblioteca › Publicar capítulo só de narração), com numeração única por RPG.
+- Banco: `supabase/etapa-5.sql` (depois do etapa-4b.sql).
+
 ## Rodar no computador
 
 ```bash

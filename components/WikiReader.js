@@ -26,8 +26,8 @@ function paginate(blocks, BUDGET) {
 
 const sheetText = (s) => s.map((b) => b.text || '').join(' ').toLowerCase();
 
-export default function WikiReader({ slug, blocks, previews, leitura }) {
-  const [mode, setMode] = useState('pagina');
+export default function WikiReader({ slug, blocks, previews, leitura, chaveModo = 'dk-modo', modoPadrao = 'pagina' }) {
+  const [mode, setMode] = useState(modoPadrao);
   const [two, setTwo] = useState(true);
   const [idx, setIdx] = useState(0);
   const [q, setQ] = useState('');
@@ -101,12 +101,12 @@ export default function WikiReader({ slug, blocks, previews, leitura }) {
 
   useEffect(() => {
     try {
-      const m = localStorage.getItem('dk-modo'); if (m === 'livro' || m === 'pagina') setMode(m);
+      const m = localStorage.getItem(chaveModo); if (m === 'livro' || m === 'pagina') setMode(m);
       const t = localStorage.getItem('dk-duas'); if (t) setTwo(t === '1'); else setTwo(window.innerWidth > 900);
       const s = Number(localStorage.getItem('dk-marca-' + slug)); if (s > 0) setIdx(s);
     } catch {}
   }, [slug]);
-  useEffect(() => { try { localStorage.setItem('dk-modo', mode); localStorage.setItem('dk-duas', two ? '1' : '0'); } catch {} }, [mode, two]);
+  useEffect(() => { try { localStorage.setItem(chaveModo, mode); localStorage.setItem('dk-duas', two ? '1' : '0'); } catch {} }, [mode, two]);
   useEffect(() => { try { localStorage.setItem('dk-marca-' + slug, String(idx)); } catch {} }, [idx, slug]);
 
   const start = two ? Math.floor(idx / 2) * 2 : idx;
@@ -157,7 +157,7 @@ export default function WikiReader({ slug, blocks, previews, leitura }) {
       ) : (
         <div className="layout">
           <nav className="side tree small" aria-label="Sumário">
-            <div className="muted">Sumário</div>
+            {toc.length > 0 && <div className="muted">Sumário</div>}
             {toc.map((t) => (
               <a key={t.id} href="#" className={t.sheet >= start && t.sheet < start + step ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(t.sheet); }}>{t.text}</a>
             ))}
