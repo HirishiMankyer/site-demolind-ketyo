@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
-import { marcarLidas } from '../app/acoes/avisos';
+import { marcarLidas, apagarNotificacao, apagarNotificacoes } from '../app/acoes/avisos';
 import { somDe, tocar } from '../lib/sons';
 
 const quando = (d) => {
@@ -61,6 +61,16 @@ export default function Sino({ inicial }) {
     if (!n.lida) { setQtd((q) => Math.max(0, q - 1)); marcarLidas([n.id]); }
     if (n.link) router.push(n.link);
   };
+  const [lixo, setLixo] = useState(false);
+  const recarregar = async () => {
+    const sb = clienteNavegador();
+    const { data } = await sb.from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste)').order('criada_em', { ascending: false }).limit(15);
+    setLista(data || []);
+    const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste)');
+    if (typeof count === 'number') setQtd(count);
+  };
+  const apagarUma = async (e, n) => { e.preventDefault(); e.stopPropagation(); setLista((l) => l.filter((x) => x.id !== n.id)); if (!n.lida) setQtd((q) => Math.max(0, q - 1)); await apagarNotificacao(n.id); };
+  const apagarVarias = async (modo, pergunta) => { setLixo(false); if (!confirm(pergunta)) return; await apagarNotificacoes(modo); await recarregar(); router.refresh(); };
   const todas = async () => { setQtd(0); setLista((l) => l?.map((n) => ({ ...n, lida: true }))); await marcarLidas(null); };
   return (
     <div className="sino" ref={caixa} style={{ position: 'relative' }}>
@@ -70,9 +80,21 @@ export default function Sino({ inicial }) {
       {qtd > 0 && <span className="qtd" aria-hidden="true">{qtd > 99 ? '99+' : qtd}</span>}
       {aberto && (
         <div className="avisos-pop" role="dialog" aria-label="Notificações">
-          <div className="row" style={{ justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
+          <div className="row" style={{ justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--border)', flexWrap: 'nowrap', gap: 8 }}>
             <b style={{ fontSize: 14 }}>Notificações</b>
-            <button className="btn" onClick={todas} disabled={!qtd}>Marcar todas como lidas</button>
+            <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+              <button className="btn" style={{ fontSize: 12.5, whiteSpace: 'nowrap' }} onClick={todas} disabled={!qtd}>Marcar como lidas</button>
+              <span className="lixo-wrap">
+                <button className="btn btn-ico" onClick={() => setLixo(!lixo)} aria-expanded={lixo} disabled={!lista?.length} title="Apagar notificações" aria-label="Apagar notificações">🗑</button>
+                {lixo && (
+                  <div className="lixo-menu" role="menu">
+                    <button role="menuitem" onClick={() => apagarVarias('lidas', 'Apagar todas as notificações que você já viu?')}>Apagar as vistas</button>
+                    <button role="menuitem" onClick={() => apagarVarias('antigas', 'Apagar as notificações com mais de 7 dias, mesmo as que você não viu?')}>Apagar as de mais de 7 dias</button>
+                    <button role="menuitem" className="perigo" onClick={() => apagarVarias('todas', 'Apagar TODAS as suas notificações? Isso não pode ser desfeito.')}>Apagar tudo</button>
+                  </div>
+                )}
+              </span>
+            </span>
           </div>
           {!lista && <p className="small muted" style={{ padding: '0 14px' }}>Carregando…</p>}
           {lista && !lista.length && <p className="small muted" style={{ padding: '0 14px' }}>Nenhuma notificação ainda.</p>}
@@ -81,6 +103,7 @@ export default function Sino({ inicial }) {
               <div className="t">{n.titulo}</div>
               {n.texto && <div className="d">{n.texto}</div>}
               <div className="d">{quando(n.criada_em)}</div>
+              <button className="aviso-x" onClick={(e) => apagarUma(e, n)} title="Apagar esta notificação" aria-label="Apagar esta notificação">✕</button>
             </a>
           ))}
           <Link href="/notificacoes" className="aviso" style={{ textAlign: 'center', color: 'var(--accent)' }} onClick={() => setAberto(false)}>Ver todas e preferências</Link>

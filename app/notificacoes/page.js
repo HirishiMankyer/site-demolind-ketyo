@@ -9,7 +9,6 @@ import { clienteServidor } from '../../lib/supabase/server';
 import { TIPOS_AVISO } from '../../lib/avisos';
 import { RPGS } from '../../lib/rpgs';
 import SonsAvisos from '../../components/SonsAvisos';
-import ApagarNotificacoes from '../../components/ApagarNotificacoes';
 
 export const metadata = { title: 'Notificações' };
 const data = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
@@ -52,7 +51,6 @@ export default async function Notificacoes() {
           <h2 style={{ fontSize: 16, margin: 0 }}>Recentes {novas > 0 && <span className="tag cargo">{novas} novas</span>}</h2>
           {novas > 0 && <MarcarTodas />}
         </div>
-        {lista?.length > 0 && <div style={{ marginBottom: 12 }}><ApagarNotificacoes /></div>}
         {!lista?.length && <p className="small muted" style={{ margin: 0 }}>Nenhuma notificação ainda.</p>}
         <div>{lista?.map((n) => (
           <Link key={n.id} href={n.link || '/notificacoes'} className={`aviso ${n.lida ? '' : 'nova'}`}>
