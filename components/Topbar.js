@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { clienteNavegador } from '../lib/supabase/browser';
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import MembrosPanel from './MembrosPanel';
@@ -10,6 +11,21 @@ import { salvarTema } from '../app/acoes/conta';
 
 export default function Topbar({ viewer, loginLigado, naoLidas }) {
   const path = usePathname() || '/';
+  const router = useRouter();
+  // Se a conta mudou em outra aba do mesmo navegador, atualiza esta ao voltar para ela.
+  useEffect(() => {
+    const sb = clienteNavegador();
+    if (!sb) return;
+    const conferir = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const { data } = await sb.auth.getSession();
+      const id = data?.session?.user?.id || null;
+      if (id !== (viewer?.id || null)) router.refresh();
+    };
+    window.addEventListener('focus', conferir);
+    document.addEventListener('visibilitychange', conferir);
+    return () => { window.removeEventListener('focus', conferir); document.removeEventListener('visibilitychange', conferir); };
+  }, [viewer?.id, router]);
   const [dark, setDark] = useState(false);
   const [membros, setMembros] = useState(false);
   useEffect(() => {
