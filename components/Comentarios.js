@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clienteNavegador } from '../lib/supabase/browser';
 import Avatar from './Avatar';
 import Texto from './sessao/Texto';
+import { rotulosCargo } from '../lib/cargos';
 
 const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
 const quando = (d) => {
@@ -38,7 +39,7 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
   const sb = useMemo(() => clienteNavegador(), []);
   const carregar = useCallback(async () => {
     if (!sb) return;
-    const { data, error } = await sb.from('comentarios').select('id, pai, texto, criado_em, editado_em, apagado, autor, perfil:perfis(id, nome, foto_url, cargo)').eq('alvo_tipo', tipo).eq('alvo', String(alvo)).order('criado_em');
+    const { data, error } = await sb.from('comentarios').select('id, pai, texto, criado_em, editado_em, apagado, autor, perfil:perfis(id, nome, foto_url, cargo, protagonistas)').eq('alvo_tipo', tipo).eq('alvo', String(alvo)).order('criado_em');
     if (error) setErro(/comentarios/.test(error.message) ? 'Os comentários ainda não foram ativados (falta rodar o comentarios.sql).' : error.message);
     else setLista(data || []);
   }, [sb, tipo, alvo]);
@@ -65,7 +66,7 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
         <div style={{ minWidth: 0 }}>
           {c.apagado ? <span className="muted small">comentário apagado</span> : <>
             {c.perfil ? <Link className="com-nome" href={`/membros/${c.perfil.id}`}>{c.perfil.nome}</Link> : <b>Membro removido</b>}
-            {c.perfil?.cargo && c.perfil.cargo !== 'leitor' && <span className="tag cargo">{CARGOS[c.perfil.cargo]}</span>}
+            {rotulosCargo(c.perfil).filter((r) => r !== 'Leitor').map((r) => <span key={r} className="tag cargo">{r}</span>)}
             <span className="small muted"> · {quando(c.criado_em)}{c.editado_em ? ' · editado' : ''}</span>
           </>}
         </div>

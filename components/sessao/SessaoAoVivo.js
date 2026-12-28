@@ -16,7 +16,11 @@ import Dados from './Dados';
 import Compositor from './Compositor';
 import Contador from './Contador';
 import Exportar from './Exportar';
+import ImagemChat from '../ImagemChat';
+import { enviarImagem } from '../../lib/imagens';
 import { useFora } from '../../lib/useFora';
+import { useFixados, comFixadosPrimeiro } from '../../lib/fixados';
+import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
 
@@ -260,7 +264,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   };
   const canalChat = lado === 'chats' ? chat : 'sc';
   const localCap = `na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`;
-  const espectadores = presentes.filter((m) => m.local === localCap || m.id === viewer?.id);
+  const fixados = useFixados();
+  const espectadores = comFixadosPrimeiro(presentes.filter((m) => m.local === localCap || m.id === viewer?.id), fixados);
   // "está digitando…": avisa os outros (no máx. a cada 2 s) e mostra quem digitou nos últimos 4 s
   const avisarDigitando = (onde) => {
     if (!viewer || !canalRef.current) return;
@@ -277,6 +282,20 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     if (!textoChat.trim()) return;
     const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: canalChat, p_texto: textoChat, p_personagem: null, p_conversa_com: canalChat === 'privada' && souNarrador ? conversa || null : null });
     if (ok) setTextoChat('');
+  };
+  // imagem nos chats: sobe o arquivo, manda a mensagem e anexa a imagem a ela
+  const enviarImagemChat = async (arquivo) => {
+    setErro('');
+    try {
+      const membro = canalChat === 'privada' ? (souNarrador ? conversa : viewer.id) : null;
+      if (canalChat === 'privada' && !membro) throw new Error('Escolha a conversa.');
+      const caminho = await enviarImagem(arquivo, `sessao/${cap.id}/${canalChat}${membro ? '/' + membro : ''}/${viewer.id}`);
+      const { data: id, error } = await sb.rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: canalChat, p_texto: textoChat.trim() || '🖼', p_personagem: null, p_conversa_com: canalChat === 'privada' && souNarrador ? conversa || null : null });
+      if (error) throw new Error(error.message);
+      const r = await sb.rpc('anexar_imagem', { p_mensagem: id, p_imagem: caminho });
+      if (r.error) throw new Error(/anexar_imagem/.test(r.error.message) ? 'Falta rodar o chat.sql no Supabase.' : r.error.message);
+      setTextoChat(''); buscar();
+    } catch (e) { setErro(e.message); }
   };
   const salvarEdicao = async () => {
     const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: editando.texto });
@@ -352,7 +371,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       <Editor valor={editando.texto} setValor={(t) => setEditando({ ...editando, texto: t })} onEnviar={salvarEdicao} autoFocus />
       <div className="row"><button className="btn primary" onClick={salvarEdicao}>Salvar edição</button><button className="btn" onClick={() => setEditando(null)}>Cancelar</button>{!souNarrador && <span className="small muted">O Narrador precisa aprovar.</span>}</div>
     </div>
-  ) : <Texto texto={m.texto} linker={linker} ocultas={ocultasSet} onLink={abrirWiki} semLinks={semLinks} />;
+  ) : <>{!(m.imagem && m.texto === '🖼') && <Texto texto={m.texto} linker={linker} ocultas={ocultasSet} onLink={abrirWiki} semLinks={semLinks} />}{m.imagem && <ImagemChat caminho={m.imagem} />}</>;
   const selosDe = (m) => <>{m.editada && <span className="tag rascunho">editada</span>}{m.edicao_pendente && <span className="tag oculta">edição pendente</span>}</>;
 
   const cols = celular ? undefined : `${esqFechada ? '44px' : '220px'} minmax(0, 1fr) ${dirFechada ? '44px' : '360px'}`;
@@ -544,8 +563,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 <Link key={m.id} href={`/membros/${m.id}`} target="_blank" className={`membro ${m.invisivel ? 'invis' : ''}`}>
                   <span className="dot"><Avatar perfil={m} /></span>
                   <span style={{ minWidth: 0 }}>
-                    <span className="nome">{m.nome}{m.id === viewer?.id && <span className="muted small"> (você)</span>}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
-                    <span className="sub" style={{ display: 'block' }}>{m.cargo === 'narrador' ? 'Narrador' : ehProt(m.id) ? 'Protagonista: ' + cap.protagonistas.filter((p) => p.perfil === m.id).map((p) => p.nome).join(', ') : m.cargo === 'editor' ? 'Editor' : 'Espectador'}</span>
+                    <span className="nome">{fixados.includes(m.id) && '📌 '}{m.nome}{m.id === viewer?.id && <span className="muted small"> (você)</span>}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
+                    <span className="sub" style={{ display: 'block' }}>{m.cargo === 'narrador' ? 'Narrador' : ehProt(m.id) ? (m.cargo === 'editor' ? 'Editor · ' : '') + 'Protagonista: ' + cap.protagonistas.filter((p) => p.perfil === m.id).map((p) => p.nome).join(', ') : m.cargo === 'editor' ? rotulosCargo(m).join(' · ') : 'Espectador'}</span>
                   </span>
                 </Link>
               ))}
@@ -587,7 +606,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 <>
                 {chat === 'sc' && <div className="digitando" style={{ padding: '0 0 4px' }} aria-live="polite">{frase(quemDigita('sc'))}</div>}
                 <div className="chat-envio">
-                  <Compositor valor={textoChat} setValor={(v) => { setTextoChat(v); if (v && chat === 'sc') avisarDigitando('sc'); }} onEnviar={enviarChat} enterEnvia maxLinhas={5} placeholder="Mensagem…" />
+                  <Compositor valor={textoChat} setValor={(v) => { setTextoChat(v); if (v && chat === 'sc') avisarDigitando('sc'); }} onEnviar={enviarChat} enterEnvia maxLinhas={5} placeholder="Mensagem…" onImagem={enviarImagemChat} />
                 </div>
                 </>
               ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só protagonistas, Narrador e editores escrevem aqui.') : 'Escolha a conversa.'}</p>}

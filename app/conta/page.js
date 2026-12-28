@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { rotuloCargo } from '../../lib/cargos';
 import { redirect } from 'next/navigation';
 import FormAcao from '../../components/FormAcao';
 import FotoPerfil from '../../components/FotoPerfil';
@@ -23,7 +24,7 @@ export default async function Conta({ searchParams }) {
   return (
     <div className="wrap" style={{ maxWidth: 760 }}>
       <h1 style={{ fontSize: 26, margin: '0 0 4px' }}>Minha conta</h1>
-      <p className="small muted" style={{ marginTop: 0 }}>{v.email} · <span className="tag cargo">{CARGOS[p.cargo]}</span> · <Link className="wl" href={`/membros/${v.id}`}>ver meu perfil</Link></p>
+      <p className="small muted" style={{ marginTop: 0 }}>{v.email} · <span className="tag cargo">{rotuloCargo(p)}</span> · <Link className="wl" href={`/membros/${v.id}`}>ver meu perfil</Link></p>
       {sp?.novo && <div className="msg ok" style={{ marginBottom: 14 }}>Conta criada! Complete seu perfil quando quiser.</div>}
       <AvisoNome avisos={avisos || []} />
 

@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { useFora } from '../lib/useFora';
+import { useFixados, alternarFixado, comFixadosPrimeiro } from '../lib/fixados';
+import { rotulosCargo } from '../lib/cargos';
+import { mudarCargo } from '../app/acoes/equipe';
 
 const GRUPOS = [['narrador', 'Narrador'], ['editor', 'Editores'], ['jogador', 'Jogadores'], ['leitor', 'Leitores']];
 const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
@@ -29,7 +32,11 @@ function saiu(d) {
   return `saiu em ${dia} às ${h}`;
 }
 
-export default function MembrosPanel({ onClose, dentro = [] }) {
+export default function MembrosPanel({ onClose, dentro = [], narrador = false, eu = null }) {
+  const fixados = useFixados();
+  const [menu, setMenu] = useState(null); // id do membro com o menu ⋯ aberto
+  const menuRef = useRef(null);
+  useFora(!!menu, () => setMenu(null), menuRef);
   const painel = useRef(null);
   useFora(true, onClose, painel, ...dentro);
   const [on, setOn] = useState(null);
@@ -75,9 +82,26 @@ export default function MembrosPanel({ onClose, dentro = [] }) {
       onMouseEnter={(e) => mostrar(m, e, extra)} onMouseLeave={() => setFicha(null)} onFocus={(e) => mostrar(m, e, extra)} onBlur={() => setFicha(null)}>
       <span className={apagado ? '' : 'dot'}><Avatar perfil={m} /></span>
       <span style={{ minWidth: 0 }}>
-        <span className="nome">{m.nome}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
+        <span className="nome">{fixados.includes(m.id) && <span title="Fixado" aria-label="fixado">📌 </span>}{m.nome}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
         {extra}
       </span>
+      {eu && (
+        <span className="membro-mais" ref={menu === m.id ? menuRef : undefined} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+          <button type="button" className="btn btn-ico" aria-label={`Opções de ${m.nome}`} aria-expanded={menu === m.id} onClick={() => { setFicha(null); setMenu(menu === m.id ? null : m.id); }}>⋯</button>
+          {menu === m.id && (
+            <span className="lixo-menu membro-menu" role="menu">
+              {m.id !== eu && <button role="menuitem" onClick={() => { alternarFixado(m.id); setMenu(null); }}>{fixados.includes(m.id) ? '📌 Desafixar' : '📌 Fixar no topo'}</button>}
+              <button role="menuitem" onClick={() => { setMenu(null); window.location.href = `/membros/${m.id}`; }}>👤 Ver perfil</button>
+              {narrador && m.cargo !== 'narrador' && <>
+                <span className="small muted" style={{ padding: '6px 12px 2px' }}>Cargo</span>
+                {[['leitor', 'Leitor'], ['jogador', 'Jogador'], ['editor', 'Editor']].map(([k, t]) => (
+                  <button key={k} role="menuitemradio" aria-checked={m.cargo === k} onClick={async () => { const r = await mudarCargo(m.id, k); if (r?.erro) alert(r.erro); setMenu(null); window.dispatchEvent(new Event('dk-presenca')); }}>{m.cargo === k ? '● ' : '○ '}{t}</button>
+                ))}
+              </>}
+            </span>
+          )}
+        </span>
+      )}
     </Link>
   );
   const f = ficha && fichas[ficha.id];
@@ -93,14 +117,20 @@ export default function MembrosPanel({ onClose, dentro = [] }) {
       </div>
       {!on && <p className="small muted" style={{ padding: '0 6px' }}>Carregando…</p>}
       {on && !on.length && <p className="small muted" style={{ padding: '0 6px' }}>Ninguém on-line agora.</p>}
+      {on && fixados.some((id) => on.some((m) => m.id === id)) && (
+        <section>
+          <h3>📌 Fixados — {on.filter((m) => fixados.includes(m.id)).length}</h3>
+          {comFixadosPrimeiro(on.filter((m) => fixados.includes(m.id)), []).map((m) => item(m, <span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')}{m.local ? ' · ' + m.local : ''}</span>))}
+        </section>
+      )}
       {on && GRUPOS.map(([cargo, titulo]) => {
-        const g = on.filter((m) => m.cargo === cargo);
+        const g = comFixadosPrimeiro(on.filter((m) => m.cargo === cargo && !fixados.includes(m.id)), fixados);
         if (!g.length) return null;
         return (
           <section key={cargo}>
             <h3>{titulo} — {g.length}</h3>
             {g.map((m) => item(m, <>
-              {cargo === 'jogador' && m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>{m.protagonistas.join(', ')} · {tempo(m.no_rpg_desde)}</span>}
+              {m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>{cargo !== 'jogador' && <b>{rotulosCargo(m).join(' · ')} · </b>}{m.protagonistas.join(', ')} · {tempo(m.no_rpg_desde)}</span>}
               {m.local && <span className="sub" style={{ display: 'block' }}>{m.local}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>}
             </>))}
           </section>
@@ -109,8 +139,8 @@ export default function MembrosPanel({ onClose, dentro = [] }) {
       {off.length > 0 && (
         <section>
           <h3><button className="link-btn" style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', textDecoration: 'none' }} onClick={() => setVerOff(!verOff)} aria-expanded={verOff}>{verOff ? '▾' : '▸'} Off-line — {off.length}</button></h3>
-          {verOff && off.map((m) => item(m, 
-            <span className="sub" style={{ display: 'block' }}>{CARGOS[m.cargo]} · {m.visto_em ? saiu(m.visto_em) : m.visto_oculto ? 'horário oculto' : 'nunca entrou'}{m.visto_oculto && m.visto_em && <span className="tag oculta">oculto</span>}</span>
+          {verOff && comFixadosPrimeiro(off, fixados).map((m) => item(m, 
+            <span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')} · {m.visto_em ? saiu(m.visto_em) : m.visto_oculto ? 'horário oculto' : 'nunca entrou'}{m.visto_oculto && m.visto_em && <span className="tag oculta">oculto</span>}</span>
           , true))}
         </section>
       )}
