@@ -38,3 +38,41 @@ export async function restaurarCapitulo(capitulo, numero) {
   revalidatePath(`/biblioteca/${capitulo}`);
   return { ok: true };
 }
+
+export async function editarCapitulo(_, form) {
+  const v = await getViewer();
+  if (!ehNarrador(v)) return { erro: 'Só o Narrador.' };
+  const sb = await clienteServidor();
+  const id = Number(form.get('id'));
+  const { error } = await sb.rpc('editar_capitulo', {
+    p_id: id, p_rpg: String(form.get('rpg')), p_gaiden: String(form.get('gaiden') || '').trim() || null,
+    p_numero: Number(form.get('numero')), p_titulo: String(form.get('titulo') || '').trim()
+  });
+  if (error) return { erro: error.message };
+  revalidatePath(`/biblioteca/${id}`); revalidatePath('/biblioteca'); revalidatePath('/sessoes');
+  return { ok: 'Capítulo atualizado.' };
+}
+
+export async function excluirCapitulo(id) {
+  const v = await getViewer();
+  if (!ehNarrador(v)) return { erro: 'Só o Narrador.' };
+  const sb = await clienteServidor();
+  const { data, error } = await sb.rpc('excluir_capitulo', { p_id: Number(id) });
+  if (error) return { erro: error.message };
+  const admin = clienteAdmin();
+  if (admin && data?.length) await admin.storage.from('capitulos').remove(data);
+  revalidatePath('/biblioteca'); revalidatePath('/sessoes'); revalidatePath('/');
+  return { ok: true };
+}
+
+export async function excluirVersaoCapitulo(capitulo, numero) {
+  const v = await getViewer();
+  if (!ehNarrador(v)) return { erro: 'Só o Narrador.' };
+  const sb = await clienteServidor();
+  const { data, error } = await sb.rpc('excluir_versao_capitulo', { p_capitulo: Number(capitulo), p_numero: Number(numero) });
+  if (error) return { erro: error.message };
+  const admin = clienteAdmin();
+  if (admin && data) await admin.storage.from('capitulos').remove([data]);
+  revalidatePath(`/biblioteca/${capitulo}`);
+  return { ok: true };
+}

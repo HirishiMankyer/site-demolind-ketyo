@@ -233,3 +233,17 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 .ficha-intro { margin: 0; font-family: var(--serif); font-size: 14.5px; line-height: 1.65; white-space: pre-line; flex: 1; }
 
 .foto-prot { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); flex: none; }
+
+/* ---------- capítulos fiéis ao Word ---------- */
+.fiel-folha { background: #fff; color: #000; transform-origin: top left; overflow: hidden; box-sizing: border-box; }
+.fiel-moldura { position: relative; box-shadow: 0 2px 14px rgba(0,0,0,.18); background: #fff; flex: none; }
+.fiel-num { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--mute); }
+.fiel-livro { background: var(--page); border: 1px solid var(--border); border-radius: 14px; padding: 18px 18px 8px; }
+.fiel-dupla { display: flex; justify-content: center; align-items: flex-start; padding-bottom: 26px; }
+.fiel-corrido { display: grid; gap: 18px; justify-items: center; }
+.fiel-folha-corrida { width: 100%; background: #fff; color: #000; box-shadow: 0 2px 14px rgba(0,0,0,.15); box-sizing: border-box; }
+.fiel-folha-corrida img { max-width: 100%; height: auto !important; }
+.fiel-quebra { height: 0; border-top: 1px dashed #c8c8c8; margin: 18px 0; }
+.fiel-folha .wl, .fiel-folha-corrida .wl { color: #185fa5; }
+.fiel-p mark { background: #fde68a; color: inherit; }
+@media (max-width: 700px) { .fiel-livro { padding: 10px 0 6px; border-radius: 0; border-left: 0; border-right: 0; } }

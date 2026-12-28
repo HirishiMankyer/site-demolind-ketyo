@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import WikiReader from '../../../components/WikiReader';
+import LeitorCapituloCliente from '../../../components/capitulo/LeitorCapituloCliente';
 import EnviarCapitulo from '../../../components/biblioteca/EnviarCapitulo';
 import Versoes from '../../../components/biblioteca/Versoes';
 import ChatsCapitulo from '../../../components/biblioteca/ChatsCapitulo';
+import EditarCapitulo from '../../../components/biblioteca/EditarCapitulo';
 import DefinirLocal from '../../../components/DefinirLocal';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { wikiDoViewer } from '../../../lib/publico';
 import { blocosDoCapitulo } from '../../../lib/biblioteca';
-import { membrosMapa } from '../../../lib/sessoes';
+import { membrosMapa, proximosNumeros } from '../../../lib/sessoes';
 import { rotuloRpg } from '../../../lib/rpgs';
 
 export async function generateMetadata({ params }) {
@@ -52,7 +54,9 @@ export default async function CapituloBiblioteca({ params }) {
         {cap.tipo === 'sessao' && <> · <Link className="wl" href={`/sessoes/${cap.id}`}>abrir a sessão</Link></>}
       </div>
       {conteudo.fonte === 'registro' && <div className="aviso-equipe" style={{ borderColor: 'var(--border)', background: 'var(--surf)', color: 'var(--fg2)' }}>A versão revisada deste capítulo ainda não foi publicada. Até lá, as mensagens ainda podem ser editadas (com a aprovação do Narrador) na página da sessão.</div>}
-      {conteudo.blocks.length ? (
+      {conteudo.fonte === 'docx' ? (
+        <LeitorCapituloCliente key={`${cap.id}-${conteudo.versao.numero}`} capId={cap.id} versao={conteudo.versao.numero} chave={`cap-${cap.id}-${conteudo.versao.numero}`} secoes={conteudo.secoes} previews={previews} />
+      ) : conteudo.blocks.length ? (
         <WikiReader key={`${cap.id}-${conteudo.versao?.numero || 'r'}`} slug={`cap-${cap.id}-${conteudo.versao?.numero || 'r'}`} blocks={conteudo.blocks} previews={previews} leitura={{ ativo: false }} chaveModo="dk-modo-cap" modoPadrao="livro" />
       ) : <div className="card small muted">Este capítulo não tem A.N. nem A.P.</div>}
       <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
@@ -62,6 +66,8 @@ export default async function CapituloBiblioteca({ params }) {
       {cap.tipo === 'sessao' && <ChatsCapitulo sc={sc} sp={sp} membros={membros} />}
       {narrador && (
         <section className="card" style={{ marginTop: 24, display: 'grid', gap: 16 }}>
+          <b>Narrador: dados do capítulo</b>
+          <EditarCapitulo cap={cap} proximos={await proximosNumeros()} />
           <b>Narrador: versões deste capítulo</b>
           <EnviarCapitulo modo="revisao" capitulo={cap.id} rpgCap={cap.rpg} numeroCap={cap.numero} />
           {versoes?.length > 0 && <Versoes capitulo={cap.id} versoes={versoes} atual={cap.versao_atual} nomes={nomes} />}
