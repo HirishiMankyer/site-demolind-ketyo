@@ -9,9 +9,11 @@ import { minhasLeituras, estadoLeitura, progressoDe } from '../lib/leituras';
 import { ultimosNaBiblioteca } from '../lib/biblioteca';
 import { rotuloRpg } from '../lib/rpgs';
 import { FaixaApp } from '../components/InstalarApp';
+import AoVivoAgora from '../components/AoVivoAgora';
+import { sessoesAoVivo } from '../lib/aovivo';
 
 export default async function Home() {
-  const [w, v, prox, leituras, novos] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras(), ultimosNaBiblioteca(4)]);
+  const [w, v, prox, leituras, novos, aoVivo] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras(), ultimosNaBiblioteca(4), sessoesAoVivo()]);
   const continuar = leituras ? Object.values(leituras).filter((l) => w.bySlug[l.slug] && estadoLeitura(l, w.bySlug[l.slug]) !== 'inteira').sort((a, b) => new Date(b.atualizado_em) - new Date(a.atualizado_em)).slice(0, 4) : [];
   const lidasInteiras = leituras ? w.pages.filter((p) => estadoLeitura(leituras[p.slug], p) === 'inteira').length : 0;
   const recentes = w.pages.map((p) => ({ ...p, quando: ultimaAtualizacao(p) })).sort((a, b) => b.quando.valor - a.quando.valor).slice(0, 8);
@@ -21,6 +23,7 @@ export default async function Home() {
   return (
     <div className="wrap">
       <FaixaApp />
+      <AoVivoAgora lista={aoVivo} />
       <section style={{ borderRadius: 16, padding: '26px 28px', background: 'var(--hero)', color: '#fff', marginBottom: 24 }}>
         <div style={{ fontSize: 12, letterSpacing: 2, opacity: 0.85 }}>LIGHT NOVEL / RPG</div>
         <h1 style={{ margin: '6px 0 8px', fontSize: 34 }}>Demolind Ketyo</h1>

@@ -1,5 +1,5 @@
 // Service worker do Demolind Ketyo: recebe os avisos no celular/computador.
-const CACHE = 'dk-v2';
+const CACHE = 'dk-v3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/offline.html', '/icone-192.png']))); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
@@ -28,7 +28,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { titulo: 'Demolind Ketyo', texto: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.titulo || 'Demolind Ketyo', {
-    body: d.texto || '', icon: '/icone-192.png', badge: '/icone-badge.png', tag: d.id ? 'dk-' + d.id : undefined,
+    body: d.texto || '', icon: '/icone-192.png', badge: '/icone-badge.png', tag: d.tag || (d.id ? 'dk-' + d.id : undefined), renotify: !!d.tag,
     data: { link: d.link || '/notificacoes' }
   }));
 });

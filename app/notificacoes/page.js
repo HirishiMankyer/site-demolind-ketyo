@@ -15,7 +15,7 @@ export default async function Notificacoes() {
   const v = await getViewer();
   if (!v) redirect('/entrar?para=/notificacoes');
   const sb = await clienteServidor();
-  const { data: lista } = await sb.from('notificacoes').select('*').order('criada_em', { ascending: false }).limit(100);
+  const { data: lista } = await sb.from('notificacoes').select('*').neq('tipo', 'acao_sessao').order('criada_em', { ascending: false }).limit(100);
   const prefs = v.perfil.avisos || {};
   const novas = (lista || []).filter((n) => !n.lida).length;
   return (
@@ -29,7 +29,7 @@ export default async function Notificacoes() {
       <section className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Quais avisos receber</h2>
         <FormAcao acao={salvarAvisos} botao="Salvar preferências">
-          {TIPOS_AVISO.map(([k, t]) => <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={prefs[k] !== false} /> {t}</label>)}
+          {TIPOS_AVISO.map(([k, t, padrao]) => <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={k in prefs ? prefs[k] !== false : padrao !== false} /> {t}</label>)}
         </FormAcao>
       </section>
       <section className="card">

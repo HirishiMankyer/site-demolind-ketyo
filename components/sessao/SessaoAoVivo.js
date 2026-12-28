@@ -55,6 +55,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [cores, setCores] = useState(viewer?.cores || {});
   const [celular, setCelular] = useState(false);
   const [digitando, setDigitando] = useState({});
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => { const z = Number(lerLocal('dk-zoom-cena', 1)); if (z >= 0.7 && z <= 1.8) setZoom(z); }, []);
+  const mudarZoom = (d) => setZoom((z) => { const n = d === 0 ? 1 : Math.min(1.8, Math.max(0.7, Math.round((z + d) * 10) / 10)); gravarLocal('dk-zoom-cena', n); return n; });
   const canalRef = useRef(null);
   const ultimoAviso = useRef({});
   useEffect(() => { const mq = window.matchMedia('(max-width: 1000px)'); const f = () => setCelular(mq.matches); f(); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
@@ -392,7 +395,12 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
         )}
 
-        <div className="cena" ref={lista} onScroll={rolou} aria-live="polite">
+        <div className="cena" ref={lista} onScroll={rolou} aria-live="polite" style={{ '--zoom': zoom }}>
+          <div className="zoom-cena" role="group" aria-label="Tamanho do texto">
+            <button className="btn" onClick={() => mudarZoom(-0.1)} disabled={zoom <= 0.7} aria-label="Diminuir o texto" title="Diminuir">A−</button>
+            <button className="btn zoom-val" onClick={() => mudarZoom(0)} title="Voltar ao normal">{Math.round(zoom * 100)}%</button>
+            <button className="btn" onClick={() => mudarZoom(0.1)} disabled={zoom >= 1.8} aria-label="Aumentar o texto" title="Aumentar">A+</button>
+          </div>
           {cena.map((m) => {
             if (m.tipo === 'sistema') return <div key={m.id} className="m-sistema">{m.texto}</div>;
             if (m.tipo === 'dado') return <div key={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks /></div>;
