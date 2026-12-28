@@ -224,3 +224,5 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 .dif-del { background: #fee2e2; color: #991b1b; text-decoration: line-through; } .dif-add { background: #dcfce7; color: #166534; }
 [data-theme='dark'] .dif-del { background: rgba(153,27,27,.35); color: #fca5a5; } [data-theme='dark'] .dif-add { background: rgba(22,101,52,.35); color: #86efac; }
 @media (max-width: 1000px) { .sessao-tela { grid-template-columns: 1fr !important; } .so-pc, .sessao-faixa { display: none !important; } .lado-a-lado { grid-template-columns: 1fr; } }
+.progresso { position: sticky; top: 59px; z-index: 5; background: var(--bg); padding: 6px 0; margin-top: -10px; }
+@media (max-width: 720px) { .progresso { top: 0; } }
