@@ -56,39 +56,64 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
     for (const sc of secs) tops.push(sc.id === '_inicio' ? box.top : (heads[h++]?.getBoundingClientRect().top ?? box.bottom));
     return secs.filter((sc, i) => { const top = tops[i], bot = i + 1 < tops.length ? tops[i + 1] : box.bottom; return top < H * 0.85 && bot > H * 0.15; }).map((sc) => sc.id);
   };
+  // tempo já passado em cada seção fica guardado neste aparelho, para não recomeçar do zero ao voltar
+  const chaveTempo = `dk-tempo-${slug}-${leitura?.versao || 0}`;
+  const [tempoVisto, setTempoVisto] = useState({});
   useEffect(() => {
     if (!leitura?.ativo || !secs.length) return;
-    const tempo = {}; let pendente = 0, novas = false, ultima = null, ativoEm = Date.now();
+    let tempo = {};
+    try { tempo = JSON.parse(localStorage.getItem(chaveTempo) || '{}') || {}; } catch {}
+    setTempoVisto({ ...tempo });
+    let pendente = 0, novas = false, ultima = null, ativoEm = Date.now(), seg = 0;
     const lidasAgora = new Set(leitura.lidas || []);
+    // seções que já passaram do tempo mínimo em visitas anteriores
+    for (const sc of secs) if (!lidasAgora.has(sc.id) && (tempo[sc.id] || 0) >= segundosMinimos(sc)) { lidasAgora.add(sc.id); novas = true; }
+    if (novas) setLidas(new Set(lidasAgora));
     const mexeu = () => { ativoEm = Date.now(); };
-    const evs = ['scroll', 'mousemove', 'keydown', 'touchstart', 'wheel', 'click'];
+    const evs = ['scroll', 'mousemove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'click'];
     evs.forEach((e) => window.addEventListener(e, mexeu, { passive: true }));
+    const guardar = () => { try { localStorage.setItem(chaveTempo, JSON.stringify(tempo)); } catch {} };
     const enviar = (fim) => {
       if (!pendente && !novas) return;
       const body = JSON.stringify({ slug, versao: leitura.versao, secoes: [...lidasAgora], total: secs.length, ultima, segundos: pendente });
       pendente = 0; novas = false;
       fetch('/api/leitura', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: !!fim }).catch(() => {});
     };
+    if (novas) enviar();
     const tick = setInterval(() => {
-      if (document.visibilityState !== 'visible' || Date.now() - ativoEm > 120000) return;
+      // conta enquanto a aba está aberta e a pessoa mexeu na página nos últimos 5 minutos
+      if (document.visibilityState !== 'visible' || Date.now() - ativoEm > 300000) return;
       const ids = vis.current();
       if (!ids.length) return;
-      pendente += 1; ultima = ids[0];
+      pendente += 1; ultima = ids[0]; seg += 1;
       for (const id of ids) {
-        tempo[id] = (tempo[id] || 0) + 1 / ids.length * Math.min(ids.length, 2);
+        tempo[id] = (tempo[id] || 0) + Math.min(1, 2 / ids.length);
         const sc = secs.find((x) => x.id === id);
         if (sc && !lidasAgora.has(id) && tempo[id] >= segundosMinimos(sc)) { lidasAgora.add(id); novas = true; setLidas(new Set(lidasAgora)); }
       }
+      setTempoVisto({ ...tempo });
+      if (seg % 5 === 0) guardar();
       if (novas) enviar();
     }, 1000);
-    const envio = setInterval(() => enviar(), 20000);
-    const sair = () => { if (document.visibilityState === 'hidden') enviar(true); };
+    const envio = setInterval(() => enviar(), 10000);
+    const sair = () => { if (document.visibilityState === 'hidden') { guardar(); enviar(true); } };
     document.addEventListener('visibilitychange', sair);
-    const fechar = () => enviar(true);
+    const fechar = () => { guardar(); enviar(true); };
     window.addEventListener('pagehide', fechar);
-    return () => { clearInterval(tick); clearInterval(envio); document.removeEventListener('visibilitychange', sair); window.removeEventListener('pagehide', fechar); evs.forEach((e) => window.removeEventListener(e, mexeu)); enviar(true); };
-  }, [leitura?.ativo, leitura?.versao, slug, secs]);
-  const pct = secs.length ? Math.round((secs.filter((x) => lidas.has(x.id)).length / secs.length) * 100) : 0;
+    return () => { clearInterval(tick); clearInterval(envio); document.removeEventListener('visibilitychange', sair); window.removeEventListener('pagehide', fechar); evs.forEach((e) => window.removeEventListener(e, mexeu)); guardar(); enviar(true); };
+  }, [leitura?.ativo, leitura?.versao, slug, secs, chaveTempo]);
+  // porcentagem pelo tamanho das seções, contando também a parte já lida de cada uma
+  const pct = useMemo(() => {
+    if (!secs.length) return 0;
+    let total = 0, lido = 0;
+    for (const sc of secs) {
+      const peso = Math.max(1, sc.palavras);
+      total += peso;
+      lido += peso * (lidas.has(sc.id) ? 1 : Math.min(0.99, (tempoVisto[sc.id] || 0) / segundosMinimos(sc)));
+    }
+    const p = Math.floor((lido / total) * 100);
+    return secs.every((sc) => lidas.has(sc.id)) ? 100 : Math.min(99, p);
+  }, [secs, lidas, tempoVisto]);
   const continuar = () => {
     const alvo = secs.find((x) => !lidas.has(x.id));
     if (!alvo) return;
