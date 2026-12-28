@@ -27,7 +27,13 @@ export async function salvarProtagonista(_, form) {
   };
   if (form.get('cor_usar') === 'on' && /^#[0-9a-f]{6}$/i.test(String(form.get('cor')))) campos.cor = String(form.get('cor'));
   else if (form.has('cor')) campos.cor = null;
-  const { error } = id ? await sb.from('protagonistas').update(campos).eq('id', id) : await sb.from('protagonistas').insert(campos);
+  const gravar = (c) => (id ? sb.from('protagonistas').update(c).eq('id', id) : sb.from('protagonistas').insert(c));
+  let { error } = await gravar(campos);
+  if (error && /'cor' column/.test(error.message)) { // banco sem a coluna da cor ainda: salva o resto
+    const { cor, ...semCor } = campos;
+    ({ error } = await gravar(semCor));
+    if (!error && cor) return { erro: 'Salvo, mas sem a cor: rode o protagonistas-cor.sql no Supabase para liberar as cores.' };
+  }
   if (error) return { erro: error.message.includes('duplicate') ? `Já existe um protagonista chamado ${nome}.` : error.message };
   atualizar();
   return { ok: id ? 'Protagonista salvo.' : `${nome} foi cadastrado.` };
