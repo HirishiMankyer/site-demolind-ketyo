@@ -8,7 +8,9 @@ import { supabaseLigado } from '../lib/supabase/env';
 
 export const metadata = {
   title: { default: 'Demolind Ketyo', template: '%s · Demolind Ketyo' },
-  description: 'Site oficial da Light Novel/RPG Demolind Ketyo'
+  description: 'Site oficial da Light Novel/RPG Demolind Ketyo',
+  appleWebApp: { capable: true, title: 'D.K.', statusBarStyle: 'black-translucent' },
+  formatDetection: { telephone: false }
 };
 
 export default async function RootLayout({ children }) {

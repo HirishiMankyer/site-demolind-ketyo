@@ -292,3 +292,7 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .resultado mark, .busca-top mark { background: #fde68a; color: inherit; border-radius: 2px; }
 .busca-top { display: flex; } .busca-top input { width: 170px; padding: 6px 10px; }
 @media (max-width: 900px) { .busca-top input { width: 110px; } }
+
+.faixa-app { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border: 1px solid var(--accent); background: var(--accentBg); border-radius: 12px; font-size: 14px; }
+.passos h2 { font-size: 18px; margin-top: 0; } .passos ol { display: grid; gap: 8px; padding-left: 22px; line-height: 1.5; }
+.btn.grande { font-size: 16px; padding: 12px 20px; }

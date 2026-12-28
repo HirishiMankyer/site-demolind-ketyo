@@ -24,7 +24,7 @@ export default async function Notificacoes() {
       <section className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 16, marginTop: 0 }}>No celular e no computador</h2>
         <PushAparelho />
-        <p className="small muted" style={{ marginBottom: 0 }}>No celular, dá para instalar o site como aplicativo: no Chrome do Android, menu ⋮ › "Instalar app" ou "Adicionar à tela inicial".</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>No celular, instale o app para receber os avisos: <Link className="wl" href="/app">como instalar no Android e no iPhone</Link>.</p>
       </section>
       <section className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Quais avisos receber</h2>

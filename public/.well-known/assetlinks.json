@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.demolindketyo",
+    "sha256_cert_fingerprints": ["88:CF:53:D4:9E:B8:FB:BD:FF:1B:FF:E6:25:D5:B4:C0:7C:C1:68:15:9A:5B:85:F0:53:98:3C:68:82:D8:A1:CC"]
+  }
+}]
