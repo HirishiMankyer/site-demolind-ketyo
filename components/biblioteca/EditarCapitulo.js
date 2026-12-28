@@ -3,10 +3,11 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormAcao from '../FormAcao';
 import EscolhaRpg from '../EscolhaRpg';
+import EscolhaPresentes from './EscolhaPresentes';
 import { editarCapitulo, excluirCapitulo } from '../../app/acoes/biblioteca';
 
-// Narrador: corrigir RPG, personagem do Gaiden, número e título; excluir o capítulo.
-export default function EditarCapitulo({ cap, proximos }) {
+// Narrador: corrigir RPG, personagem do Gaiden, número, título e protagonistas presentes; excluir o capítulo.
+export default function EditarCapitulo({ cap, proximos, protagonistas = [] }) {
   const router = useRouter();
   const [rpg, setRpg] = useState(cap.rpg);
   const [gaiden, setGaiden] = useState(cap.gaiden_de || '');
@@ -22,6 +23,7 @@ export default function EditarCapitulo({ cap, proximos }) {
           <EscolhaRpg {...{ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }} />
           <label style={{ flex: '1 1 220px' }}>Título<input className="input" name="titulo" defaultValue={cap.titulo} maxLength={160} /></label>
         </div>
+        <EscolhaPresentes todos={protagonistas} rpg={rpg} marcados={cap.presentes || []} />
         <p className="small muted" style={{ margin: 0 }}>Ao trocar o RPG, o número sugerido muda para o próximo livre; confira antes de salvar.</p>
       </FormAcao>
       <details>

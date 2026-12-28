@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { registrarCapitulo } from '../../app/acoes/biblioteca';
 import EscolhaRpg from '../EscolhaRpg';
+import EscolhaPresentes from './EscolhaPresentes';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const pasta = (rpg, numero, g) => `${(rpg + (g ? '-' + g : '')).normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toLowerCase()}-${numero}`;
 
 // modo "revisao" (capítulo encerrado) ou "narracao" (capítulo só de narração, direto na Biblioteca)
-export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, proximos }) {
+export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, proximos, protagonistas = [] }) {
   const router = useRouter();
   const input = useRef(null);
   const [arquivo, setArquivo] = useState(null);
@@ -17,6 +18,7 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, prox
   const [gaiden, setGaiden] = useState('');
   const [numero, setNumero] = useState(proximos?.rpgs?.['RPG W.E.'] || 1);
   const [titulo, setTitulo] = useState('');
+  const [presentes, setPresentes] = useState([]);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const enviar = async () => {
@@ -28,7 +30,7 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, prox
       if (modo === 'narracao' && rpg === 'Gaiden' && !gaiden.trim()) throw new Error('Diga de qual personagem é o Gaiden.');
       const { error } = await clienteNavegador().storage.from('capitulos').upload(caminho, arquivo, { contentType: DOCX });
       if (error) throw new Error(error.message);
-      const r = await registrarCapitulo({ modo, caminho, nomeArquivo: arquivo.name.normalize('NFC'), capitulo, rpg, numero, titulo, gaiden: rpg === 'Gaiden' ? gaiden.trim() : null });
+      const r = await registrarCapitulo({ modo, caminho, nomeArquivo: arquivo.name.normalize('NFC'), capitulo, rpg, numero, titulo, gaiden: rpg === 'Gaiden' ? gaiden.trim() : null, presentes });
       if (r?.erro) throw new Error(r.erro);
       if (modo === 'narracao') { router.push(`/biblioteca/${r.id}`); return; }
       setMsg({ ok: `Versão ${r.numero} publicada. As mensagens da sessão não podem mais ser editadas.` });
@@ -45,6 +47,7 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, prox
           <label style={{ flex: '1 1 220px' }}>Título (opcional)<input className="input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={160} /></label>
         </div>
       )}
+      {modo === 'narracao' && <EscolhaPresentes todos={protagonistas} rpg={rpg} valor={presentes} setValor={setPresentes} />}
       <label>{modo === 'narracao' ? 'Arquivo do capítulo (.docx)' : 'Versão revisada (.docx)'}
         <input ref={input} type="file" accept=".docx" onChange={(e) => setArquivo(e.target.files?.[0] || null)} />
       </label>

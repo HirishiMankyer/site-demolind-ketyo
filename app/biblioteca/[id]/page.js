@@ -10,6 +10,7 @@ import DefinirLocal from '../../../components/DefinirLocal';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { wikiDoViewer } from '../../../lib/publico';
 import Comentarios from '../../../components/Comentarios';
+import { nomesProtagonistas } from '../../../lib/protagonistas';
 import { blocosDoCapitulo } from '../../../lib/biblioteca';
 import { membrosMapa, proximosNumeros } from '../../../lib/sessoes';
 import { rotuloRpg } from '../../../lib/rpgs';
@@ -73,7 +74,7 @@ export default async function CapituloBiblioteca({ params }) {
       {narrador && (
         <section className="card" style={{ marginTop: 24, display: 'grid', gap: 16 }}>
           <b>Narrador: dados do capítulo</b>
-          <EditarCapitulo cap={cap} proximos={await proximosNumeros()} />
+          <EditarCapitulo cap={cap} proximos={await proximosNumeros()} protagonistas={await nomesProtagonistas()} />
           <b>Narrador: versões deste capítulo</b>
           <EnviarCapitulo modo="revisao" capitulo={cap.id} rpgCap={cap.rpg} numeroCap={cap.numero} />
           {versoes?.length > 0 && <Versoes capitulo={cap.id} versoes={versoes} atual={cap.versao_atual} nomes={nomes} />}

@@ -5,7 +5,7 @@ import { getViewer, ehNarrador } from '../../lib/viewer';
 import { conferirDocx } from '../../lib/wiki';
 
 // Depois que o navegador envia o .docx, confere o arquivo e registra no capítulo.
-export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, rpg, numero, titulo, gaiden }) {
+export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, rpg, numero, titulo, gaiden, presentes }) {
   try {
     const v = await getViewer();
     if (!ehNarrador(v)) return { erro: 'Só o Narrador envia capítulos.' };
@@ -19,6 +19,7 @@ export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, 
     if (modo === 'narracao') {
       const { data, error } = await sb.rpc('publicar_narracao', { p_rpg: rpg, p_numero: Number(numero), p_titulo: String(titulo || '').trim(), p_arquivo: caminho, p_nome_arquivo: nomeArquivo, p_gaiden: gaiden || null });
       if (error) { await admin.storage.from('capitulos').remove([caminho]); return { erro: error.message }; }
+      if (presentes?.length) await sb.rpc('definir_presentes', { p_capitulo: data, p_nomes: presentes.map(String) });
       revalidatePath('/biblioteca'); revalidatePath('/sessoes');
       return { ok: true, id: data };
     }
@@ -49,6 +50,8 @@ export async function editarCapitulo(_, form) {
     p_numero: Number(form.get('numero')), p_titulo: String(form.get('titulo') || '').trim()
   });
   if (error) return { erro: error.message };
+  const { error: e2 } = await sb.rpc('definir_presentes', { p_capitulo: id, p_nomes: form.getAll('presentes').map(String) });
+  if (e2) return { erro: /definir_presentes/.test(e2.message) ? 'Dados salvos, mas falta rodar o presentes.sql para salvar os protagonistas presentes.' : e2.message };
   revalidatePath(`/biblioteca/${id}`); revalidatePath('/biblioteca'); revalidatePath('/sessoes');
   return { ok: 'Capítulo atualizado.' };
 }
