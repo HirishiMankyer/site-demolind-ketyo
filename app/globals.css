@@ -396,3 +396,16 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .filtros-bib { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
 .filtros-bib .input { flex: 1 1 220px; }
 @media (max-width: 600px) { .item-cap { flex-direction: column; align-items: flex-start !important; gap: 4px; } .situacao-cap { align-items: flex-start; text-align: left; } }
+
+.lixo-wrap { position: relative; }
+.lixo-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 80; min-width: 230px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 4px; display: grid; }
+.lixo-menu button { text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 7px; font: inherit; font-size: 13.5px; color: var(--fg); cursor: pointer; }
+.lixo-menu button:hover { background: var(--surf2); }
+.lixo-menu .perigo { color: #b91c1c; } [data-theme='dark'] .lixo-menu .perigo { color: #f87171; }
+.avisos-pop .aviso { position: relative; padding-right: 36px; }
+.aviso-x { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--mute); cursor: pointer; font-size: 12px; opacity: 0; }
+.avisos-pop .aviso:hover .aviso-x, .aviso-x:focus { opacity: 1; }
+.aviso-x:hover { background: var(--surf2); color: #b91c1c; }
+@media (hover: none) { .aviso-x { opacity: .7; } }
+.avisos-pop:has(.lixo-menu) { overflow: visible; }
+@media (max-width: 760px) { .lixo-menu { position: fixed; right: 16px; top: 112px; } }

@@ -80,6 +80,16 @@ export async function salvarSons(sons) {
 }
 
 // Apagar notificações: todas, só as já vistas, ou as com mais de 7 dias (vistas ou não).
+export async function apagarNotificacao(id) {
+  try {
+    const { v, sb } = await base();
+    const { error } = await sb.from('notificacoes').delete().eq('perfil', v.id).eq('id', Number(id));
+    if (error) return { erro: error.message };
+    revalidatePath('/notificacoes');
+    return { ok: true };
+  } catch (e) { return { erro: e.message }; }
+}
+
 export async function apagarNotificacoes(modo) {
   try {
     const { v, sb } = await base();
