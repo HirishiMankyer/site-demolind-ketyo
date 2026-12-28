@@ -3,7 +3,7 @@ name: App Android
 on:
   workflow_dispatch:
   push:
-    branches: [RPGDK]
+    branches: [RPGDK, app-celular]
     paths: ['android/**', '.github/workflows/android.yml']
 
 permissions:
@@ -19,11 +19,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
       - name: Chave de assinatura
+        id: chave
         env: { ANDROID_KEYSTORE: '${{ secrets.ANDROID_KEYSTORE }}' }
         run: |
-          if [ -z "$ANDROID_KEYSTORE" ]; then echo "Falta o segredo ANDROID_KEYSTORE no GitHub"; exit 1; fi
+          if [ -z "$ANDROID_KEYSTORE" ]; then echo "::warning::Falta o segredo ANDROID_KEYSTORE: só testando a montagem"; echo "tem=nao" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/dk.keystore"
+          echo "tem=sim" >> "$GITHUB_OUTPUT"
+      - name: Testar a montagem (sem chave)
+        if: steps.chave.outputs.tem == 'nao'
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
       - name: Gerar o APK
+        if: steps.chave.outputs.tem == 'sim'
         working-directory: android
         env:
           KEYSTORE_ARQUIVO: '${{ runner.temp }}/dk.keystore'
@@ -31,6 +38,7 @@ jobs:
           VERSAO_CODIGO: '${{ github.run_number }}'
         run: gradle assembleRelease --no-daemon
       - name: Publicar para download
+        if: steps.chave.outputs.tem == 'sim' && github.ref == 'refs/heads/RPGDK'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk demolind-ketyo.apk
