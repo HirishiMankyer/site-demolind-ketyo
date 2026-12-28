@@ -10,7 +10,7 @@ export async function criarCapitulo(_, form) {
   const protagonistas = form.getAll('prot').map((x) => { const [perfil, ...n] = String(x).split('|'); return { perfil, nome: n.join('|') }; });
   const { data, error } = await sb.rpc('criar_capitulo', {
     p_rpg: String(form.get('rpg')), p_numero: Number(form.get('numero')), p_titulo: String(form.get('titulo') || '').trim(),
-    p_protagonistas: protagonistas, p_ausencia: Number(form.get('ausencia')) || 30
+    p_protagonistas: protagonistas, p_ausencia: Number(form.get('ausencia')) || 30, p_gaiden: String(form.get('gaiden') || '').trim() || null
   });
   if (error) return { erro: error.message };
   redirect(`/sessoes/${data}`);

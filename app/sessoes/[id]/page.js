@@ -3,14 +3,15 @@ import SessaoAoVivo from '../../../components/sessao/SessaoAoVivo';
 import DefinirLocal from '../../../components/DefinirLocal';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { wikiDoViewer } from '../../../lib/publico';
+import { rotuloRpg } from '../../../lib/rpgs';
 import { capitulosRecentes, membrosMapa, termosDaWiki, jogadoresComProtagonistas } from '../../../lib/sessoes';
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const sb = await clienteServidor();
   if (!sb || !/^\d+$/.test(id)) return {};
-  const { data } = await sb.from('capitulos').select('rpg, numero, titulo').eq('id', id).maybeSingle();
-  return data ? { title: `${data.rpg} · Capítulo ${data.numero}` } : {};
+  const { data } = await sb.from('capitulos').select('rpg, gaiden_de, numero, titulo').eq('id', id).maybeSingle();
+  return data ? { title: `${rotuloRpg(data)} · Capítulo ${data.numero}` } : {};
 }
 
 export default async function Capitulo({ params }) {
@@ -34,7 +35,7 @@ export default async function Capitulo({ params }) {
   const viewer = v ? { id: v.id, nome: v.perfil.nome, cargo: v.perfil.cargo, cores: v.perfil.cores || {} } : null;
   return (
     <>
-      <DefinirLocal texto={`na sessão · ${cap.rpg} cap. ${cap.numero}`} />
+      <DefinirLocal texto={`na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`} />
       <SessaoAoVivo coresPadrao={coresPadrao} capInicial={cap} msgsIniciais={msgs || []} objecoesIniciais={objecoes || []} vistosIniciais={vistos || []} paginas={paginas} viewer={viewer} membros={membros} termos={termos} ocultas={ocultas}
         recentes={recentes} jogadoresDisp={narrador ? await jogadoresComProtagonistas() : []} />
     </>

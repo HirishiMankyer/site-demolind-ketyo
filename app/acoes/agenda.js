@@ -3,19 +3,21 @@ import { revalidatePath } from 'next/cache';
 import { clienteServidor } from '../../lib/supabase/server';
 import { getViewer, ehNarrador } from '../../lib/viewer';
 
-const RPGS = ['RPG D.K.', 'RPG P.S.', 'Gaiden'];
+import { RPGS } from '../../lib/rpgs';
 
 function lerForm(form) {
   const rpg = String(form.get('rpg'));
   const titulo = String(form.get('titulo') || '').trim();
   const quando = String(form.get('quando') || '');
   const descricao = String(form.get('descricao') || '').trim().slice(0, 1000);
+  const gaiden_de = rpg === 'Gaiden' ? String(form.get('gaiden_de') || '').trim().slice(0, 60) || null : null;
+  if (rpg === 'Gaiden' && !gaiden_de) return { erro: 'Diga de qual personagem é o Gaiden.' };
   if (!RPGS.includes(rpg)) return { erro: 'Escolha o RPG.' };
   if (!titulo) return { erro: 'Dê um título à sessão.' };
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(quando)) return { erro: 'Escolha a data e a hora.' };
   const inicio = new Date(quando + ':00-03:00'); // horário de Brasília
   if (isNaN(inicio)) return { erro: 'Data inválida.' };
-  return { campos: { rpg, titulo: titulo.slice(0, 120), inicio: inicio.toISOString(), descricao } };
+  return { campos: { rpg, gaiden_de, titulo: titulo.slice(0, 120), inicio: inicio.toISOString(), descricao } };
 }
 
 async function narrador() {

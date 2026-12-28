@@ -1,23 +1,26 @@
 'use client';
 import { useState, useTransition } from 'react';
+import { RPGS } from '../lib/rpgs';
 import FormAcao from './FormAcao';
 import { salvarSessao, cancelarSessao } from '../app/acoes/agenda';
 
 export function NovaSessao({ padrao }) {
   return (
     <FormAcao acao={salvarSessao} botao="Marcar sessão">
-      <CamposSessao s={{ rpg: 'RPG D.K.', titulo: '', quando: padrao, descricao: '' }} />
+      <CamposSessao s={{ rpg: 'RPG W.E.', titulo: '', quando: padrao, descricao: '' }} />
     </FormAcao>
   );
 }
 
 function CamposSessao({ s }) {
+  const [rpg, setRpg] = useState(s.rpg);
   return (
     <>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label style={{ flex: '0 1 150px' }}>RPG
-          <select name="rpg" defaultValue={s.rpg}><option>RPG D.K.</option><option>RPG P.S.</option><option>Gaiden</option></select>
+          <select name="rpg" value={rpg} onChange={(e) => setRpg(e.target.value)}>{RPGS.map((r) => <option key={r}>{r}</option>)}</select>
         </label>
+        {rpg === 'Gaiden' && <label style={{ flex: '0 1 180px' }}>Gaiden de qual personagem<input className="input" name="gaiden_de" defaultValue={s.gaiden_de || ''} maxLength={60} required /></label>}
         <label style={{ flex: '1 1 220px' }}>Título<input className="input" name="titulo" defaultValue={s.titulo} maxLength={120} placeholder="Ex.: Capítulo 152" required /></label>
         <label style={{ flex: '0 1 220px' }}>Data e hora (Brasília)<input className="input" type="datetime-local" name="quando" defaultValue={s.quando} required /></label>
       </div>

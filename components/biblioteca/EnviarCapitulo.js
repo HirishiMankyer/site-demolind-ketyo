@@ -3,17 +3,19 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { registrarCapitulo } from '../../app/acoes/biblioteca';
+import EscolhaRpg from '../EscolhaRpg';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const pasta = (rpg, numero) => `${rpg.replace(/[^A-Za-z]/g, '').toLowerCase()}-${numero}`;
+const pasta = (rpg, numero, g) => `${(rpg + (g ? '-' + g : '')).normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toLowerCase()}-${numero}`;
 
 // modo "revisao" (capítulo encerrado) ou "narracao" (capítulo só de narração, direto na Biblioteca)
 export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, proximos }) {
   const router = useRouter();
   const input = useRef(null);
   const [arquivo, setArquivo] = useState(null);
-  const [rpg, setRpg] = useState('RPG D.K.');
-  const [numero, setNumero] = useState(proximos?.['RPG D.K.'] || 1);
+  const [rpg, setRpg] = useState('RPG W.E.');
+  const [gaiden, setGaiden] = useState('');
+  const [numero, setNumero] = useState(proximos?.rpgs?.['RPG W.E.'] || 1);
   const [titulo, setTitulo] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -22,10 +24,11 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, prox
     setBusy(true); setMsg(null);
     try {
       if (!/\.docx$/i.test(arquivo.name)) throw new Error('Escolha um arquivo .docx.');
-      const caminho = `${pasta(modo === 'narracao' ? rpg : rpgCap, modo === 'narracao' ? numero : numeroCap)}/${Date.now()}.docx`;
+      const caminho = `${pasta(modo === 'narracao' ? rpg : rpgCap, modo === 'narracao' ? numero : numeroCap, modo === 'narracao' && rpg === 'Gaiden' ? gaiden : '')}/${Date.now()}.docx`;
+      if (modo === 'narracao' && rpg === 'Gaiden' && !gaiden.trim()) throw new Error('Diga de qual personagem é o Gaiden.');
       const { error } = await clienteNavegador().storage.from('capitulos').upload(caminho, arquivo, { contentType: DOCX });
       if (error) throw new Error(error.message);
-      const r = await registrarCapitulo({ modo, caminho, nomeArquivo: arquivo.name.normalize('NFC'), capitulo, rpg, numero, titulo });
+      const r = await registrarCapitulo({ modo, caminho, nomeArquivo: arquivo.name.normalize('NFC'), capitulo, rpg, numero, titulo, gaiden: rpg === 'Gaiden' ? gaiden.trim() : null });
       if (r?.erro) throw new Error(r.erro);
       if (modo === 'narracao') { router.push(`/biblioteca/${r.id}`); return; }
       setMsg({ ok: `Versão ${r.numero} publicada. As mensagens da sessão não podem mais ser editadas.` });
@@ -38,10 +41,7 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, prox
     <div className="form">
       {modo === 'narracao' && (
         <div className="row" style={{ alignItems: 'flex-end' }}>
-          <label style={{ flex: '0 1 150px' }}>RPG
-            <select value={rpg} onChange={(e) => { setRpg(e.target.value); setNumero(proximos[e.target.value]); }}>{Object.keys(proximos).map((r) => <option key={r}>{r}</option>)}</select>
-          </label>
-          <label style={{ flex: '0 1 120px' }}>Número<input className="input" type="number" min={1} value={numero} onChange={(e) => setNumero(e.target.value)} /></label>
+          <EscolhaRpg {...{ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }} />
           <label style={{ flex: '1 1 220px' }}>Título (opcional)<input className="input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={160} /></label>
         </div>
       )}

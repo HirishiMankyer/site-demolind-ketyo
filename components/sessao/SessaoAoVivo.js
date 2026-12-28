@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { montarLinker, comLinks } from '../../lib/fmt';
 import { slugify } from '../../lib/slug';
+import { rotuloRpg } from '../../lib/rpgs';
 import { diferenca } from '../../lib/diff';
 import { salvarCores } from '../../app/acoes/conta';
 import { mudarEstado } from '../../app/acoes/wiki';
@@ -296,7 +297,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       <main className={`sessao-centro ${aba === 'cena' ? 'mostrar' : ''}`}>
         <header className="sessao-cab">
           <div style={{ minWidth: 0 }}>
-            <div className="small muted">{cap.rpg}</div>
+            <div className="small muted">{rotuloRpg(cap)}</div>
             <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
             <div className="small muted">Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}</div>
           </div>
@@ -549,7 +550,7 @@ function PainelEdicoes({ sb, capitulo, msgs, nome, onDecidir, onFechar }) {
 function PainelProtagonistas({ atuais, rpg, jogadores, onCancelar, onSalvar }) {
   const chave = (p) => `${p.perfil}|${p.nome}`;
   const [sel, setSel] = useState(() => new Set(atuais.map(chave)));
-  const todos = jogadores.flatMap((j) => j.protagonistas.filter((n) => !j.rpgs?.[n] || j.rpgs[n] === rpg || atuais.some((a) => a.nome === n)).map((n) => ({ perfil: j.perfil, nome: n, jogador: j.nome })));
+  const todos = jogadores.flatMap((j) => j.protagonistas.filter((n) => rpg === 'Gaiden' || !j.rpgs?.[n] || j.rpgs[n] === rpg || atuais.some((a) => a.nome === n)).map((n) => ({ perfil: j.perfil, nome: n, jogador: j.nome })));
   return (
     <div className="card painel-sessao">
       <b>Protagonistas desta sessão</b>

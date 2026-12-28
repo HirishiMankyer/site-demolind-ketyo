@@ -9,13 +9,14 @@ import { clienteServidor } from '../../../lib/supabase/server';
 import { wikiDoViewer } from '../../../lib/publico';
 import { blocosDoCapitulo } from '../../../lib/biblioteca';
 import { membrosMapa } from '../../../lib/sessoes';
+import { rotuloRpg } from '../../../lib/rpgs';
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const sb = await clienteServidor();
   if (!sb || !/^\d+$/.test(id)) return {};
-  const { data } = await sb.from('capitulos').select('rpg, numero, titulo').eq('id', id).maybeSingle();
-  return data ? { title: `${data.rpg} · Capítulo ${data.numero}${data.titulo ? ' · ' + data.titulo : ''}` } : {};
+  const { data } = await sb.from('capitulos').select('rpg, gaiden_de, numero, titulo').eq('id', id).maybeSingle();
+  return data ? { title: `${rotuloRpg(data)} · Capítulo ${data.numero}${data.titulo ? ' · ' + data.titulo : ''}` } : {};
 }
 
 export default async function CapituloBiblioteca({ params }) {
@@ -29,7 +30,7 @@ export default async function CapituloBiblioteca({ params }) {
     sb.from('capitulo_versoes').select('*').eq('capitulo', cap.id).order('numero'),
     sb.from('mensagens').select('id, canal, tipo, autor, personagem, texto, criada_em').eq('capitulo', cap.id).in('canal', ['cena', 'sc', 'sp']).order('id').limit(10000),
     wikiDoViewer(), membrosMapa(),
-    sb.from('capitulos').select('id, numero').eq('rpg', cap.rpg).eq('estado', 'encerrado').order('numero')
+    (cap.gaiden_de ? sb.from('capitulos').select('id, numero').eq('rpg', cap.rpg).eq('gaiden_de', cap.gaiden_de) : sb.from('capitulos').select('id, numero').eq('rpg', cap.rpg).is('gaiden_de', null)).eq('estado', 'encerrado').order('numero')
   ]);
   const conteudo = await blocosDoCapitulo(w, cap, versoes || [], msgs || []);
   const linked = new Set();
@@ -42,8 +43,8 @@ export default async function CapituloBiblioteca({ params }) {
   const sp = (msgs || []).filter((m) => m.canal === 'sp');
   return (
     <div className="wrap">
-      <DefinirLocal texto={`na Biblioteca · ${cap.rpg} cap. ${cap.numero}`} />
-      <div className="small muted"><Link href="/biblioteca">Biblioteca</Link> › {cap.rpg}</div>
+      <DefinirLocal texto={`na Biblioteca · ${rotuloRpg(cap)} cap. ${cap.numero}`} />
+      <div className="small muted"><Link href="/biblioteca">Biblioteca</Link> › {rotuloRpg(cap)}</div>
       <h1 style={{ margin: '6px 0 4px', fontSize: 28 }}>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
       <div className="small muted" style={{ marginBottom: 14 }}>
         {conteudo.fonte === 'docx' ? `${conteudo.versao.nome_arquivo} · versão ${conteudo.versao.numero}` : 'Registro da sessão, tal como aconteceu'}
