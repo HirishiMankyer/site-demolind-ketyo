@@ -34,7 +34,7 @@ export default async function PerfilMembro({ params }) {
         {m.descricao && <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, marginBottom: 0 }}>{m.descricao}</p>}
         <div className="row" style={{ marginTop: 16 }}>
           {v?.id === m.id && <Link className="btn" href="/conta">Editar meu perfil</Link>}
-          {ehEquipe(v) && v.id !== m.id && <Link className="btn" href={`/equipe/membros#m-${m.id}`}>Gerenciar no painel da equipe</Link>}
+          {ehEquipe(v) && v.id !== m.id && <Link className="btn" href={`/equipe/membros?m=${m.id}`}>Gerenciar no painel da equipe</Link>}
         </div>
       </div>
     </div>
