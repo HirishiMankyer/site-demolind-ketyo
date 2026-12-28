@@ -5,7 +5,7 @@ import WikiSearch from '../components/WikiSearch';
 import { getViewer } from '../lib/viewer';
 import { supabaseLigado } from '../lib/supabase/env';
 import { sessoes, diaCurto, hora } from '../lib/agenda';
-import { minhasLeituras, estadoLeitura } from '../lib/leituras';
+import { minhasLeituras, estadoLeitura, progressoDe } from '../lib/leituras';
 import { ultimosNaBiblioteca } from '../lib/biblioteca';
 
 export default async function Home() {
@@ -62,7 +62,7 @@ export default async function Home() {
           </div>
           {supabaseLigado && (v ? (
             <div className="card small" style={{ lineHeight: 1.6 }}>Olá, <b>{v.perfil.nome}</b>! <Link className="wl" href="/conta">Sua conta</Link> · <Link className="wl" href="/membros">Membros</Link><div style={{ marginTop: 8 }}>Você leu <b>{lidasInteiras}</b> de {w.pages.length} wikis por inteiro.</div>
-              {continuar.length > 0 && <div style={{ marginTop: 8 }}><div className="muted">Continuar lendo</div>{continuar.map((l) => <div key={l.slug}><Link className="wl" href={`/wiki/${l.slug}`}>{w.bySlug[l.slug].name}</Link> <span className="muted">· {Math.round(Math.min(1, l.secoes.length / l.total_secoes) * 100)}%</span></div>)}</div>}
+              {continuar.length > 0 && <div style={{ marginTop: 8 }}><div className="muted">Continuar lendo</div>{continuar.map((l) => <div key={l.slug}><Link className="wl" href={`/wiki/${l.slug}`}>{w.bySlug[l.slug].name}</Link> <span className="muted">· {estadoLeitura(l, w.bySlug[l.slug]) === 'atualizada' ? 'atualizada' : progressoDe(l) + '%'}</span></div>)}</div>}
             </div>
           ) : (
             <div className="card small" style={{ lineHeight: 1.6 }}><b>Faça parte</b><div className="muted" style={{ margin: '4px 0 10px' }}>Crie uma conta para ter perfil, acompanhar sua leitura das wikis e receber avisos de sessões e páginas novas.</div><div className="row"><Link className="btn primary" href="/cadastrar">Criar conta</Link><Link className="btn" href="/entrar">Entrar</Link></div></div>

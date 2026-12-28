@@ -3,6 +3,7 @@ import { loadWiki } from '../../../lib/wiki';
 import { secoesDe } from '../../../lib/secoes';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { CARGOS } from '../../../lib/viewer';
+import { progressoDe } from '../../../lib/leituras';
 
 export const metadata = { title: 'Leitura · Equipe' };
 const ORDEM = { jogador: 0, leitor: 1, editor: 2, narrador: 3 };
@@ -12,9 +13,9 @@ const min = (s) => s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
 function situacao(l, page, ordem) {
   if (!l) return { texto: 'Não aberta', pct: 0 };
   const lidas = new Set(l.secoes);
-  const pct = Math.round((ordem.filter((s) => lidas.has(s.id)).length / Math.max(1, ordem.length)) * 100);
   const desatualizada = l.versao < page.versao;
-  if (l.inteira && !desatualizada) return { texto: 'Lida inteira', pct: 100 };
+  const pct = desatualizada ? 0 : progressoDe(l);
+  if (pct >= 100) return { texto: 'Lida inteira', pct: 100 };
   const ate = [...ordem].reverse().find((s) => lidas.has(s.id));
   return { texto: `${desatualizada ? `Leu a versão ${l.versao} · ` : ''}${ate ? `lida até "${ate.titulo}"` : 'aberta'}`, pct };
 }
@@ -73,7 +74,7 @@ export default async function EquipeLeitura({ searchParams }) {
       {membro && (() => {
         const lidasTodas = w.pages.map((p) => ({ p, l: porChave[`${membro.id}|${p.slug}`] }));
         const abertas = lidasTodas.filter((x) => x.l).sort((a, b) => new Date(b.l.atualizado_em) - new Date(a.l.atualizado_em));
-        const inteiras = abertas.filter((x) => x.l.inteira && x.l.versao === x.p.versao).length;
+        const inteiras = abertas.filter((x) => progressoDe(x.l) >= 100 && x.l.versao === x.p.versao).length;
         return (
           <section className="card">
             <h2 style={{ fontSize: 16, marginTop: 0 }}>{membro.nome} <span className="small muted">· leu {inteiras} de {w.pages.length} por inteiro · abriu {abertas.length}</span></h2>
@@ -92,7 +93,7 @@ export default async function EquipeLeitura({ searchParams }) {
             <tbody>{membros.map((m) => {
               const ls = (leituras || []).filter((l) => l.perfil === m.id && w.bySlug[l.slug]);
               const ult = ls.reduce((a, l) => (!a || l.atualizado_em > a ? l.atualizado_em : a), null);
-              return <tr key={m.id}><td><Link href={`/equipe/leitura?membro=${m.id}`}>{m.nome}</Link></td><td>{CARGOS[m.cargo]}</td><td>{ls.filter((l) => l.inteira && l.versao === w.bySlug[l.slug].versao).length} / {w.pages.length}</td><td>{ls.length}</td><td>{data(ult)}</td></tr>;
+              return <tr key={m.id}><td><Link href={`/equipe/leitura?membro=${m.id}`}>{m.nome}</Link></td><td>{CARGOS[m.cargo]}</td><td>{ls.filter((l) => progressoDe(l) >= 100 && l.versao === w.bySlug[l.slug].versao).length} / {w.pages.length}</td><td>{ls.length}</td><td>{data(ult)}</td></tr>;
             })}</tbody></table>
         </section>
       )}
