@@ -9,7 +9,8 @@ export const metadata = { title: 'Entrar' };
 
 const AVISOS = {
   confirmado: 'Seu e-mail foi confirmado. Agora entre com seu e-mail e senha.',
-  'link-expirado': 'O link expirou ou foi aberto em outro navegador. Peça um novo em "Esqueci a senha".'
+  'link-expirado': 'O link expirou ou foi aberto em outro navegador. Peça um novo em "Esqueci a senha".',
+  'precisa-entrar': 'Para ver as wikis, as sessões e a Biblioteca, entre na sua conta ou cadastre-se.'
 };
 
 export default async function Entrar({ searchParams }) {

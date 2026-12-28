@@ -50,7 +50,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
     <>
       <header className="topbar">
         <Link href="/" className="brand">Demolind Ketyo</Link>
-        <nav className="nav" aria-label="Principal">
+        {(viewer || !loginLigado) && <nav className="nav" aria-label="Principal">
           <Link href="/" className={on('/')}>Início</Link>
           <Link href="/wiki" className={on('/wiki')}>Wiki</Link>
           <Link href="/sessoes" className={on('/sessoes')}>Sessões</Link>
@@ -58,7 +58,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           <Link href="/protagonistas" className={on('/protagonistas')}>Protagonistas</Link>
           <Link href="/membros" className={on('/membros')}>Membros</Link>
           {equipe && <Link href="/equipe" className={on('/equipe')}>Equipe</Link>}
-        </nav>
+        </nav>}
         <div className="topo-acoes">
         <form action="/busca" className="busca-top so-largo" role="search"><input className="input" name="q" placeholder="🔍 Buscar…" aria-label="Buscar no site" /></form>
         <Link href="/busca" className="btn btn-ico so-estreito" aria-label="Buscar" title="Buscar">🔍</Link>

@@ -16,8 +16,28 @@ export async function proxy(request) {
       }
     }
   });
-  await supabase.auth.getClaims();
-  return response;
+  const { data } = await supabase.auth.getClaims();
+  if (data?.claims?.sub || livre(request.nextUrl.pathname)) return response;
+  // Sem login: páginas mandam para "Entrar" (voltando depois para onde a pessoa ia); a API responde 401.
+  if (request.nextUrl.pathname.startsWith('/api/')) return NextResponse.json({ erro: 'Entre na sua conta.' }, { status: 401 });
+  const url = request.nextUrl.clone();
+  url.pathname = '/entrar';
+  url.search = '';
+  const destino = request.nextUrl.pathname + request.nextUrl.search;
+  if (destino !== '/') url.searchParams.set('para', destino);
+  url.searchParams.set('aviso', 'precisa-entrar');
+  const r = NextResponse.redirect(url);
+  response.cookies.getAll().forEach((c) => r.cookies.set(c));
+  return r;
+}
+
+// O que dá para abrir sem estar logado: entrar, cadastro, senha, o guia do app e os arquivos técnicos.
+const LIVRES = ['/entrar', '/cadastrar', '/esqueci-senha', '/redefinir-senha', '/auth/', '/app',
+  '/api/backup', '/api/drive/sincronizar', '/api/push/enviar', '/api/push/chave', '/api/offline',
+  '/manifest.webmanifest', '/sw.js', '/offline.html', '/.well-known/', '/robots.txt'];
+function livre(caminho) {
+  if (caminho === '/api/backup/baixar') return false;
+  return LIVRES.some((l) => caminho === l || (l.endsWith('/') ? caminho.startsWith(l) : caminho.startsWith(l + '/')));
 }
 
 export const config = {
