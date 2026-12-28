@@ -9,6 +9,7 @@ import EditarCapitulo from '../../../components/biblioteca/EditarCapitulo';
 import DefinirLocal from '../../../components/DefinirLocal';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { wikiDoViewer } from '../../../lib/publico';
+import Comentarios from '../../../components/Comentarios';
 import { blocosDoCapitulo } from '../../../lib/biblioteca';
 import { membrosMapa, proximosNumeros } from '../../../lib/sessoes';
 import { rotuloRpg } from '../../../lib/rpgs';
@@ -28,7 +29,7 @@ export default async function CapituloBiblioteca({ params }) {
   if (!sb) notFound();
   const { data: cap } = await sb.from('capitulos').select('*').eq('id', id).maybeSingle();
   if (!cap || cap.estado !== 'encerrado') notFound();
-  const [{ data: versoes }, { data: msgs }, { w, narrador }, membros, { data: vizinhos }] = await Promise.all([
+  const [{ data: versoes }, { data: msgs }, { v, w, narrador, equipe }, membros, { data: vizinhos }] = await Promise.all([
     sb.from('capitulo_versoes').select('*').eq('capitulo', cap.id).order('numero'),
     sb.from('mensagens').select('id, canal, tipo, autor, personagem, texto, criada_em').eq('capitulo', cap.id).in('canal', ['cena', 'sc', 'sp']).order('id').limit(10000),
     wikiDoViewer(), membrosMapa(),
@@ -68,6 +69,7 @@ export default async function CapituloBiblioteca({ params }) {
         {prox && <Link className="btn" href={`/biblioteca/${prox.id}`}>Capítulo {prox.numero} ›</Link>}
       </div>
       {cap.tipo === 'sessao' && <ChatsCapitulo sc={sc} sp={sp} membros={membros} />}
+      <Comentarios tipo="capitulo" alvo={cap.id} eu={v?.id} equipe={equipe} />
       {narrador && (
         <section className="card" style={{ marginTop: 24, display: 'grid', gap: 16 }}>
           <b>Narrador: dados do capítulo</b>

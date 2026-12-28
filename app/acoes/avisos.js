@@ -78,3 +78,18 @@ export async function salvarSons(sons) {
     return { ok: 'Sons salvos.' };
   } catch (e) { return { erro: e.message }; }
 }
+
+// Apagar notificações: todas, só as já vistas, ou as com mais de 7 dias (vistas ou não).
+export async function apagarNotificacoes(modo) {
+  try {
+    const { v, sb } = await base();
+    let q = sb.from('notificacoes').delete({ count: 'exact' }).eq('perfil', v.id).not('tipo', 'in', '(acao_sessao,teste)');
+    if (modo === 'lidas') q = q.eq('lida', true);
+    else if (modo === 'antigas') q = q.lt('criada_em', new Date(Date.now() - 7 * 86400000).toISOString());
+    else if (modo !== 'todas') return { erro: 'Opção inválida.' };
+    const { error, count } = await q;
+    if (error) return { erro: error.message };
+    revalidatePath('/notificacoes'); revalidatePath('/', 'layout');
+    return { ok: count ? `${count} notificação(ões) apagada(s).` : 'Nada para apagar.' };
+  } catch (e) { return { erro: e.message }; }
+}

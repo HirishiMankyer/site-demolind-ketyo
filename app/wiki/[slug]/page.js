@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buildTree, pageFolder, lerVersao } from '../../../lib/wiki';
 import { wikiDoViewer } from '../../../lib/publico';
+import Comentarios from '../../../components/Comentarios';
 import WikiReader from '../../../components/WikiReader';
 import WikiTree from '../../../components/WikiTree';
 import WikiEquipe from '../../../components/WikiEquipe';
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }) {
 export default async function WikiPage({ params, searchParams }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { w, equipe, narrador } = await wikiDoViewer();
+  const { v, w, equipe, narrador } = await wikiDoViewer();
   const page = w.bySlug[slug];
   if (!page) notFound();
 
@@ -77,6 +78,7 @@ export default async function WikiPage({ params, searchParams }) {
             </div>
             <div className="muted" style={{ marginTop: 10 }}>Categorias: {page.categories.join(', ') || '—'}</div>
           </div>
+          <Comentarios tipo="wiki" alvo={page.slug} eu={v?.id} equipe={equipe} />
           {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} apelidos={page.aliases} />}
         </main>
       </div>
