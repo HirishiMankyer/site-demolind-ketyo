@@ -119,6 +119,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   }, [sb, cap.id, juntar, buscar]);
 
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
+  // quem está on-line (para a bolinha ao lado de cada protagonista)
+  const [online, setOnline] = useState(null);
+  useEffect(() => {
+    const sb = clienteNavegador(); let vivo = true;
+    const ver = async () => { const { data } = await sb.rpc('membros_online'); if (vivo && data) setOnline(new Set(data.map((m) => m.id))); };
+    ver(); const t = setInterval(ver, 30000); window.addEventListener('dk-presenca', ver);
+    return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', ver); };
+  }, []);
 
   // "Visto por": avisa até qual mensagem a pessoa já viu
   const vistoEnviado = useRef(0);
@@ -299,7 +307,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           <div style={{ minWidth: 0 }}>
             <div className="small muted">{rotuloRpg(cap)}</div>
             <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
-            <div className="small muted">Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}</div>
+            <div className="small muted">Protagonistas: {cap.protagonistas.map((p, i) => {
+              const on = online?.has(p.perfil);
+              return <span key={p.perfil + p.nome}>{i > 0 && ', '}<span className={`prot-status ${online ? (on ? 'on' : 'off') : ''}`} title={online ? (on ? 'On-line' : 'Off-line') : undefined} aria-label={online ? (on ? 'on-line' : 'off-line') : undefined} />{p.nome}</span>;
+            })}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}</div>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
