@@ -4,7 +4,7 @@ import { useState } from 'react';
 const RAPIDOS = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 
 // Botão 🎲 com a janelinha de rolagem.
-export default function Dados({ liberado, souNarrador, pers, rolar }) {
+export default function Dados({ liberado, souNarrador, pers, rolar, compacto = false }) {
   const [aberto, setAberto] = useState(false);
   const [expr, setExpr] = useState('d20');
   const [motivo, setMotivo] = useState('');
@@ -19,7 +19,7 @@ export default function Dados({ liberado, souNarrador, pers, rolar }) {
   };
   return (
     <span className="dados-wrap">
-      <button className="btn" disabled={!pode} aria-expanded={aberto} onClick={() => setAberto(!aberto)}
+      <button type="button" className={compacto ? 'comp-ico' : 'btn'} disabled={!pode} aria-expanded={aberto} onClick={() => setAberto(!aberto)}
         title={pode ? 'Rolar dados' : 'O Narrador ainda não liberou os dados'} aria-label="Rolar dados">🎲</button>
       {aberto && pode && (
         <div className="dados-pop" role="dialog" aria-label="Rolar dados">

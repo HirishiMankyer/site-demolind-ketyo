@@ -13,6 +13,7 @@ import Texto from './Texto';
 import Editor from './Editor';
 import PainelWiki from './PainelWiki';
 import Dados from './Dados';
+import Compositor from './Compositor';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
 
@@ -460,14 +461,16 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souJogador && meusPers.length > 1 && (
               <label className="small">Como <select value={personagem || meusPers[0]} onChange={(e) => setPersonagem(e.target.value)}>{meusPers.map((n) => <option key={n}>{n}</option>)}</select></label>
             )}
-            <Editor valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando} placeholder={podeCena ? (souNarrador ? 'Escreva o A.N. (Ctrl+Enter envia)' : 'Escreva sua ação (Ctrl+Enter envia)') : motivo} />
-            <div className="row">
-              <button className="btn primary" disabled={!podeCena || !texto.trim() || enviando} onClick={() => enviarCena(texto)}>Enviar</button>
-              <button className="btn" disabled={!podeCena || enviando} onClick={() => enviarCena('-')} title='O mesmo que enviar "-"'>Encerrar ação</button>
-              {cap.estado === 'ao_vivo' && <Dados liberado={cap.dados_liberados} souNarrador={souNarrador} pers={meusPers} rolar={rolar} />}
-              {souJogador && grupo && <button className="btn" disabled={!podeCena || enviando} onClick={() => enviarCena('--')} title='O mesmo que enviar "--"'>Encerrar turno do grupo</button>}
-              {!podeCena && <span className="small muted">{motivo}</span>}
-            </div>
+            <Compositor valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
+              placeholder={podeCena ? (souNarrador ? 'A.N. do Narrador…' : 'Sua ação…') : motivo}
+              esquerda={cap.estado === 'ao_vivo' ? <Dados liberado={cap.dados_liberados} souNarrador={souNarrador} pers={meusPers} rolar={rolar} compacto /> : null}
+              vazio={<span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                {souJogador && grupo && <button type="button" className="comp-ico" disabled={!podeCena || enviando} onClick={() => enviarCena('--')} title='Encerrar turno do grupo (o mesmo que "--")' aria-label="Encerrar turno do grupo">⏭</button>}
+                <button type="button" className="comp-enviar fim" disabled={!podeCena || enviando} onClick={() => enviarCena('-')} title='Encerrar ação (o mesmo que "-")' aria-label="Encerrar ação">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6 5h3v14H6zM11 5l9 7-9 7z" /></svg>
+                </button>
+              </span>} />
+            {!podeCena && <span className="small muted" style={{ paddingLeft: 6 }}>{motivo}</span>}
           </div>
         ) : <div className="sessao-envio small muted">{motivo}</div>}
         {erro && <div className="msg erro" style={{ margin: '0 18px 10px' }}>{erro} <button className="link-btn" onClick={() => setErro('')}>ok</button></div>}
@@ -540,8 +543,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 <>
                 {chat === 'sc' && <div className="digitando" style={{ padding: '0 0 4px' }} aria-live="polite">{frase(quemDigita('sc'))}</div>}
                 <div className="chat-envio">
-                  <Editor valor={textoChat} setValor={(v) => { setTextoChat(v); if (v && chat === 'sc') avisarDigitando('sc'); }} onEnviar={enviarChat} linhas={2} enterEnvia placeholder="Mensagem (Enter envia, Shift+Enter quebra a linha)" />
-                  <button className="btn primary" disabled={!textoChat.trim()} onClick={enviarChat}>Enviar</button>
+                  <Compositor valor={textoChat} setValor={(v) => { setTextoChat(v); if (v && chat === 'sc') avisarDigitando('sc'); }} onEnviar={enviarChat} enterEnvia maxLinhas={5} placeholder="Mensagem…" />
                 </div>
                 </>
               ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só protagonistas, Narrador e editores escrevem aqui.') : 'Escolha a conversa.'}</p>}
