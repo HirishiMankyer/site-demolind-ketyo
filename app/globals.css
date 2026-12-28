@@ -266,3 +266,8 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 .painel-wiki-corpo td, .painel-wiki-corpo th { overflow-wrap: anywhere; }
 .painel-wiki-corpo .row { flex-wrap: wrap; min-width: 0; }
 .painel-wiki-corpo pre, .painel-wiki-corpo code { white-space: pre-wrap; }
+
+.prot-status { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 5px 0 2px; vertical-align: 0; background: transparent; }
+.prot-status.on { background: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.2); }
+.prot-status.off { background: #111; }
+[data-theme='dark'] .prot-status.off { background: #000; box-shadow: 0 0 0 1px #6b6b6b; }
