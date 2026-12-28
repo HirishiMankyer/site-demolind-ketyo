@@ -451,3 +451,6 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .membro-mais .btn-ico { width: 28px; height: 28px; font-size: 15px; background: var(--bg); }
 .membro-menu { right: 0; top: calc(100% + 4px); min-width: 180px; }
 @media (hover: none) { .membro-mais { opacity: .8; } }
+/* menu ⋯ do On-line por cima das outras faixas */
+.membro:has(.membro-menu) { z-index: 30; opacity: 1 !important; }
+.membro-menu { z-index: 31; }
