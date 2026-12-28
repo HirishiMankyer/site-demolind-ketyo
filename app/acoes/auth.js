@@ -52,7 +52,7 @@ export async function sair() {
     // sai da lista de on-line na hora, sem esperar os 3 minutos
     const { data } = await sb.auth.getClaims();
     if (data?.claims?.sub) await sb.from('presenca').update({ visto_em: new Date(Date.now() - 190000).toISOString() }).eq('id', data.claims.sub);
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: 'local' }); // sai só deste aparelho; os outros continuam logados
   }
   redirect('/');
 }

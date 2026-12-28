@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { inscreverPush, removerPush } from '../app/acoes/avisos';
+import { inscreverPush, removerPush, testarPush } from '../app/acoes/avisos';
 
 const b64 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
 
@@ -49,7 +49,7 @@ export default function PushAparelho() {
   return (
     <div className="form">
       {estado === 'carregando' && <p className="small muted" style={{ margin: 0 }}>Verificando este aparelho…</p>}
-      {estado === 'ligado' && <div className="row"><span className="small">Avisos <b>ligados</b> neste aparelho.</span><button className="btn" onClick={desligar}>Desligar neste aparelho</button></div>}
+      {estado === 'ligado' && <div className="row"><span className="small">Avisos <b>ligados</b> neste aparelho.</span><button className="btn" onClick={async () => { setMsg('Enviando…'); const r = await testarPush(); setMsg(r.ok || r.erro); }}>Enviar aviso de teste</button><button className="btn" onClick={desligar}>Desligar neste aparelho</button></div>}
       {estado === 'desligado' && <div className="row"><button className="btn primary" onClick={ligar}>Receber avisos neste aparelho</button><span className="small muted">Funciona com o site fechado.</span></div>}
       {estado === 'bloqueado' && <p className="small" style={{ margin: 0 }}>As notificações deste site estão bloqueadas no navegador. Libere em "Permissões do site" (o cadeado ao lado do endereço) e recarregue a página.</p>}
       {estado === 'ios' && <p className="small" style={{ margin: 0 }}>No iPhone, primeiro adicione o site à Tela de Início (botão Compartilhar › "Adicionar à Tela de Início"), abra pelo ícone e volte aqui.</p>}

@@ -13,6 +13,7 @@ import Texto from './Texto';
 import Editor from './Editor';
 import PainelWiki from './PainelWiki';
 import Dados from './Dados';
+import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
 
 const TZ = 'America/Sao_Paulo';
@@ -131,6 +132,17 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   // quem está on-line (para a bolinha ao lado de cada protagonista)
   const [online, setOnline] = useState(null);
   const [presentes, setPresentes] = useState([]);
+  // quem assiste passa a seguir o capítulo (avisos); dá para deixar de seguir no topo
+  const [seguindo, setSeguindo] = useState(null);
+  useEffect(() => {
+    if (!viewer || cap.estado === 'encerrado') return;
+    const sb = clienteNavegador();
+    (async () => {
+      await sb.rpc('seguir_ao_assistir', { p_capitulo: cap.id });
+      const { data } = await sb.from('sessoes_seguidas').select('ativo').eq('capitulo', cap.id).maybeSingle();
+      setSeguindo(data ? data.ativo : false);
+    })();
+  }, [viewer?.id, cap.id]); // eslint-disable-line
   const [semCab, setSemCab] = useState(false);
   useEffect(() => { try { setSemCab(localStorage.getItem('dk-sem-cab') === '1'); } catch {} }, []);
   const trocarCab = (v) => { setSemCab(v); try { localStorage.setItem('dk-sem-cab', v ? '1' : '0'); } catch {} };
@@ -348,6 +360,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+            {viewer && !souNarrador && !souJogador && seguindo !== null && !encerrado && <SeguirSessao key={String(seguindo)} capitulo={cap.id} inicial={seguindo} />}
             <button className="btn" title="Ocultar o cabeçalho" aria-label="Ocultar cabeçalho" onClick={() => trocarCab(true)}>▴ Ocultar</button>
             <button className="btn so-pc" aria-pressed={esqFechada && dirFechada} onClick={() => { const f = !(esqFechada && dirFechada); setEsqFechada(f); setDirFechada(f); }}>Modo foco</button>
             <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>

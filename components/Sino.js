@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { marcarLidas } from '../app/acoes/avisos';
+import { somDe, tocar } from '../lib/sons';
 
 const quando = (d) => {
   const min = Math.round((Date.now() - new Date(d)) / 60000);
@@ -24,19 +25,33 @@ export default function Sino({ inicial }) {
     if (!sb) return;
     const contar = async () => {
       if (document.visibilityState === 'hidden') return;
-      const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).neq('tipo', 'acao_sessao');
+      const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste)');
       if (typeof count === 'number') setQtd(count);
     };
     const t = setInterval(contar, 45000);
     document.addEventListener('visibilitychange', contar);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', contar); };
+    // aviso novo em tempo real: conta e toca o som escolhido para o tipo
+    let canal = null, sons = {};
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      const uid = session?.user?.id; if (!uid) return;
+      const { data: p } = await sb.from('perfis').select('avisos').eq('id', uid).maybeSingle();
+      sons = p?.avisos?.sons || {};
+      canal = sb.channel('avisos-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificacoes', filter: `perfil=eq.${uid}` }, ({ new: n }) => {
+        if (n.tipo === 'teste') return;
+        if (n.tipo === 'acao_sessao') { if (location.pathname !== n.link) tocar(somDe(sons, n.tipo)); return; }
+        setQtd((q) => q + 1);
+        if (document.visibilityState === 'visible') tocar(somDe(sons, n.tipo));
+      }).subscribe();
+    })();
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', contar); if (canal) sb.removeChannel(canal); };
   }, []);
   useEffect(() => {
     if (!aberto) return;
     const fora = (e) => { if (caixa.current && !caixa.current.contains(e.target)) setAberto(false); };
     document.addEventListener('mousedown', fora);
     (async () => {
-      const { data } = await clienteNavegador().from('notificacoes').select('*').neq('tipo', 'acao_sessao').order('criada_em', { ascending: false }).limit(15);
+      const { data } = await clienteNavegador().from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste)').order('criada_em', { ascending: false }).limit(15);
       setLista(data || []);
     })();
     return () => document.removeEventListener('mousedown', fora);
