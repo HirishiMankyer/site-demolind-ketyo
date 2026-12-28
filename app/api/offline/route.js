@@ -7,6 +7,6 @@ export async function POST() {
   if (!sb) return NextResponse.json({ ok: false });
   const { data } = await sb.auth.getClaims();
   const id = data?.claims?.sub;
-  if (id) await sb.from('presenca').update({ visto_em: null }).eq('id', id);
+  if (id) await sb.from('presenca').update({ visto_em: new Date(Date.now() - 190000).toISOString() }).eq('id', id);
   return NextResponse.json({ ok: true });
 }

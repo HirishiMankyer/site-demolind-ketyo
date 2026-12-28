@@ -51,7 +51,7 @@ export async function sair() {
   if (sb) {
     // sai da lista de on-line na hora, sem esperar os 3 minutos
     const { data } = await sb.auth.getClaims();
-    if (data?.claims?.sub) await sb.from('presenca').update({ visto_em: null }).eq('id', data.claims.sub);
+    if (data?.claims?.sub) await sb.from('presenca').update({ visto_em: new Date(Date.now() - 190000).toISOString() }).eq('id', data.claims.sub);
     await sb.auth.signOut();
   }
   redirect('/');

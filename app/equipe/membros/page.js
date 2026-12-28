@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import Avatar from '../../../components/Avatar';
 import MembroForm from '../../../components/MembroForm';
+import BuscaMembros from '../../../components/BuscaMembros';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { getViewer, ehNarrador, CARGOS } from '../../../lib/viewer';
 
 export const metadata = { title: 'Membros · Equipe' };
 const ORDEM = { narrador: 0, editor: 1, jogador: 2, leitor: 3 };
 
-export default async function EquipeMembros() {
+export default async function EquipeMembros({ searchParams }) {
+  const sp = await searchParams;
   const v = await getViewer();
   const sb = await clienteServidor();
   if (!sb || !v) return null;
@@ -21,30 +23,45 @@ export default async function EquipeMembros() {
   const presId = Object.fromEntries((pres || []).map((p) => [p.id, p]));
   const lista = [...(perfis || [])].sort((a, b) => ORDEM[a.cargo] - ORDEM[b.cargo] || a.nome.localeCompare(b.nome, 'pt-BR'));
   const narrador = ehNarrador(v);
+  const sel = (sp?.m && porId[sp.m]) || null;
+  const histSel = sel ? (hist || []).filter((h) => h.perfil === sel.id) : [];
   return (
     <>
       <p className="small muted" style={{ marginTop: 0 }}>
         {narrador ? 'Você pode mudar cargos, o tempo no RPG e escolher os protagonistas (entre os cadastrados na aba Protagonistas).' : 'Editores podem corrigir e travar nomes. Cargos e protagonistas são definidos pelo Narrador.'} Ao trocar o nome de alguém, ele fica travado e o membro é avisado.
       </p>
-      <div style={{ display: 'grid', gap: 12 }}>
-        {lista.map((m) => {
-          const pr = presId[m.id];
-          return (
-            <div key={m.id} id={`m-${m.id}`} className="card">
-              <div className="row" style={{ marginBottom: 10 }}>
-                <Avatar perfil={m} />
-                <Link href={`/membros/${m.id}`} style={{ fontWeight: 600 }}>{m.nome}</Link>
-                <span className="tag cargo">{CARGOS[m.cargo]}</span>
-                {pr?.invisivel && <span className="tag rascunho">invisível</span>}
-                {pr?.ocultar_local && <span className="tag oculta">local oculto</span>}
-                <span className="small muted">{pr?.visto_em ? `visto em ${new Date(pr.visto_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}${pr.local ? ' · ' + pr.local : ''}` : 'ainda não entrou'}</span>
+      <div className="equipe-membros">
+        <aside className="card" style={{ padding: 10 }}>
+          <BuscaMembros membros={lista.map((m) => ({ id: m.id, nome: m.nome, cargo: m.cargo, foto_url: m.foto_url, apelidos: m.apelidos, protagonistas: m.protagonistas }))} atual={sel?.id} />
+        </aside>
+        <div>
+          {!sel ? <div className="card small muted">Escolha um membro na lista ao lado (ou busque pelo nome).</div> : (() => {
+            const m = sel, pr = presId[m.id];
+            return (
+              <div key={m.id} className="card">
+                <div className="row" style={{ marginBottom: 10 }}>
+                  <Avatar perfil={m} />
+                  <Link href={`/membros/${m.id}`} style={{ fontWeight: 600, fontSize: 17 }}>{m.nome}</Link>
+                  <span className="tag cargo">{CARGOS[m.cargo]}</span>
+                  {pr?.invisivel && <span className="tag rascunho">invisível</span>}
+                  {pr?.ocultar_local && <span className="tag oculta">local oculto</span>}
+                  <span className="small muted">{pr?.visto_em ? `visto em ${new Date(pr.visto_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}${pr.local ? ' · ' + pr.local : ''}` : 'ainda não entrou'}</span>
+                </div>
+                <div className="small muted" style={{ marginBottom: 12 }}>Membro desde {new Date(m.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}{m.apelidos?.length ? ` · apelidos: ${m.apelidos.join(', ')}` : ''}</div>
+                <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} protagonistas={prots || []} />
+                {histSel.length > 0 && (
+                  <div style={{ marginTop: 16 }}>
+                    <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Nomes alterados pela equipe</div>
+                    <table className="tabela"><thead><tr><th>Quando</th><th>Antes</th><th>Depois</th><th>Por</th></tr></thead>
+                      <tbody>{histSel.map((h) => <tr key={h.id}><td>{new Date(h.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}</td><td>{h.nome_anterior}</td><td>{h.nome_novo}</td><td>{porId[h.alterado_por]?.nome || '—'}</td></tr>)}</tbody></table>
+                  </div>
+                )}
               </div>
-              <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} protagonistas={prots || []} />
-            </div>
-          );
-        })}
+            );
+          })()}
+        </div>
       </div>
-      {hist?.length > 0 && (
+      {!sel && hist?.length > 0 && (
         <section className="card" style={{ marginTop: 20 }}>
           <h2 style={{ fontSize: 15, marginTop: 0 }}>Nomes alterados pela equipe</h2>
           <table className="tabela"><thead><tr><th>Quando</th><th>Membro</th><th>Antes</th><th>Depois</th><th>Por</th></tr></thead>

@@ -247,3 +247,7 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 .fiel-folha .wl, .fiel-folha-corrida .wl { color: #185fa5; }
 .fiel-p mark { background: #fde68a; color: inherit; }
 @media (max-width: 700px) { .fiel-livro { padding: 10px 0 6px; border-radius: 0; border-left: 0; border-right: 0; } }
+.equipe-membros { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+.busca-lista { margin-top: 8px; max-height: 65vh; overflow-y: auto; display: grid; gap: 2px; }
+.busca-lista .membro.on { background: var(--accentBg); }
+@media (max-width: 800px) { .equipe-membros { grid-template-columns: 1fr; } .busca-lista { max-height: 260px; } }
