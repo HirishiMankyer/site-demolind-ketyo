@@ -48,3 +48,20 @@ export async function alterarMembro(_, form) {
   revalidatePath('/equipe/membros'); revalidatePath(`/membros/${id}`); revalidatePath('/protagonistas');
   return { ok: campos.nome ? 'Salvo. O nome foi travado e o membro será avisado.' : 'Salvo.' };
 }
+
+// Narrador: trocar o cargo direto pela lista de on-line.
+export async function mudarCargo(id, cargo) {
+  const v = await getViewer();
+  if (!ehNarrador(v)) return { erro: 'Só o Narrador muda cargos.' };
+  if (!['editor', 'jogador', 'leitor'].includes(cargo)) return { erro: 'Cargo inválido.' };
+  const sb = await clienteServidor();
+  const { data: atual } = await sb.from('perfis').select('cargo, no_rpg_desde').eq('id', id).single();
+  if (!atual) return { erro: 'Membro não encontrado.' };
+  if (atual.cargo === 'narrador') return { erro: 'O cargo do Narrador não muda por aqui.' };
+  const campos = { cargo };
+  if (cargo === 'jogador' && !atual.no_rpg_desde) campos.no_rpg_desde = new Date().toISOString().slice(0, 10);
+  const { error } = await sb.from('perfis').update(campos).eq('id', id);
+  if (error) return { erro: error.message };
+  revalidatePath('/equipe/membros'); revalidatePath('/membros');
+  return { ok: true };
+}

@@ -58,6 +58,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           <Link href="/" className={on('/')}>Início</Link>
           <Link href="/wiki" className={on('/wiki')}>Wiki</Link>
           <Link href="/sessoes" className={on('/sessoes')}>Sessões</Link>
+          {viewer && <Link href="/chat" className={on('/chat')}>Chat</Link>}
           <Link href="/biblioteca" className={on('/biblioteca')}>Biblioteca</Link>
           <Link href="/protagonistas" className={on('/protagonistas')}>Protagonistas</Link>
           <Link href="/membros" className={on('/membros')}>Membros</Link>
@@ -85,7 +86,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
         ))}
         </div>
       </header>
-      {loginLigado && membros && <MembrosPanel onClose={alternarMembros} dentro={[botaoOnline]} />}
+      {loginLigado && membros && <MembrosPanel onClose={alternarMembros} dentro={[botaoOnline]} narrador={viewer?.cargo === 'narrador'} eu={viewer?.id} />}
     </>
   );
 }

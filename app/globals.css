@@ -417,3 +417,37 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .contador:hover .contador-tip, .contador:focus .contador-tip, button:hover > .contador .contador-tip { display: block; }
 .sessao-faixa .contador-tip { left: auto; right: 0; transform: none; }
 .lixo-menu a { display: block; padding: 9px 12px; border-radius: 7px; font-size: 13.5px; color: var(--fg); } .lixo-menu a:hover { background: var(--surf2); }
+
+.emojis-wrap { position: relative; flex-shrink: 0; }
+.emojis-pop { position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 70; width: 300px; max-width: 86vw; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.emojis-pop .btn { height: 30px; padding: 0 8px; }
+.emojis-grade { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 190px; overflow-y: auto; }
+.emojis-grade button { border: 0; background: transparent; font-size: 21px; padding: 4px 0; border-radius: 6px; cursor: pointer; line-height: 1.2; }
+.emojis-grade button:hover { background: var(--surf2); }
+@media (max-width: 700px) { .emojis-pop { position: fixed; left: 8px; right: 8px; bottom: 76px; width: auto; max-width: none; } }
+.img-chat { display: block; border: 0; padding: 0; margin: 6px 0 2px; background: var(--surf2); border-radius: 10px; overflow: hidden; cursor: zoom-in; max-width: min(320px, 100%); }
+.img-chat img { display: block; max-width: 100%; max-height: 320px; object-fit: contain; }
+.img-chat.carregando { width: 180px; height: 120px; }
+.img-cheia { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; cursor: zoom-out; }
+.img-cheia img { max-width: 100%; max-height: calc(100vh - 90px); object-fit: contain; border-radius: 6px; }
+
+.chat-geral { display: flex; flex-direction: column; height: calc(100vh - 190px); min-height: 380px; }
+.chat-salas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.chat-geral-lista { flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surf); margin-bottom: 10px; display: flex; flex-direction: column; }
+.cg-msg { position: relative; display: flex; gap: 10px; padding: 6px 30px 2px 4px; border-radius: 8px; }
+.cg-msg:not(.junto) { margin-top: 8px; }
+.cg-msg:hover { background: var(--surf2); }
+.cg-msg .avatar { width: 34px; height: 34px; flex-shrink: 0; }
+.cg-esp { width: 34px; flex-shrink: 0; }
+.cg-texto { font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.cg-texto .msg-p { margin: 0 0 4px; }
+.cg-msg .cg-x { top: 4px; right: 4px; }
+.cg-msg:hover .cg-x { opacity: 1; }
+@media (max-width: 760px) { .chat-geral { height: calc(100vh - 210px); } }
+
+.membro { position: relative; }
+.membro-mais { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); opacity: 0; }
+.membro:hover .membro-mais, .membro:focus-within .membro-mais, .membro-mais:has([aria-expanded='true']) { opacity: 1; }
+.membro-mais .btn-ico { width: 28px; height: 28px; font-size: 15px; background: var(--bg); }
+.membro-menu { right: 0; top: calc(100% + 4px); min-width: 180px; }
+@media (hover: none) { .membro-mais { opacity: .8; } }

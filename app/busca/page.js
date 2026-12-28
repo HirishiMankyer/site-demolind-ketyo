@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { rotuloCargo } from '../../lib/cargos';
 import { getViewer, ehEquipe, CARGOS } from '../../lib/viewer';
 import { buscarTudo } from '../../lib/busca';
 import Avatar from '../../components/Avatar';
@@ -66,7 +67,7 @@ export default async function Busca({ searchParams }) {
         <section style={{ marginBottom: 18 }}>
           <h2 className="dk-h1" style={{ background: '#5c3d5c', borderLeftColor: '#380038' }}>MEMBROS</h2>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
-            {r.membros.map((p) => <Link key={p.id} href={`/membros/${p.id}`} className="card row" style={{ gap: 10, flexWrap: 'nowrap' }}><Avatar perfil={p} /><span><b>{p.nome}</b><div className="small muted">{CARGOS[p.cargo]}{p.protagonistas?.length ? ' · ' + p.protagonistas.join(', ') : ''}</div></span></Link>)}
+            {r.membros.map((p) => <Link key={p.id} href={`/membros/${p.id}`} className="card row" style={{ gap: 10, flexWrap: 'nowrap' }}><Avatar perfil={p} /><span><b>{p.nome}</b><div className="small muted">{rotuloCargo(p)}{p.protagonistas?.length ? ' · ' + p.protagonistas.join(', ') : ''}</div></span></Link>)}
           </div>
         </section>
       )}

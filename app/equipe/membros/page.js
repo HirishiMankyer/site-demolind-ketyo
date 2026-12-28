@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { rotuloCargo } from '../../../lib/cargos';
 import Avatar from '../../../components/Avatar';
 import MembroForm from '../../../components/MembroForm';
 import BuscaMembros from '../../../components/BuscaMembros';
@@ -42,7 +43,7 @@ export default async function EquipeMembros({ searchParams }) {
                 <div className="row" style={{ marginBottom: 10 }}>
                   <Avatar perfil={m} />
                   <Link href={`/membros/${m.id}`} style={{ fontWeight: 600, fontSize: 17 }}>{m.nome}</Link>
-                  <span className="tag cargo">{CARGOS[m.cargo]}</span>
+                  <span className="tag cargo">{rotuloCargo(m)}</span>
                   {pr?.invisivel && <span className="tag rascunho">invisível</span>}
                   {pr?.ocultar_local && <span className="tag oculta">local oculto</span>}
                   <span className="small muted">{pr?.visto_em ? `visto em ${new Date(pr.visto_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}${pr.local ? ' · ' + pr.local : ''}` : 'ainda não entrou'}</span>

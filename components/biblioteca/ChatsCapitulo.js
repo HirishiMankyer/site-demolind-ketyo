@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Avatar from '../Avatar';
 import Texto from '../sessao/Texto';
+import ImagemChat from '../ImagemChat';
 
 const hora = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 export default function ChatsCapitulo({ sc, sp, membros }) {
@@ -18,7 +19,7 @@ export default function ChatsCapitulo({ sc, sp, membros }) {
         {lista.map((m) => (
           <div key={m.id} className="chat-m">
             <Avatar perfil={membros[m.autor]} />
-            <div><div className="small"><b>{membros[m.autor]?.nome || 'Membro'}</b> <span className="muted">{hora(m.criada_em)}</span></div><Texto texto={m.texto} /></div>
+            <div><div className="small"><b>{membros[m.autor]?.nome || 'Membro'}</b> <span className="muted">{hora(m.criada_em)}</span></div>{!(m.imagem && m.texto === '🖼') && <Texto texto={m.texto} />}{m.imagem && <ImagemChat caminho={m.imagem} />}</div>
           </div>
         ))}
         {!lista.length && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem.</p>}

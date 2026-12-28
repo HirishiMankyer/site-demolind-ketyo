@@ -1,10 +1,15 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
+import Emojis from '../Emojis';
 
 // Campo de mensagem no estilo Telegram: uma linha que cresce sozinha,
 // botões de formatação escondidos em "Aa", e o botão redondo de enviar.
-export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8 }) {
+export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true }) {
+  const arquivo = useRef(null);
+  const [subindo, setSubindo] = useState(false);
+  const mandarImagem = async (f) => { if (!f || !onImagem) return; setSubindo(true); try { await onImagem(f); } finally { setSubindo(false); if (arquivo.current) arquivo.current.value = ''; } };
   const ref = useRef(null);
+  const cursor = useRef(null); // última posição do cursor (o emoji entra ali)
   const [formatar, setFormatar] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
@@ -32,6 +37,13 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
     else if (e.key === 'Enter' && (mod || (enterEnvia && !e.shiftKey && !('ontouchstart' in window)))) { e.preventDefault(); if (valor.trim()) onEnviar(); }
   };
   const temTexto = !!valor.trim();
+  const porEmoji = (e) => {
+    const el = ref.current; const [a, b] = cursor.current ?? [valor.length, valor.length];
+    setValor(valor.slice(0, a) + e + valor.slice(b));
+    cursor.current = [a + e.length, a + e.length];
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(a + e.length, a + e.length); } });
+  };
+  const colar = (e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/')); if (f && onImagem) { e.preventDefault(); mandarImagem(f); } };
   return (
     <div className="compositor">
       {formatar && (
@@ -45,7 +57,12 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
       <div className="comp-linha">
         <button type="button" className="comp-ico" aria-pressed={formatar} onClick={() => setFormatar(!formatar)} title="Formatação" aria-label="Mostrar formatação">Aa</button>
         {esquerda}
-        <textarea ref={ref} rows={1} value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={tecla} disabled={desabilitado} placeholder={placeholder} maxLength={8000} aria-label={placeholder} />
+        {emojis && <Emojis onEscolher={porEmoji} desabilitado={desabilitado} />}
+        {onImagem && <>
+          <button type="button" className="comp-ico" disabled={desabilitado || subindo} onClick={() => arquivo.current?.click()} title="Enviar imagem" aria-label="Enviar imagem">{subindo ? '⏳' : '🖼'}</button>
+          <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => mandarImagem(e.target.files?.[0])} />
+        </>}
+        <textarea ref={ref} rows={1} value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={tecla} onPaste={colar} onSelect={(e) => { cursor.current = [e.target.selectionStart, e.target.selectionEnd]; }} disabled={desabilitado} placeholder={placeholder} maxLength={8000} aria-label={placeholder} />
         {temTexto || !vazio
           ? <button type="button" className="comp-enviar" onClick={onEnviar} disabled={desabilitado || !temTexto} aria-label="Enviar" title="Enviar">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
