@@ -283,3 +283,12 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .m-dado .msg-p { display: inline; margin: 0; }
 .digitando { min-height: 18px; padding: 2px 18px 0; font-size: 12px; color: var(--mute); font-style: italic; flex-shrink: 0; }
 @media (max-width: 700px) { .dados-pop { position: fixed; left: 8px; right: 8px; bottom: 130px; width: auto; max-width: none; } }
+.barras { display: flex; align-items: flex-end; gap: 2px; height: 140px; }
+.barra-dia { flex: 1; height: 100%; display: flex; align-items: flex-end; gap: 1px; min-width: 3px; }
+.barra-dia span { flex: 1; border-radius: 2px 2px 0 0; min-height: 1px; }
+.b-vis { background: #185fa5; } .b-msg { background: #16a34a; }
+.leg { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.resultado { display: grid; gap: 4px; } .resultado:hover { border-color: var(--accent); }
+.resultado mark, .busca-top mark { background: #fde68a; color: inherit; border-radius: 2px; }
+.busca-top { display: flex; } .busca-top input { width: 170px; padding: 6px 10px; }
+@media (max-width: 900px) { .busca-top input { width: 110px; } }

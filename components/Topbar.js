@@ -60,6 +60,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           {equipe && <Link href="/equipe" className={on('/equipe')}>Equipe</Link>}
         </nav>
         <div className="spacer" />
+        <form action="/busca" className="busca-top" role="search"><input className="input" name="q" placeholder="🔍 Buscar…" aria-label="Buscar no site" /></form>
         {loginLigado && <button className="btn" onClick={alternarMembros} aria-pressed={membros}>On-line</button>}
         <button className="btn" onClick={toggle} aria-pressed={dark}>{dark ? 'Tema claro' : 'Tema escuro'}</button>
         {viewer && <Sino inicial={naoLidas} />}

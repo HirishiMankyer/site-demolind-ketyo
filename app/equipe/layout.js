@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getViewer, ehEquipe } from '../../lib/viewer';
+import { getViewer, ehEquipe, ehNarrador } from '../../lib/viewer';
 
 export const metadata = { title: 'Painel da equipe' };
 
@@ -16,6 +16,8 @@ export default async function EquipeLayout({ children }) {
         <Link className="btn" href="/equipe/wikis">Wikis</Link>
         <Link className="btn" href="/equipe/leitura">Leitura</Link>
         <Link className="btn" href="/equipe/visitas">Visualizações</Link>
+        <Link className="btn" href="/equipe/estatisticas">Estatísticas</Link>
+        {ehNarrador(v) && <Link className="btn" href="/equipe/copias">Cópias de segurança</Link>}
       </div>
       {children}
     </div>
