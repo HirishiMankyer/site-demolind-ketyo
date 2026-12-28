@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { loadWiki, pageFolder } from '../lib/wiki';
-import { dataValor, dataCurta } from '../lib/datas';
+import { ultimaAtualizacao } from '../lib/datas';
 import WikiSearch from '../components/WikiSearch';
 import { getViewer } from '../lib/viewer';
 import { supabaseLigado } from '../lib/supabase/env';
@@ -12,7 +12,7 @@ export default async function Home() {
   const [w, v, prox, leituras, novos] = await Promise.all([loadWiki('publico'), getViewer(), sessoes({ futuras: true, limite: 3 }), minhasLeituras(), ultimosNaBiblioteca(4)]);
   const continuar = leituras ? Object.values(leituras).filter((l) => w.bySlug[l.slug] && estadoLeitura(l, w.bySlug[l.slug]) !== 'inteira').sort((a, b) => new Date(b.atualizado_em) - new Date(a.atualizado_em)).slice(0, 4) : [];
   const lidasInteiras = leituras ? w.pages.filter((p) => estadoLeitura(leituras[p.slug], p) === 'inteira').length : 0;
-  const recentes = [...w.pages].sort((a, b) => dataValor(b.atualizada || b.postada) - dataValor(a.atualizada || a.postada)).slice(0, 8);
+  const recentes = w.pages.map((p) => ({ ...p, quando: ultimaAtualizacao(p) })).sort((a, b) => b.quando.valor - a.quando.valor).slice(0, 8);
   const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, folder: pageFolder(p, w.conf).replace('/', ' › ') }));
   const sec = (title, a, b) => <h2 className="dk-h1" style={{ background: a, borderLeftColor: b, marginTop: 0 }}>{title}</h2>;
 
@@ -34,7 +34,7 @@ export default async function Home() {
           {sec('WIKIS ATUALIZADAS', '#669900', '#334d00')}
           <div className="list" style={{ marginBottom: 24 }}>
             {recentes.map((p) => (
-              <Link key={p.slug} href={`/wiki/${p.slug}`}><span style={{ color: 'var(--accent)' }}>{p.name}</span><span className="small muted">{p.atualizada ? 'atualizada ' + dataCurta(p.atualizada) : 'postada ' + dataCurta(p.postada)}</span></Link>
+              <Link key={p.slug} href={`/wiki/${p.slug}`}><span style={{ color: 'var(--accent)' }}>{p.name}</span><span className="small muted">{p.quando.texto ? `${p.quando.tipo} ${p.quando.texto}` : ''}</span></Link>
             ))}
           </div>
           {novos.length > 0 && <>
