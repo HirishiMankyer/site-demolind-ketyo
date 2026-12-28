@@ -14,6 +14,8 @@ import Editor from './Editor';
 import PainelWiki from './PainelWiki';
 import Dados from './Dados';
 import Compositor from './Compositor';
+import Contador from './Contador';
+import { useFora } from '../../lib/useFora';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
 
@@ -49,6 +51,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [conversa, setConversa] = useState('');
   const [editando, setEditando] = useState(null);   // { id, texto }
   const [verVistos, setVerVistos] = useState(null);
+  const vistosRef = useRef(null);
+  useFora(verVistos !== null, () => setVerVistos(null), vistosRef);
   const [ocultasSet, setOcultasSet] = useState(() => new Set(ocultas || []));
   const [citadaAgora, setCitadaAgora] = useState([]);
   const [semLinks, setSemLinks] = useState(false);
@@ -107,7 +111,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       sb.from('mensagens').select('*').eq('capitulo', cap.id).or(`id.gt.${ultimoId.current},alterada_em.gt.${desde}`).order('id').limit(500),
       sb.from('capitulos').select('*').eq('id', cap.id).single(),
       sb.from('objecoes').select('*').eq('capitulo', cap.id),
-      sb.from('vistos').select('perfil, ate, em').eq('capitulo', cap.id).gt('em', desde)
+      sb.from('vistos').select('perfil, ate, em, canal').eq('capitulo', cap.id).gt('em', desde)
     ]);
     if (novas?.length) juntar(novas);
     if (c) setCap(c);
@@ -154,17 +158,25 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', ver); };
   }, []);
 
-  // "Visto por": avisa até qual mensagem a pessoa já viu
-  const vistoEnviado = useRef(0);
+  // "Visto por": avisa até qual mensagem a pessoa já viu, separado por conversa (cena, SC, SP, Objeção, privada)
+  const vistoEnviado = useRef({});
+  const olhando = useRef([]); // [[chave, ate], ...] do que está na tela agora
   useEffect(() => {
     if (!sb || !viewer) return;
     const t = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      const ate = ultimoId.current;
-      if (ate > vistoEnviado.current) { vistoEnviado.current = ate; sb.rpc('marcar_visto', { p_capitulo: cap.id, p_ate: ate }); }
-    }, 4000);
+      for (const [chave, ate] of olhando.current) {
+        if (!ate || ate <= (vistoEnviado.current[chave] || 0)) continue;
+        vistoEnviado.current[chave] = ate;
+        setVistos((v) => [...v, { perfil: viewer.id, ate, em: new Date().toISOString(), canal: chave, local: true }]);
+        sb.rpc('marcar_visto', { p_capitulo: cap.id, p_ate: ate, p_canal: chave }).then(({ error }) => {
+          if (error && /marcar_visto/.test(error.message)) sb.rpc('marcar_visto', { p_capitulo: cap.id, p_ate: ate }); // banco ainda sem o chats-lidos.sql
+        });
+      }
+    }, 3000);
     return () => clearInterval(t);
   }, [sb, viewer, cap.id]);
+  const chaveDe = (m) => (m.canal === 'privada' ? 'privada:' + m.conversa_com : m.canal);
   const primeiraVez = useMemo(() => { // perfil → lista [ate, em] ordenada
     const m = {};
     for (const v of vistos) (m[v.perfil] = m[v.perfil] || []).push(v);
@@ -177,7 +189,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       if (perfil === msg.autor) continue;
       if (msg.canal === 'sp' && !(jogadores.includes(perfil) || ['narrador', 'editor'].includes(membros[perfil]?.cargo))) continue;
       if (msg.canal === 'privada' && !(perfil === msg.conversa_com || membros[perfil]?.cargo === 'narrador')) continue;
-      const v = lst.find((x) => x.ate >= msg.id);
+      const chave = chaveDe(msg);
+      const v = lst.find((x) => x.ate >= msg.id && (!x.canal || x.canal === chave) && !x.local);
       if (v) out.push({ perfil, em: v.em, presente: jogadores.includes(perfil) });
     }
     return out.sort((a, b) => (b.presente - a.presente) || new Date(a.em) - new Date(b.em));
@@ -273,6 +286,29 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   // ---------- chats ----------
   const msgsChat = msgs.filter((m) => m.canal === chat && (chat !== 'privada' || !souNarrador || m.conversa_com === conversa) && (chat !== 'objecao' || m.objecao === cap.objecao_ativa));
   const conversas = souNarrador ? [...new Set(msgs.filter((m) => m.canal === 'privada').map((m) => m.conversa_com))] : [];
+
+  // o que está na tela (para marcar como visto) e o que ainda não foi visto em cada conversa
+  const chaveChat = chat === 'privada' ? (souNarrador ? (conversa ? 'privada:' + conversa : null) : viewer ? 'privada:' + viewer.id : null) : chat;
+  const cenaNaTela = !celular || aba === 'cena';
+  const chatNaTela = lado === 'chats' && (celular ? aba === 'lado' : !dirFechada);
+  const ultimoDa = (lista) => lista.reduce((a, m) => Math.max(a, m.id), 0);
+  olhando.current = [
+    ...(cenaNaTela ? [['cena', ultimoDa(msgs.filter((m) => m.canal === 'cena'))]] : []),
+    ...(chatNaTela && chaveChat ? [[chaveChat, ultimoDa(msgsChat)]] : [])
+  ];
+  const naoVistas = useMemo(() => {
+    if (!viewer) return [];
+    const meuAte = (chave) => vistos.reduce((a, v) => (v.perfil === viewer.id && (!v.canal || v.canal === chave) ? Math.max(a, v.ate) : a), 0);
+    const chaves = [['sc', 'SC'], ...(podeVerSP ? [['sp', 'SP']] : []), ...(naObjecao ? [['objecao', 'da Objeção']] : []),
+      ...(souNarrador ? conversas.map((id) => ['privada:' + id, nome(id)]) : [['privada:' + viewer.id, 'do Narrador']])];
+    return chaves.map(([chave, rotulo]) => {
+      if (chatNaTela && chave === chaveChat) return { chave, rotulo, n: 0 };
+      const ate = meuAte(chave);
+      const n = msgs.filter((m) => m.canal !== 'cena' && chaveDe(m) === chave && m.autor !== viewer.id && m.id > ate && !m.desfeita && (chave !== 'objecao' || m.objecao === cap.objecao_ativa)).length;
+      return { chave, rotulo, n };
+    });
+  }, [msgs, vistos, viewer, podeVerSP, naObjecao, souNarrador, conversas.join(), chatNaTela, chaveChat, cap.objecao_ativa]); // eslint-disable-line
+  const naoVistasDe = (pref) => naoVistas.filter((i) => i.chave === pref || (pref === 'privada' && i.chave.startsWith('privada:')));
   useEffect(() => { if (souNarrador && !conversa && conversas.length) setConversa(conversas[conversas.length - 1]); }, [souNarrador, conversa, conversas.length]);
   useEffect(() => { if (naObjecao) { setChat('objecao'); setLado('chats'); } else if (chat === 'objecao') setChat('sc'); }, [naObjecao]); // eslint-disable-line
 
@@ -288,9 +324,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
 
   const vistosDe = (m) => {
     const q = quemViu(m);
+    if (m.canal === 'cena' && m.tipo === 'sistema') return null;
     if (!q.length) return null;
     return (
-      <span className="vistos">
+      <span className="vistos" ref={verVistos === m.id ? vistosRef : undefined}>
         <button className="link-btn" onClick={() => setVerVistos(verVistos === m.id ? null : m.id)}>Visto por {q.length}</button>
         {verVistos === m.id && (
           <div className="vistos-pop" role="dialog" aria-label="Quem visualizou">
@@ -319,7 +356,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   return (
     <div className="sessao-tela" style={{ gridTemplateColumns: cols }}>
       <nav className="sessao-abas" aria-label="Seções da sessão">
-        {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}</button>)}
+        {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}{k === 'lado' && <Contador itens={naoVistas} />}</button>)}
       </nav>
 
       {esqFechada && !celular ? (
@@ -478,14 +515,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
 
       {dirFechada && !celular ? (
         <aside className="sessao-faixa dir">
-          <button className="btn" title="Mostrar chats" aria-label="Mostrar chats" onClick={() => { setLado('chats'); setDirFechada(false); }}>💬</button>
+          <button className="btn com-contador" title="Mostrar chats" aria-label="Mostrar chats" onClick={() => { setLado('chats'); setDirFechada(false); }}>💬<Contador itens={naoVistas} /></button>
           <button className="btn" title="Mostrar wiki" aria-label="Mostrar wiki" onClick={() => { setLado('wiki'); setDirFechada(false); }}>📖</button>
           <button className="btn" title={`Espectadores (${espectadores.length})`} aria-label="Mostrar espectadores" onClick={() => { setLado('espectadores'); setDirFechada(false); }}>👥</button>
         </aside>
       ) : (
         <aside className={`sessao-dir ${aba === 'lado' ? 'mostrar' : ''}`} aria-label="Chats e wiki">
           <div className="row" style={{ gap: 6, marginBottom: 8 }}>
-            <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats</button>
+            <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats{lado !== 'chats' && <Contador itens={naoVistas} />}</button>
             <button className="btn" aria-pressed={lado === 'wiki'} onClick={() => setLado('wiki')}>Wiki{fichas.length ? ' e ficha' : ''}</button>
             <button className="btn" aria-pressed={lado === 'espectadores'} onClick={() => setLado('espectadores')} title="Quem está acompanhando agora">👥 {espectadores.length}</button>
             <span style={{ flex: 1 }} />
@@ -509,10 +546,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           ) : lado === 'wiki' ? <PainelWiki pagina={pagina} abrir={setPagina} paginas={paginas} fichas={fichas} /> : (
             <>
               <div className="row" style={{ gap: 6, marginBottom: 8 }}>
-                {naObjecao && <button className="btn" aria-pressed={chat === 'objecao'} onClick={() => setChat('objecao')}>Objeção</button>}
-                <button className="btn" aria-pressed={chat === 'sc'} onClick={() => setChat('sc')}>SC</button>
-                {podeVerSP && <button className="btn" aria-pressed={chat === 'sp'} onClick={() => setChat('sp')}>SP</button>}
-                {viewer && !encerrado && <button className="btn" aria-pressed={chat === 'privada'} onClick={() => setChat('privada')}>{souNarrador ? 'Privadas' : 'Narrador'}</button>}
+                {naObjecao && <button className="btn" aria-pressed={chat === 'objecao'} onClick={() => setChat('objecao')}>Objeção<Contador itens={naoVistasDe('objecao')} /></button>}
+                <button className="btn" aria-pressed={chat === 'sc'} onClick={() => setChat('sc')}>SC<Contador itens={naoVistasDe('sc')} /></button>
+                {podeVerSP && <button className="btn" aria-pressed={chat === 'sp'} onClick={() => setChat('sp')}>SP<Contador itens={naoVistasDe('sp')} /></button>}
+                {viewer && !encerrado && <button className="btn" aria-pressed={chat === 'privada'} onClick={() => setChat('privada')}>{souNarrador ? 'Privadas' : 'Narrador'}<Contador itens={naoVistasDe('privada')} /></button>}
               </div>
               <div className="small muted" style={{ marginBottom: 8 }}>
                 {chat === 'objecao' && 'Chat da Objeção: só os participantes veem. Não entra no capítulo nem na Biblioteca.'}
@@ -523,7 +560,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               {chat === 'privada' && souNarrador && (
                 <select className="input" value={conversa} onChange={(e) => setConversa(e.target.value)} style={{ marginBottom: 8 }}>
                   <option value="">Escolha a conversa…</option>
-                  {[...new Set([...conversas, ...jogadores])].map((id) => <option key={id} value={id}>{nome(id)}</option>)}
+                  {[...new Set([...conversas, ...jogadores])].map((id) => { const n = naoVistas.find((i) => i.chave === 'privada:' + id)?.n; return <option key={id} value={id}>{nome(id)}{n ? ` (${n} nova${n > 1 ? 's' : ''})` : ''}</option>; })}
                 </select>
               )}
               <div className="chat-lista">

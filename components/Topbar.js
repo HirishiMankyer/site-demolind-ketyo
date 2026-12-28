@@ -2,9 +2,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import MembrosPanel from './MembrosPanel';
+import { useFora } from '../lib/useFora';
 import Sino from './Sino';
 import { sair } from '../app/acoes/auth';
 import { salvarTema } from '../app/acoes/conta';
@@ -28,6 +29,9 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
   }, [viewer?.id, router]);
   const [dark, setDark] = useState(false);
   const [membros, setMembros] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef(null), painelRef = useRef(null), botaoOnline = useRef(null);
+  useFora(menu, () => setMenu(false), menuRef);
   useEffect(() => {
     setDark(document.documentElement.dataset.theme === 'dark');
     try { setMembros(localStorage.getItem('dk-membros') === '1'); } catch {}
@@ -62,13 +66,13 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
         <div className="topo-acoes">
         <form action="/busca" className="busca-top so-largo" role="search"><input className="input" name="q" placeholder="🔍 Buscar…" aria-label="Buscar no site" /></form>
         <Link href="/busca" className="btn btn-ico so-estreito" aria-label="Buscar" title="Buscar">🔍</Link>
-        {loginLigado && <button className="btn btn-online" onClick={alternarMembros} aria-pressed={membros} title="Quem está on-line"><span className="so-estreito" aria-hidden="true">👥</span><span className="so-largo">On-line</span></button>}
+        {loginLigado && <button ref={botaoOnline} className="btn btn-online" onClick={alternarMembros} aria-pressed={membros} title="Quem está on-line"><span className="so-estreito" aria-hidden="true">👥</span><span className="so-largo">On-line</span></button>}
         <button className="btn btn-ico" onClick={toggle} aria-label={dark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} title={dark ? 'Tema claro' : 'Tema escuro'}>{dark ? '☀️' : '🌙'}</button>
         {viewer && <Sino inicial={naoLidas} />}
         {loginLigado && (viewer ? (
-          <details className="conta-menu">
+          <details className="conta-menu" ref={menuRef} open={menu} onToggle={(e) => setMenu(e.currentTarget.open)}>
             <summary><Avatar perfil={viewer} /><span>{viewer.nome}</span></summary>
-            <div className="pop">
+            <div className="pop" onClick={(e) => { if (e.target.closest('a')) setMenu(false); }}>
               <Link href={`/membros/${viewer.id}`}>Meu perfil</Link>
               <Link href="/conta">Minha conta</Link>
               <Link href="/notificacoes">Notificações</Link>
@@ -81,7 +85,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
         ))}
         </div>
       </header>
-      {loginLigado && membros && <MembrosPanel onClose={alternarMembros} />}
+      {loginLigado && membros && <MembrosPanel onClose={alternarMembros} dentro={[botaoOnline]} />}
     </>
   );
 }

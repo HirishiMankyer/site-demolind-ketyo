@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import { clienteNavegador } from '../lib/supabase/browser';
+import { useFora } from '../lib/useFora';
 
 const GRUPOS = [['narrador', 'Narrador'], ['editor', 'Editores'], ['jogador', 'Jogadores'], ['leitor', 'Leitores']];
 const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
@@ -28,7 +29,9 @@ function saiu(d) {
   return `saiu em ${dia} às ${h}`;
 }
 
-export default function MembrosPanel({ onClose }) {
+export default function MembrosPanel({ onClose, dentro = [] }) {
+  const painel = useRef(null);
+  useFora(true, onClose, painel, ...dentro);
   const [on, setOn] = useState(null);
   const [off, setOff] = useState([]);
   const [fichas, setFichas] = useState({});
@@ -81,7 +84,7 @@ export default function MembrosPanel({ onClose }) {
   return (
     <>
     <div className="membros-fundo" onClick={onClose} aria-hidden="true" />
-    <aside className="membros" aria-label="Membros on-line" onTouchStart={inicioToque} onTouchMove={moverToque} onTouchEnd={fimToque} onTouchCancel={fimToque}
+ <aside ref={painel} className="membros" aria-label="Membros on-line" onTouchStart={inicioToque} onTouchMove={moverToque} onTouchEnd={fimToque} onTouchCancel={fimToque}
       style={arraste ? { transform: `translateX(${arraste}px)`, transition: 'none' } : undefined}>
       <div className="puxador" aria-hidden="true" />
       <div className="row" style={{ justifyContent: 'space-between', padding: '0 6px' }}>

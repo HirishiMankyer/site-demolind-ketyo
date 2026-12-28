@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFora } from '../../lib/useFora';
 
 const RAPIDOS = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 
@@ -11,6 +12,8 @@ export default function Dados({ liberado, souNarrador, pers, rolar, compacto = f
   const [quem, setQuem] = useState(pers[0] || '');
   const [rolando, setRolando] = useState(false);
   const pode = souNarrador || liberado;
+  const caixa = useRef(null);
+  useFora(aberto, () => setAberto(false), caixa);
   const ir = async (e) => {
     setRolando(true);
     const ok = await rolar(e || expr, souNarrador ? null : quem, motivo);
@@ -18,7 +21,7 @@ export default function Dados({ liberado, souNarrador, pers, rolar, compacto = f
     if (ok) { setMotivo(''); setAberto(false); }
   };
   return (
-    <span className="dados-wrap">
+    <span className="dados-wrap" ref={caixa}>
       <button type="button" className={compacto ? 'comp-ico' : 'btn'} disabled={!pode} aria-expanded={aberto} onClick={() => setAberto(!aberto)}
         title={pode ? 'Rolar dados' : 'O Narrador ainda não liberou os dados'} aria-label="Rolar dados">🎲</button>
       {aberto && pode && (
