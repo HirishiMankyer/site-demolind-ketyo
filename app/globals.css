@@ -255,3 +255,14 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 .ficha-membro { position: fixed; right: 292px; width: 290px; background: var(--surf); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); z-index: 70; pointer-events: none; }
 .ficha-membro .sub { display: block; }
 @media (max-width: 720px) { .ficha-membro { display: none; } }
+/* Painel Wiki da sessão: o texto sempre cabe na largura, sem rolagem para o lado */
+.sessao-dir { min-width: 0; overflow: hidden; }
+.painel-wiki { min-width: 0; max-width: 100%; }
+.painel-wiki-corpo { min-width: 0; overflow-x: hidden; padding-right: 8px; overflow-wrap: anywhere; word-break: normal; }
+.painel-wiki-corpo > * { max-width: 100%; }
+.painel-wiki-corpo .dk-p { font-size: 15px; line-height: 1.7; }
+.painel-wiki-corpo img, .painel-wiki-corpo svg, .painel-wiki-corpo video { max-width: 100%; height: auto; }
+.painel-wiki-corpo table, .painel-wiki-corpo .dk-table { width: 100% !important; max-width: 100%; table-layout: fixed; }
+.painel-wiki-corpo td, .painel-wiki-corpo th { overflow-wrap: anywhere; }
+.painel-wiki-corpo .row { flex-wrap: wrap; min-width: 0; }
+.painel-wiki-corpo pre, .painel-wiki-corpo code { white-space: pre-wrap; }
