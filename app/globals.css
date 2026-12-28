@@ -357,3 +357,22 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
   .membros-fundo { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 64; }
   .membros .puxador { display: block; position: absolute; left: 5px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 4px; background: var(--border); }
 }
+
+/* Campo de mensagem estilo Telegram */
+.sessao-envio { padding: 8px 12px 10px; gap: 4px; }
+.compositor { display: grid; gap: 6px; }
+.comp-formatos { display: flex; gap: 4px; }
+.comp-formatos .btn { height: 30px; min-width: 34px; padding: 0 10px; justify-content: center; border-radius: 8px; }
+.comp-linha { display: flex; align-items: flex-end; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 22px; padding: 4px 4px 4px 6px; }
+.comp-linha:focus-within { border-color: var(--accent); }
+.comp-linha textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg); font: inherit; font-size: 15px; line-height: 1.45; padding: 8px 4px; max-height: 40vh; overflow-y: auto; }
+.comp-ico { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; color: var(--mute); font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.comp-ico:hover:not(:disabled), .comp-ico[aria-pressed='true'] { background: var(--surf2); color: var(--accent); }
+.comp-ico:disabled { opacity: .4; cursor: default; }
+.comp-enviar { flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
+.comp-enviar:active:not(:disabled) { transform: scale(.92); }
+.comp-enviar:disabled { opacity: .45; cursor: default; }
+.comp-enviar.fim { background: var(--surf2); color: var(--fg2); border: 1px solid var(--border); }
+.comp-enviar.fim:hover:not(:disabled) { color: var(--accent); }
+.compositor .dados-wrap { flex-shrink: 0; }
+.chat-envio { margin-top: 6px; }
