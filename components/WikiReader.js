@@ -32,6 +32,13 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
   const [idx, setIdx] = useState(0);
   const [q, setQ] = useState('');
   const [pv, setPv] = useState(null);
+  useEffect(() => { // dk-pv-fora: a prévia some ao tocar fora, rolar ou apertar Esc (no celular ela não some sozinha)
+    if (!pv) return;
+    const fora = (e) => { if (!e.target.closest?.('.wl, .prev-wiki')) setPv(null); };
+    const fim = () => setPv(null); const esc = (e) => e.key === 'Escape' && setPv(null);
+    document.addEventListener('pointerdown', fora, true); window.addEventListener('scroll', fim, true); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', fora, true); window.removeEventListener('scroll', fim, true); document.removeEventListener('keydown', esc); };
+  }, [pv]);
   const box = useRef(null);
   const sheets = useMemo(() => paginate(blocks, two ? 1150 : 1700), [blocks, two]); // caracteres aproximados por página
   const toc = useMemo(() => blocks.filter((b) => b.kind === 'h1').map((b) => ({ text: b.text, id: anchor(b.text), sheet: sheets.findIndex((s) => s.includes(b)) })), [blocks, sheets]);

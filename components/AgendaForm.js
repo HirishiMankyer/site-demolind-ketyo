@@ -1,6 +1,7 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useRef } from 'react';
 import EscolhaRpg from './EscolhaRpg';
+import { useFora } from '../lib/useFora';
 import EscolhaProtagonistas from './EscolhaProtagonistas';
 import FormAcao from './FormAcao';
 import { salvarSessao, cancelarSessao } from '../app/acoes/agenda';
@@ -32,6 +33,8 @@ function CamposSessao({ s, proximos, jogadores = [] }) {
 
 export function EditarSessao({ s, proximos, jogadores }) {
   const [aberto, setAberto] = useState(false);
+  const caixa = useRef(null);
+  useFora(aberto, () => setAberto(false), caixa, { blur: false });
   const [pend, start] = useTransition();
   const [erro, setErro] = useState('');
   if (!aberto) return (
@@ -42,7 +45,7 @@ export function EditarSessao({ s, proximos, jogadores }) {
     </div>
   );
   return (
-    <div style={{ marginTop: 10, width: '100%' }}>
+    <div style={{ marginTop: 10, width: '100%' }} ref={caixa}>
       <FormAcao acao={salvarSessao} botao="Salvar" extra={<button type="button" className="btn" onClick={() => setAberto(false)}>Fechar</button>}>
         <input type="hidden" name="id" value={s.id} />
         <CamposSessao s={{ ...s, numero: s.numero || Number(/^\s*(?:Cap[ií]tulo\s*)?(\d+)/i.exec(s.titulo)?.[1]) || '', titulo_capitulo: s.titulo_capitulo ?? '' }} proximos={proximos} jogadores={jogadores} />

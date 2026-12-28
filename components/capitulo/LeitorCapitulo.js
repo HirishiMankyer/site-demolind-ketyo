@@ -32,6 +32,13 @@ export default function LeitorCapitulo({ secoes, midiaUrl, chave, previews = {} 
   const [folhas, setFolhas] = useState(null);
   const [largura, setLargura] = useState(0);
   const [pv, setPv] = useState(null);
+  useEffect(() => { // dk-pv-fora: a prévia some ao tocar fora, rolar ou apertar Esc (no celular ela não some sozinha)
+    if (!pv) return;
+    const fora = (e) => { if (!e.target.closest?.('.wl, .prev-wiki')) setPv(null); };
+    const fim = () => setPv(null); const esc = (e) => e.key === 'Escape' && setPv(null);
+    document.addEventListener('pointerdown', fora, true); window.addEventListener('scroll', fim, true); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', fora, true); window.removeEventListener('scroll', fim, true); document.removeEventListener('keydown', esc); };
+  }, [pv]);
   const caixa = useRef(null);
   const medidor = useRef(null);
   const midia = useCallback((rid) => midiaUrl(rid), [midiaUrl]);

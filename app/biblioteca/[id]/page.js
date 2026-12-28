@@ -10,6 +10,7 @@ import DefinirLocal from '../../../components/DefinirLocal';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { wikiDoViewer } from '../../../lib/publico';
 import Comentarios from '../../../components/Comentarios';
+import Exportar from '../../../components/sessao/Exportar';
 import { nomesProtagonistas } from '../../../lib/protagonistas';
 import { blocosDoCapitulo } from '../../../lib/biblioteca';
 import { membrosMapa, proximosNumeros } from '../../../lib/sessoes';
@@ -57,7 +58,7 @@ export default async function CapituloBiblioteca({ params }) {
       </div>
       <div className="row" style={{ marginBottom: 14 }}>
         <a className="btn" href={`/api/capitulo/${cap.id}/baixar`} download>{conteudo.fonte === 'docx' ? 'Baixar .docx' : 'Baixar o registro em .docx'}</a>
-        {narrador && conteudo.fonte === 'docx' && cap.tipo === 'sessao' && <a className="btn" href={`/api/capitulo/${cap.id}/baixar?v=registro`} download>Baixar o registro da sessão</a>}
+        {equipe && cap.tipo === 'sessao' && <Exportar capitulo={cap.id} />}
       </div>
       {conteudo.fonte === 'registro' && <div className="aviso-equipe" style={{ borderColor: 'var(--border)', background: 'var(--surf)', color: 'var(--fg2)' }}>A versão revisada deste capítulo ainda não foi publicada. Até lá, as mensagens ainda podem ser editadas (com a aprovação do Narrador) na página da sessão.</div>}
       {conteudo.fonte === 'docx' ? (
