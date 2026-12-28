@@ -3,7 +3,7 @@ import { EditarSessao } from './AgendaForm';
 import { diaCurto, semana, hora, paraInput } from '../lib/agenda';
 import { rotuloRpg } from '../lib/rpgs';
 
-export default function ListaSessoes({ lista, narrador, vazio, proximos, capitulos = {} }) {
+export default function ListaSessoes({ lista, narrador, vazio, proximos, jogadores, capitulos = {} }) {
   if (!lista.length) return <div className="card small muted">{vazio}</div>;
   return (
     <div style={{ display: 'grid', gap: 10 }}>
@@ -16,6 +16,7 @@ export default function ListaSessoes({ lista, narrador, vazio, proximos, capitul
             <div style={{ flex: 1, minWidth: 180 }}>
               <div style={{ fontWeight: 600 }}>{s.titulo} {agora && <span className="tag cargo">acontecendo</span>}</div>
               <div className="small muted">{rotuloRpg(s)} · {semana(s.inicio)}</div>
+              {s.protagonistas?.length > 0 && <div className="small" style={{ marginTop: 4 }}>Protagonistas: {s.protagonistas.map((p) => p.nome).join(', ')}</div>}
               {s.descricao && <div className="small" style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>{s.descricao}</div>}
             </div>
             {proximos && (cap
@@ -23,7 +24,7 @@ export default function ListaSessoes({ lista, narrador, vazio, proximos, capitul
               : narrador
                 ? <Link className="btn primary" href={`/sessoes/novo?agenda=${s.id}`}>Começar narração</Link>
                 : agora && <span className="small muted">Aguardando o Narrador abrir o capítulo…</span>)}
-            {narrador && proximos && <EditarSessao proximos={proximos} s={{ ...s, quando: paraInput(s.inicio) }} />}
+            {narrador && proximos && <EditarSessao proximos={proximos} jogadores={jogadores} s={{ ...s, quando: paraInput(s.inicio) }} />}
           </div>
         );
       })}

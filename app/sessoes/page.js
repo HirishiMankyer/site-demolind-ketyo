@@ -3,7 +3,7 @@ import { NovaSessao } from '../../components/AgendaForm';
 import { sessoes, paraInput } from '../../lib/agenda';
 import Link from 'next/link';
 import { getViewer, ehNarrador } from '../../lib/viewer';
-import { capitulosRecentes, proximosNumeros } from '../../lib/sessoes';
+import { capitulosRecentes, proximosNumeros, jogadoresComProtagonistas } from '../../lib/sessoes';
 import { clienteServidor } from '../../lib/supabase/server';
 import { rotuloRpg } from '../../lib/rpgs';
 
@@ -11,6 +11,7 @@ export const metadata = { title: 'Sessões' };
 
 export default async function Sessoes() {
   const [v, proximas, passadas, recentes, proximos] = await Promise.all([getViewer(), sessoes({ futuras: true }), sessoes({ futuras: false, limite: 8 }), capitulosRecentes(), proximosNumeros()]);
+  const jogadores = ehNarrador(v) ? await jogadoresComProtagonistas() : [];
   const ids = [...proximas, ...passadas].map((s) => s.capitulo).filter(Boolean);
   const sb = await clienteServidor();
   const { data: caps } = ids.length ? await sb.from('capitulos').select('id, estado, tipo').in('id', ids) : { data: [] };
@@ -36,11 +37,11 @@ export default async function Sessoes() {
       {narrador && (
         <section className="card" style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: 16, marginTop: 0 }}>Marcar sessão</h2>
-          <NovaSessao padrao={paraInput(amanha)} proximos={proximos} />
+          <NovaSessao padrao={paraInput(amanha)} proximos={proximos} jogadores={jogadores} />
         </section>
       )}
       <h2 className="dk-h1" style={{ background: '#002b80', borderLeftColor: '#001a4d', marginTop: 0 }}>PRÓXIMAS SESSÕES</h2>
-      <ListaSessoes lista={proximas} narrador={narrador} proximos={proximos} capitulos={capitulos} vazio="Nenhuma sessão marcada por enquanto." />
+      <ListaSessoes lista={proximas} narrador={narrador} proximos={proximos} jogadores={jogadores} capitulos={capitulos} vazio="Nenhuma sessão marcada por enquanto." />
       {recentes.length > 0 && (
         <>
           <h2 className="dk-h1" style={{ background: '#3d5c5c', borderLeftColor: '#00384d' }}>CAPÍTULOS RECENTES</h2>
