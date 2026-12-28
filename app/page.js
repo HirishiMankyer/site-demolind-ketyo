@@ -10,6 +10,7 @@ import { ultimosNaBiblioteca } from '../lib/biblioteca';
 import { rotuloRpg } from '../lib/rpgs';
 import { FaixaApp } from '../components/InstalarApp';
 import AoVivoAgora from '../components/AoVivoAgora';
+import SituacaoCapitulo from '../components/biblioteca/SituacaoCapitulo';
 import { sessoesAoVivo } from '../lib/aovivo';
 
 export default async function Home() {
@@ -46,7 +47,7 @@ export default async function Home() {
           {novos.length > 0 && <>
             {sec('NOVOS NA BIBLIOTECA', '#3c3489', '#26215c')}
             <div className="list" style={{ marginBottom: 24 }}>
-              {novos.map((c) => <Link key={c.id} href={`/biblioteca/${c.id}`}><span><b>{rotuloRpg(c)} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}</span><span className="small muted">{c.tipo === 'narracao' ? 'narração' : c.revisado ? 'versão revisada' : 'registro da sessão'}</span></Link>)}
+              {novos.map((c) => <Link key={c.id} href={`/biblioteca/${c.id}`}><span><b>{rotuloRpg(c)} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}</span><SituacaoCapitulo c={c} /></Link>)}
             </div>
           </>}
           {sec('PRÓXIMAS SESSÕES', '#002b80', '#001a4d')}
