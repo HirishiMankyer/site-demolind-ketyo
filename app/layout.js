@@ -20,7 +20,7 @@ export default async function RootLayout({ children }) {
   const themeScript = `try{var c=${JSON.stringify(temaConta)};var t=c||localStorage.getItem('dk-tema');if(c)localStorage.setItem('dk-tema',c);document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){}`;
   let naoLidas = 0;
   if (v) {
-    const { count } = await (await clienteServidor()).from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false);
+    const { count } = await (await clienteServidor()).from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).neq('tipo', 'acao_sessao');
     naoLidas = count || 0;
   }
   const viewer = v ? { id: v.id, nome: v.perfil.nome, foto_url: v.perfil.foto_url, cargo: v.perfil.cargo } : null;

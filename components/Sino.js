@@ -24,7 +24,7 @@ export default function Sino({ inicial }) {
     if (!sb) return;
     const contar = async () => {
       if (document.visibilityState === 'hidden') return;
-      const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false);
+      const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).neq('tipo', 'acao_sessao');
       if (typeof count === 'number') setQtd(count);
     };
     const t = setInterval(contar, 45000);
@@ -36,7 +36,7 @@ export default function Sino({ inicial }) {
     const fora = (e) => { if (caixa.current && !caixa.current.contains(e.target)) setAberto(false); };
     document.addEventListener('mousedown', fora);
     (async () => {
-      const { data } = await clienteNavegador().from('notificacoes').select('*').order('criada_em', { ascending: false }).limit(15);
+      const { data } = await clienteNavegador().from('notificacoes').select('*').neq('tipo', 'acao_sessao').order('criada_em', { ascending: false }).limit(15);
       setLista(data || []);
     })();
     return () => document.removeEventListener('mousedown', fora);
