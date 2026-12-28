@@ -13,5 +13,19 @@ export async function criarCapitulo(_, form) {
     p_protagonistas: protagonistas, p_ausencia: Number(form.get('ausencia')) || 30, p_gaiden: String(form.get('gaiden') || '').trim() || null
   });
   if (error) return { erro: error.message };
+  await ligarAgenda(sb, data, form);
   redirect(`/sessoes/${data}`);
+}
+
+// Liga o capítulo à sessão marcada (a escolhida, ou a do mesmo RPG e número perto de agora).
+async function ligarAgenda(sb, capitulo, form) {
+  try {
+    const id = Number(form.get('agenda'));
+    if (id) { await sb.from('agenda').update({ capitulo }).eq('id', id); return; }
+    const rpg = String(form.get('rpg')), gaiden = String(form.get('gaiden') || '').trim() || null, numero = Number(form.get('numero'));
+    let q = sb.from('agenda').update({ capitulo }).is('capitulo', null).eq('rpg', rpg).eq('numero', numero)
+      .gte('inicio', new Date(Date.now() - 12 * 3600e3).toISOString()).lte('inicio', new Date(Date.now() + 12 * 3600e3).toISOString());
+    q = gaiden && rpg === 'Gaiden' ? q.eq('gaiden_de', gaiden) : q;
+    await q;
+  } catch {}
 }
