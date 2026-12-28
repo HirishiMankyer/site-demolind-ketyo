@@ -121,9 +121,13 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
   // quem está on-line (para a bolinha ao lado de cada protagonista)
   const [online, setOnline] = useState(null);
+  const [presentes, setPresentes] = useState([]);
+  const [semCab, setSemCab] = useState(false);
+  useEffect(() => { try { setSemCab(localStorage.getItem('dk-sem-cab') === '1'); } catch {} }, []);
+  const trocarCab = (v) => { setSemCab(v); try { localStorage.setItem('dk-sem-cab', v ? '1' : '0'); } catch {} };
   useEffect(() => {
     const sb = clienteNavegador(); let vivo = true;
-    const ver = async () => { const { data } = await sb.rpc('membros_online'); if (vivo && data) setOnline(new Set(data.map((m) => m.id))); };
+    const ver = async () => { const { data } = await sb.rpc('membros_online'); if (vivo && data) { setOnline(new Set(data.map((m) => m.id))); setPresentes(data); } };
     ver(); const t = setInterval(ver, 30000); window.addEventListener('dk-presenca', ver);
     return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', ver); };
   }, []);
@@ -216,6 +220,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     colado.current = true;
   };
   const canalChat = lado === 'chats' ? chat : 'sc';
+  const localCap = `na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`;
+  const espectadores = presentes.filter((m) => m.local === localCap || m.id === viewer?.id);
+  const ehProt = (id) => cap.protagonistas.some((p) => p.perfil === id);
   const enviarChat = async () => {
     if (!textoChat.trim()) return;
     const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: canalChat, p_texto: textoChat, p_personagem: null, p_conversa_com: canalChat === 'privada' && souNarrador ? conversa || null : null });
@@ -303,7 +310,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       )}
 
       <main className={`sessao-centro ${aba === 'cena' ? 'mostrar' : ''}`}>
-        <header className="sessao-cab">
+        {semCab && (
+          <div className="sessao-cab-mini">
+            <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+            <span className="small muted" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rotuloRpg(cap)} · Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</span>
+            <button className="btn" onClick={() => trocarCab(false)} aria-label="Mostrar cabeçalho">▾ Mostrar cabeçalho</button>
+          </div>
+        )}
+        <header className="sessao-cab" hidden={semCab}>
           <div style={{ minWidth: 0 }}>
             <div className="small muted">{rotuloRpg(cap)}</div>
             <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
@@ -314,6 +328,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+            <button className="btn" title="Ocultar o cabeçalho" aria-label="Ocultar cabeçalho" onClick={() => trocarCab(true)}>▴ Ocultar</button>
             <button className="btn so-pc" aria-pressed={esqFechada && dirFechada} onClick={() => { const f = !(esqFechada && dirFechada); setEsqFechada(f); setDirFechada(f); }}>Modo foco</button>
             <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>
             <button className="btn" aria-pressed={painel === 'cores'} onClick={() => setPainel(painel === 'cores' ? null : 'cores')}>Cores</button>
@@ -420,16 +435,33 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         <aside className="sessao-faixa dir">
           <button className="btn" title="Mostrar chats" aria-label="Mostrar chats" onClick={() => { setLado('chats'); setDirFechada(false); }}>💬</button>
           <button className="btn" title="Mostrar wiki" aria-label="Mostrar wiki" onClick={() => { setLado('wiki'); setDirFechada(false); }}>📖</button>
+          <button className="btn" title={`Espectadores (${espectadores.length})`} aria-label="Mostrar espectadores" onClick={() => { setLado('espectadores'); setDirFechada(false); }}>👥</button>
         </aside>
       ) : (
         <aside className={`sessao-dir ${aba === 'lado' ? 'mostrar' : ''}`} aria-label="Chats e wiki">
           <div className="row" style={{ gap: 6, marginBottom: 8 }}>
             <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats</button>
             <button className="btn" aria-pressed={lado === 'wiki'} onClick={() => setLado('wiki')}>Wiki{fichas.length ? ' e ficha' : ''}</button>
+            <button className="btn" aria-pressed={lado === 'espectadores'} onClick={() => setLado('espectadores')} title="Quem está acompanhando agora">👥 {espectadores.length}</button>
             <span style={{ flex: 1 }} />
             <button className="btn so-pc" title="Recolher" aria-label="Recolher painel" onClick={() => setDirFechada(true)}>›</button>
           </div>
-          {lado === 'wiki' ? <PainelWiki pagina={pagina} abrir={setPagina} paginas={paginas} fichas={fichas} /> : (
+          {lado === 'espectadores' ? (
+            <div className="painel-espectadores">
+              <b style={{ fontSize: 14 }}>Acompanhando agora · {espectadores.length}</b>
+              <p className="small muted" style={{ margin: '4px 0 10px' }}>Quem está com este capítulo aberto no momento.</p>
+              {!espectadores.length && <p className="small muted">Ninguém por aqui ainda.</p>}
+              {espectadores.map((m) => (
+                <Link key={m.id} href={`/membros/${m.id}`} target="_blank" className={`membro ${m.invisivel ? 'invis' : ''}`}>
+                  <span className="dot"><Avatar perfil={m} /></span>
+                  <span style={{ minWidth: 0 }}>
+                    <span className="nome">{m.nome}{m.id === viewer?.id && <span className="muted small"> (você)</span>}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
+                    <span className="sub" style={{ display: 'block' }}>{m.cargo === 'narrador' ? 'Narrador' : ehProt(m.id) ? 'Protagonista: ' + cap.protagonistas.filter((p) => p.perfil === m.id).map((p) => p.nome).join(', ') : m.cargo === 'editor' ? 'Editor' : 'Espectador'}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : lado === 'wiki' ? <PainelWiki pagina={pagina} abrir={setPagina} paginas={paginas} fichas={fichas} /> : (
             <>
               <div className="row" style={{ gap: 6, marginBottom: 8 }}>
                 {naObjecao && <button className="btn" aria-pressed={chat === 'objecao'} onClick={() => setChat('objecao')}>Objeção</button>}
