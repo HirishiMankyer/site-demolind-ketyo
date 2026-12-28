@@ -33,8 +33,12 @@ export async function salvarPerfil(_, form) {
 export async function salvarPrivacidade(_, form) {
   const { v, sb } = await base();
   const { error } = await sb.from('presenca').update({
-    invisivel: form.get('invisivel') === 'on', ocultar_local: form.get('ocultar_local') === 'on'
+    invisivel: form.get('invisivel') === 'on', ocultar_local: form.get('ocultar_local') === 'on', ocultar_visto: form.get('ocultar_visto') === 'on'
   }).eq('id', v.id);
+  if (error && /ocultar_visto/.test(error.message)) { // banco ainda sem a coluna nova
+    const r = await sb.from('presenca').update({ invisivel: form.get('invisivel') === 'on', ocultar_local: form.get('ocultar_local') === 'on' }).eq('id', v.id);
+    return r.error ? { erro: r.error.message } : { ok: 'Privacidade salva (falta rodar o offline.sql para ocultar o horário de saída).' };
+  }
   if (error) return { erro: error.message };
   return { ok: 'Privacidade salva.' };
 }

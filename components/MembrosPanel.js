@@ -5,6 +5,8 @@ import Avatar from './Avatar';
 import { clienteNavegador } from '../lib/supabase/browser';
 
 const GRUPOS = [['narrador', 'Narrador'], ['editor', 'Editores'], ['jogador', 'Jogadores'], ['leitor', 'Leitores']];
+const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
+const TZ = 'America/Sao_Paulo';
 
 function tempo(data) {
   if (!data) return '';
@@ -13,49 +15,103 @@ function tempo(data) {
   const a = Math.floor(meses / 12), m = meses % 12;
   return 'no RPG há ' + [a && `${a} ${a === 1 ? 'ano' : 'anos'}`, m && `${m} ${m === 1 ? 'mês' : 'meses'}`].filter(Boolean).join(' e ');
 }
+function saiu(d) {
+  if (!d) return 'nunca entrou';
+  const min = Math.round((Date.now() - new Date(d)) / 60000);
+  if (min < 60) return `saiu há ${Math.max(1, min)} min`;
+  const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: TZ });
+  const ontem = new Date(Date.now() - 86400000).toLocaleDateString('pt-BR', { timeZone: TZ });
+  const dia = new Date(d).toLocaleDateString('pt-BR', { timeZone: TZ });
+  const h = new Date(d).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  if (dia === hoje) return `saiu hoje às ${h}`;
+  if (dia === ontem) return `saiu ontem às ${h}`;
+  return `saiu em ${dia} às ${h}`;
+}
 
 export default function MembrosPanel({ onClose }) {
-  const [lista, setLista] = useState(null);
+  const [on, setOn] = useState(null);
+  const [off, setOff] = useState([]);
+  const [fichas, setFichas] = useState({});
+  const [verOff, setVerOff] = useState(true);
+  const [ficha, setFicha] = useState(null); // { id, top, extra }
   useEffect(() => {
     const sb = clienteNavegador();
     let vivo = true;
     const carregar = async () => {
-      const { data, error } = await sb.rpc('membros_online');
-      if (error) console.error('on-line:', error.message);
-      if (vivo) setLista(data || []);
+      const [a, b] = await Promise.all([sb.rpc('membros_online'), sb.rpc('membros_offline')]);
+      if (a.error) console.error('on-line:', a.error.message);
+      if (!vivo) return;
+      setOn(a.data || []); setOff(b.error ? [] : b.data || []);
     };
     carregar();
     const t = setInterval(carregar, 30000);
-    window.addEventListener('dk-presenca', carregar); // atualiza logo depois de marcar a própria presença
+    window.addEventListener('dk-presenca', carregar);
     return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', carregar); };
   }, []);
+  // dados do perfil para a fichinha (descrição, apelidos, idade)
+  useEffect(() => {
+    const ids = [...(on || []), ...off].map((m) => m.id).filter((id) => !fichas[id]);
+    if (!ids.length) return;
+    clienteNavegador().from('perfis').select('id, nome, cargo, foto_url, apelidos, idade, descricao, protagonistas, no_rpg_desde').in('id', ids)
+      .then(({ data }) => data && setFichas((f) => ({ ...f, ...Object.fromEntries(data.map((p) => [p.id, p])) })));
+  }, [on, off]); // eslint-disable-line
+  const mostrar = (m, e, extra) => { const r = e.currentTarget.getBoundingClientRect(); setFicha((f) => (f?.id === m.id ? f : { id: m.id, top: Math.min(r.top, window.innerHeight - 300), extra })); };
+  const item = (m, extra, apagado) => (
+    <Link key={m.id} href={`/membros/${m.id}`} className={`membro ${m.invisivel ? 'invis' : ''} ${apagado ? 'apagado' : ''}`}
+      onMouseEnter={(e) => mostrar(m, e, extra)} onMouseLeave={() => setFicha(null)} onFocus={(e) => mostrar(m, e, extra)} onBlur={() => setFicha(null)}>
+      <span className={apagado ? '' : 'dot'}><Avatar perfil={m} /></span>
+      <span style={{ minWidth: 0 }}>
+        <span className="nome">{m.nome}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
+        {extra}
+      </span>
+    </Link>
+  );
+  const f = ficha && fichas[ficha.id];
   return (
     <aside className="membros" aria-label="Membros on-line">
       <div className="row" style={{ justifyContent: 'space-between', padding: '0 6px' }}>
-        <b style={{ fontSize: 14 }}>On-line {lista ? `· ${lista.length}` : ''}</b>
+        <b style={{ fontSize: 14 }}>On-line {on ? `· ${on.length}` : ''}</b>
         <button className="btn" onClick={onClose} aria-label="Fechar lista de membros">✕</button>
       </div>
-      {!lista && <p className="small muted" style={{ padding: '0 6px' }}>Carregando…</p>}
-      {lista && !lista.length && <p className="small muted" style={{ padding: '0 6px' }}>Ninguém on-line agora.</p>}
-      {lista && GRUPOS.map(([cargo, titulo]) => {
-        const g = lista.filter((m) => m.cargo === cargo);
+      {!on && <p className="small muted" style={{ padding: '0 6px' }}>Carregando…</p>}
+      {on && !on.length && <p className="small muted" style={{ padding: '0 6px' }}>Ninguém on-line agora.</p>}
+      {on && GRUPOS.map(([cargo, titulo]) => {
+        const g = on.filter((m) => m.cargo === cargo);
         if (!g.length) return null;
         return (
           <section key={cargo}>
             <h3>{titulo} — {g.length}</h3>
-            {g.map((m) => (
-              <Link key={m.id} href={`/membros/${m.id}`} className={`membro ${m.invisivel ? 'invis' : ''}`}>
-                <span className="dot"><Avatar perfil={m} /></span>
-                <span style={{ minWidth: 0 }}>
-                  <span className="nome">{m.nome}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
-                  {cargo === 'jogador' && m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>{m.protagonistas.join(', ')} · {tempo(m.no_rpg_desde)}</span>}
-                  {m.local && <span className="sub" style={{ display: 'block' }}>{m.local}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>}
-                </span>
-              </Link>
-            ))}
+            {g.map((m) => item(m, <>
+              {cargo === 'jogador' && m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>{m.protagonistas.join(', ')} · {tempo(m.no_rpg_desde)}</span>}
+              {m.local && <span className="sub" style={{ display: 'block' }}>{m.local}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>}
+            </>))}
           </section>
         );
       })}
+      {off.length > 0 && (
+        <section>
+          <h3><button className="link-btn" style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', textDecoration: 'none' }} onClick={() => setVerOff(!verOff)} aria-expanded={verOff}>{verOff ? '▾' : '▸'} Off-line — {off.length}</button></h3>
+          {verOff && off.map((m) => item(m, 
+            <span className="sub" style={{ display: 'block' }}>{CARGOS[m.cargo]} · {m.visto_em ? saiu(m.visto_em) : m.visto_oculto ? 'horário oculto' : 'nunca entrou'}{m.visto_oculto && m.visto_em && <span className="tag oculta">oculto</span>}</span>
+          , true))}
+        </section>
+      )}
+      {f && (
+        <div className="ficha-membro" style={{ top: ficha.top }} role="tooltip">
+          <div className="row" style={{ gap: 12, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+            <Avatar perfil={f} grande />
+            <div style={{ minWidth: 0 }}>
+              <b style={{ fontSize: 16, display: 'block' }}>{f.nome}</b>
+              <span className="tag cargo" style={{ marginLeft: 0 }}>{CARGOS[f.cargo]}</span>
+              {f.idade && <span className="small muted"> · {f.idade} anos</span>}
+              {f.apelidos?.length > 0 && <div className="small muted" style={{ marginTop: 4 }}>Apelidos: {f.apelidos.join(', ')}</div>}
+            </div>
+          </div>
+          {f.protagonistas?.length > 0 && <div className="small" style={{ marginTop: 8 }}><b>{f.protagonistas.join(', ')}</b> <span className="muted">· {tempo(f.no_rpg_desde)}</span></div>}
+          {f.descricao && <p className="small" style={{ margin: '8px 0 0', lineHeight: 1.5 }}>{f.descricao.length > 220 ? f.descricao.slice(0, 217).trimEnd() + '…' : f.descricao}</p>}
+          <div className="small muted" style={{ marginTop: 8 }}>{ficha.extra}</div>
+        </div>
+      )}
     </aside>
   );
 }
