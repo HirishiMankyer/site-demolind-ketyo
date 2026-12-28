@@ -53,6 +53,10 @@ export default async function CapituloBiblioteca({ params }) {
         {cap.tipo === 'sessao' && cap.protagonistas?.length > 0 && <> · Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}</>}
         {cap.tipo === 'sessao' && <> · <Link className="wl" href={`/sessoes/${cap.id}`}>abrir a sessão</Link></>}
       </div>
+      <div className="row" style={{ marginBottom: 14 }}>
+        <a className="btn" href={`/api/capitulo/${cap.id}/baixar`} download>{conteudo.fonte === 'docx' ? 'Baixar .docx' : 'Baixar o registro em .docx'}</a>
+        {narrador && conteudo.fonte === 'docx' && cap.tipo === 'sessao' && <a className="btn" href={`/api/capitulo/${cap.id}/baixar?v=registro`} download>Baixar o registro da sessão</a>}
+      </div>
       {conteudo.fonte === 'registro' && <div className="aviso-equipe" style={{ borderColor: 'var(--border)', background: 'var(--surf)', color: 'var(--fg2)' }}>A versão revisada deste capítulo ainda não foi publicada. Até lá, as mensagens ainda podem ser editadas (com a aprovação do Narrador) na página da sessão.</div>}
       {conteudo.fonte === 'docx' ? (
         <LeitorCapituloCliente key={`${cap.id}-${conteudo.versao.numero}`} capId={cap.id} versao={conteudo.versao.numero} chave={`cap-${cap.id}-${conteudo.versao.numero}`} secoes={conteudo.secoes} previews={previews} />
