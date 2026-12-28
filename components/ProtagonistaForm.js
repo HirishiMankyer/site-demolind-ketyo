@@ -33,6 +33,12 @@ export default function ProtagonistaForm({ p, jogadores, contagem }) {
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <label style={{ flex: '0 1 170px' }}>Situação<select name="ativo" defaultValue={p && !p.ativo ? 'nao' : 'sim'}><option value="sim">Protagonista atual</option><option value="nao">Ex-protagonista</option></select></label>
           <label style={{ flex: '0 1 170px' }}>No RPG desde<input className="input" type="date" name="no_rpg_desde" defaultValue={p?.no_rpg_desde || ''} /></label>
+          <label style={{ flex: '0 1 200px' }}>Cor nas sessões
+            <span className="row" style={{ gap: 8 }}>
+              <input type="color" name="cor" defaultValue={p?.cor || '#16a34a'} style={{ width: 44, height: 34, padding: 2 }} />
+              <span className="check small"><input type="checkbox" name="cor_usar" defaultChecked={!!p?.cor} /> usar esta cor</span>
+            </span>
+          </label>
           <label style={{ flex: '1 1 200px' }}>Página da ficha (se o nome for diferente)<input className="input" name="wiki" defaultValue={p?.wiki || ''} placeholder="Vazio = a wiki com o mesmo nome" /></label>
         </div>
         <label>Introdução própria (opcional)<textarea name="introducao" defaultValue={p?.introducao || ''} maxLength={1500} style={{ minHeight: 70 }} placeholder="Vazio = usa a seção Introdução da wiki do personagem" /></label>

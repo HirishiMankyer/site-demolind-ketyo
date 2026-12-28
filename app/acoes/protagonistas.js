@@ -25,6 +25,8 @@ export async function salvarProtagonista(_, form) {
     introducao: String(form.get('introducao') || '').trim().slice(0, 1500),
     no_rpg_desde: form.get('no_rpg_desde') || null
   };
+  if (form.get('cor_usar') === 'on' && /^#[0-9a-f]{6}$/i.test(String(form.get('cor')))) campos.cor = String(form.get('cor'));
+  else if (form.has('cor')) campos.cor = null;
   const { error } = id ? await sb.from('protagonistas').update(campos).eq('id', id) : await sb.from('protagonistas').insert(campos);
   if (error) return { erro: error.message.includes('duplicate') ? `Já existe um protagonista chamado ${nome}.` : error.message };
   atualizar();
