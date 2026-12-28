@@ -26,7 +26,7 @@ export default function Sino({ inicial }) {
     if (!sb) return;
     const contar = async () => {
       if (document.visibilityState === 'hidden') return;
-      const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste)');
+      const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste,chat_msg)');
       if (typeof count === 'number') setQtd(count);
     };
     const t = setInterval(contar, 45000);
@@ -40,7 +40,7 @@ export default function Sino({ inicial }) {
       sons = p?.avisos?.sons || {};
       canal = sb.channel('avisos-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificacoes', filter: `perfil=eq.${uid}` }, ({ new: n }) => {
         if (n.tipo === 'teste') return;
-        if (n.tipo === 'acao_sessao') { if (location.pathname !== n.link) tocar(somDe(sons, n.tipo)); return; }
+        if (n.tipo === 'acao_sessao' || n.tipo === 'chat_msg') { if (location.pathname !== n.link.split('?')[0]) tocar(somDe(sons, n.tipo)); return; }
         setQtd((q) => q + 1);
         if (document.visibilityState === 'visible') tocar(somDe(sons, n.tipo));
       }).subscribe();
@@ -50,7 +50,7 @@ export default function Sino({ inicial }) {
   useEffect(() => {
     if (!aberto) return;
     (async () => {
-      const { data } = await clienteNavegador().from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste)').order('criada_em', { ascending: false }).limit(15);
+      const { data } = await clienteNavegador().from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste,chat_msg)').order('criada_em', { ascending: false }).limit(15);
       setLista(data || []);
     })();
   }, [aberto]);
@@ -63,9 +63,9 @@ export default function Sino({ inicial }) {
   const [lixo, setLixo] = useState(false);
   const recarregar = async () => {
     const sb = clienteNavegador();
-    const { data } = await sb.from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste)').order('criada_em', { ascending: false }).limit(15);
+    const { data } = await sb.from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste,chat_msg)').order('criada_em', { ascending: false }).limit(15);
     setLista(data || []);
-    const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste)');
+    const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste,chat_msg)');
     if (typeof count === 'number') setQtd(count);
   };
   const apagarUma = async (e, n) => { e.preventDefault(); e.stopPropagation(); setLista((l) => l.filter((x) => x.id !== n.id)); if (!n.lida) setQtd((q) => Math.max(0, q - 1)); await apagarNotificacao(n.id); };

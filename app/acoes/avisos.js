@@ -93,7 +93,7 @@ export async function apagarNotificacao(id) {
 export async function apagarNotificacoes(modo) {
   try {
     const { v, sb } = await base();
-    let q = sb.from('notificacoes').delete({ count: 'exact' }).eq('perfil', v.id).not('tipo', 'in', '(acao_sessao,teste)');
+    let q = sb.from('notificacoes').delete({ count: 'exact' }).eq('perfil', v.id).not('tipo', 'in', '(acao_sessao,teste,chat_msg)');
     if (modo === 'lidas') q = q.eq('lida', true);
     else if (modo === 'antigas') q = q.lt('criada_em', new Date(Date.now() - 7 * 86400000).toISOString());
     else if (modo !== 'todas') return { erro: 'Opção inválida.' };
@@ -101,5 +101,23 @@ export async function apagarNotificacoes(modo) {
     if (error) return { erro: error.message };
     revalidatePath('/notificacoes'); revalidatePath('/', 'layout');
     return { ok: count ? `${count} notificação(ões) apagada(s).` : 'Nada para apagar.' };
+  } catch (e) { return { erro: e.message }; }
+}
+
+// Chat: aceitar as regras e escolher os avisos de cada sala.
+export async function aceitarRegras(versao) {
+  try {
+    const { v, sb } = await base();
+    const { error } = await sb.from('perfis').update({ avisos: { ...(v.perfil.avisos || {}), regras_aceitas: Number(versao) || 1 } }).eq('id', v.id);
+    return error ? { erro: error.message } : { ok: true };
+  } catch (e) { return { erro: e.message }; }
+}
+export async function salvarAvisosChat(prefs) {
+  try {
+    const { v, sb } = await base();
+    const ok = ['todas', 'mencoes', 'nada'];
+    const chat = Object.fromEntries(['publico', 'protagonistas', 'editores', 'privado'].filter((k) => ok.includes(prefs?.[k])).map((k) => [k, prefs[k]]));
+    const { error } = await sb.from('perfis').update({ avisos: { ...(v.perfil.avisos || {}), chat } }).eq('id', v.id);
+    return error ? { erro: error.message } : { ok: 'Avisos do chat salvos.' };
   } catch (e) { return { erro: e.message }; }
 }

@@ -4,7 +4,8 @@ import Emojis from '../Emojis';
 
 // Campo de mensagem no estilo Telegram: uma linha que cresce sozinha,
 // botões de formatação escondidos em "Aa", e o botão redondo de enviar.
-export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true }) {
+export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null }) {
+  const [sug, setSug] = useState(null); // lista do @: { ini, fim, itens, i }
   const arquivo = useRef(null);
   const [subindo, setSubindo] = useState(false);
   const mandarImagem = async (f) => { if (!f || !onImagem) return; setSubindo(true); try { await onImagem(f); } finally { setSubindo(false); if (arquivo.current) arquivo.current.value = ''; } };
@@ -30,7 +31,28 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
     setValor(valor.slice(0, pos) + '— ' + valor.slice(pos));
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(pos + 2, pos + 2); });
   };
+  const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const procurarMencao = (texto, pos) => {
+    if (!mencionaveis) return;
+    const m = /(^|\s)@([^\s@]{0,24})$/.exec(texto.slice(0, pos));
+    if (!m) { setSug(null); return; }
+    const q = norm(m[2]);
+    const itens = mencionaveis.filter((x) => norm(x.nome).replace(/\s+/g, '').includes(q) || norm(x.nome).startsWith(q)).slice(0, 7);
+    setSug(itens.length ? { ini: pos - m[2].length - 1, fim: pos, itens, i: 0 } : null);
+  };
+  const escolher = (x) => {
+    const el = ref.current; const ins = '@' + x.nome + ' ';
+    const novo = valor.slice(0, sug.ini) + ins + valor.slice(sug.fim);
+    setValor(novo); onMencionar?.(x.id); setSug(null);
+    const pos = sug.ini + ins.length; cursor.current = [pos, pos];
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(pos, pos); });
+  };
   const tecla = (e) => {
+    if (sug) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setSug({ ...sug, i: (sug.i + (e.key === 'ArrowDown' ? 1 : sug.itens.length - 1)) % sug.itens.length }); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); escolher(sug.itens[sug.i]); return; }
+      if (e.key === 'Escape') { setSug(null); return; }
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); envolver('**'); }
     else if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); envolver('*'); }
@@ -54,6 +76,11 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           <button type="button" className="btn" title="Aspas para pensamento" onClick={() => envolver('"')} disabled={desabilitado}>" "</button>
         </div>
       )}
+      {sug && (
+        <div className="mencoes-pop" role="listbox" aria-label="Citar membro">
+          {sug.itens.map((x, i) => <button key={x.id} type="button" role="option" aria-selected={i === sug.i} onMouseDown={(e) => { e.preventDefault(); escolher(x); }}>@{x.nome}{x.sub && <span className="small muted"> · {x.sub}</span>}</button>)}
+        </div>
+      )}
       <div className="comp-linha">
         <button type="button" className="comp-ico" aria-pressed={formatar} onClick={() => setFormatar(!formatar)} title="Formatação" aria-label="Mostrar formatação">Aa</button>
         {esquerda}
@@ -62,7 +89,7 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           <button type="button" className="comp-ico" disabled={desabilitado || subindo} onClick={() => arquivo.current?.click()} title="Enviar imagem" aria-label="Enviar imagem">{subindo ? '⏳' : '🖼'}</button>
           <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => mandarImagem(e.target.files?.[0])} />
         </>}
-        <textarea ref={ref} rows={1} value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={tecla} onPaste={colar} onSelect={(e) => { cursor.current = [e.target.selectionStart, e.target.selectionEnd]; }} disabled={desabilitado} placeholder={placeholder} maxLength={8000} aria-label={placeholder} />
+        <textarea ref={ref} rows={1} value={valor} onChange={(e) => { setValor(e.target.value); procurarMencao(e.target.value, e.target.selectionStart); }} onKeyDown={tecla} onPaste={colar} onSelect={(e) => { cursor.current = [e.target.selectionStart, e.target.selectionEnd]; }} onBlur={() => setTimeout(() => setSug(null), 150)} disabled={desabilitado} placeholder={placeholder} maxLength={8000} aria-label={placeholder} />
         {temTexto || !vazio
           ? <button type="button" className="comp-enviar" onClick={onEnviar} disabled={desabilitado || !temTexto} aria-label="Enviar" title="Enviar">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
