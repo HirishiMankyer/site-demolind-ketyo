@@ -40,6 +40,7 @@ export async function salvarPrivacidade(_, form) {
     return r.error ? { erro: r.error.message } : { ok: 'Privacidade salva (falta rodar o offline.sql para ocultar o horário de saída).' };
   }
   if (error) return { erro: error.message };
+  revalidatePath('/conta');
   return { ok: 'Privacidade salva.' };
 }
 

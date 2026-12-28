@@ -16,6 +16,7 @@ export async function salvarAvisos(_, form) {
     const avisos = Object.fromEntries(TIPOS_AVISO.map(([k]) => [k, form.get(k) === 'on']));
     const { error } = await sb.from('perfis').update({ avisos }).eq('id', v.id);
     if (error) return { erro: error.message };
+    revalidatePath('/notificacoes'); // o formulário volta a mostrar o que foi salvo
     return { ok: 'Preferências salvas.' };
   } catch (e) { return { erro: e.message }; }
 }
