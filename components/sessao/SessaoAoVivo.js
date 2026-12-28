@@ -15,6 +15,7 @@ import PainelWiki from './PainelWiki';
 import Dados from './Dados';
 import Compositor from './Compositor';
 import Contador from './Contador';
+import Exportar from './Exportar';
 import { useFora } from '../../lib/useFora';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
@@ -52,7 +53,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [editando, setEditando] = useState(null);   // { id, texto }
   const [verVistos, setVerVistos] = useState(null);
   const vistosRef = useRef(null);
+  const painelRef = useRef(null), botoesCab = useRef(null);
   useFora(verVistos !== null, () => setVerVistos(null), vistosRef);
+  // painéis do cabeçalho (Cores, Edições, Protagonistas, Objeção…) fecham ao clicar fora ou com Esc
+  useFora(!!painel && !['encerrar', 'pausar'].includes(painel), () => setPainel(null), painelRef, botoesCab, { blur: false });
   const [ocultasSet, setOcultasSet] = useState(() => new Set(ocultas || []));
   const [citadaAgora, setCitadaAgora] = useState([]);
   const [semLinks, setSemLinks] = useState(false);
@@ -396,9 +400,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               return <span key={p.perfil + p.nome}>{i > 0 && ', '}<span className={`prot-status ${online ? (on ? 'on' : 'off') : ''}`} title={online ? (on ? 'On-line' : 'Off-line') : undefined} aria-label={online ? (on ? 'on-line' : 'off-line') : undefined} />{p.nome}</span>;
             })}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}</div>
           </div>
-          <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+          <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }} ref={botoesCab}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
             {viewer && !souNarrador && !souJogador && seguindo !== null && !encerrado && <SeguirSessao key={String(seguindo)} capitulo={cap.id} inicial={seguindo} />}
+            {souEquipe && <Exportar capitulo={cap.id} />}
             <button className="btn" title="Ocultar o cabeçalho" aria-label="Ocultar cabeçalho" onClick={() => trocarCab(true)}>▴ Ocultar</button>
             <button className="btn so-pc" aria-pressed={esqFechada && dirFechada} onClick={() => { const f = !(esqFechada && dirFechada); setEsqFechada(f); setDirFechada(f); }}>Modo foco</button>
             <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>
@@ -422,6 +427,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <span className="row" style={{ gap: 6 }}><button className="btn primary" onClick={() => publicarOculta(s)}>Publicar agora</button><button className="btn" onClick={() => setCitadaAgora((c) => c.filter((x) => x !== s))}>Depois</button></span>
           </div>
         ))}
+        <div ref={painelRef}>
         {(painel === 'pausar' || (painel === 'encerrar' && citadasPendentes.length > 0)) && (
           <div className="card painel-sessao">
             <b>Wikis ocultas citadas nesta sessão</b>
@@ -438,6 +444,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         {painel === 'objecao' && <PainelObjecao marcada={cena.find((m) => m.id === marcada)} souNarrador={souNarrador} onCancelar={() => setPainel(null)} onLevantar={async (motivoObj) => { if (await rpc('levantar_objecao', { p_capitulo: cap.id, p_mensagem: marcada, p_motivo: motivoObj })) setPainel(null); }} />}
         {painel === 'cores' && <PainelCores cap={cap} padrao={coresPadrao} cores={cores} onMudar={(c) => { setCores(c); if (viewer) salvarCores(c); else gravarLocal('dk-cores', c); }} onFechar={() => setPainel(null)} />}
         {painel === 'edicoes' && souNarrador && <PainelEdicoes sb={sb} capitulo={cap.id} msgs={msgs} nome={nome} onDecidir={async (id, ap) => { await rpc('decidir_edicao', { p_edicao: id, p_aprovar: ap }); }} onFechar={() => { setPainel(null); if (params?.get('edicoes')) router.replace(`/sessoes/${cap.id}`); }} />}
+        </div>
 
         {objecao && (
           <div className="objecao-faixa">
