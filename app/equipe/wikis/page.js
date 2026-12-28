@@ -14,6 +14,13 @@ export default async function EquipeWikis() {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       {!adminLigado && <div className="msg erro">Falta a chave secreta do Supabase (SUPABASE_SECRET_KEY) no Vercel: sem ela, o site não lê as versões enviadas nem as wikis ocultas.</div>}
+      <section className="card row" style={{ justifyContent: 'space-between' }}>
+        <span><b>Baixar todas as wikis</b> <span className="small muted">· a versão atual de cada uma, em .docx com o nome certo</span></span>
+        <span className="row" style={{ gap: 6 }}>
+          <a className="btn primary" href="/api/wiki/baixar-todas">Publicadas (.zip)</a>
+          <a className="btn" href="/api/wiki/baixar-todas?todas=1">Com ocultas e rascunhos</a>
+        </span>
+      </section>
       <section className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Criar página nova</h2>
         <EnviarDocx narrador={ehNarrador(v)} />
