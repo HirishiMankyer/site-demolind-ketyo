@@ -17,6 +17,7 @@ export default async function EquipeLayout({ children }) {
         <Link className="btn" href="/equipe/leitura">Leitura</Link>
         <Link className="btn" href="/equipe/visitas">Visualizações</Link>
         <Link className="btn" href="/equipe/estatisticas">Estatísticas</Link>
+        <Link className="btn" href="/equipe/drive">Google Drive</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/copias">Cópias de segurança</Link>}
       </div>
       {children}
