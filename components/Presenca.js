@@ -29,7 +29,9 @@ export default function Presenca() {
     const t0 = setTimeout(enviar, 400); // dá tempo da página definir o local
     const t = setInterval(enviar, 60000);
     document.addEventListener('visibilitychange', enviar);
-    return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', enviar); };
+    const fechou = () => { try { fetch('/api/offline', { method: 'POST', keepalive: true }); } catch {} };
+    window.addEventListener('pagehide', fechou);
+    return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', enviar); window.removeEventListener('pagehide', fechou); };
   }, [path]);
   return null;
 }
