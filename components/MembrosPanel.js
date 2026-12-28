@@ -76,7 +76,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
     clienteNavegador().from('perfis').select('id, nome, cargo, foto_url, apelidos, idade, descricao, protagonistas, no_rpg_desde').in('id', ids)
       .then(({ data }) => data && setFichas((f) => ({ ...f, ...Object.fromEntries(data.map((p) => [p.id, p])) })));
   }, [on, off]); // eslint-disable-line
-  const mostrar = (m, e, extra) => { const r = e.currentTarget.getBoundingClientRect(); setFicha((f) => (f?.id === m.id ? f : { id: m.id, top: Math.min(r.top, window.innerHeight - 300), extra })); };
+  const mostrar = (m, e, extra) => { if (menu) return; const r = e.currentTarget.getBoundingClientRect(); setFicha((f) => (f?.id === m.id ? f : { id: m.id, top: Math.min(r.top, window.innerHeight - 300), extra })); };
   const item = (m, extra, apagado) => (
     <Link key={m.id} href={`/membros/${m.id}`} className={`membro ${m.invisivel ? 'invis' : ''} ${apagado ? 'apagado' : ''}`}
       onMouseEnter={(e) => mostrar(m, e, extra)} onMouseLeave={() => setFicha(null)} onFocus={(e) => mostrar(m, e, extra)} onBlur={() => setFicha(null)}>
@@ -104,7 +104,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
       )}
     </Link>
   );
-  const f = ficha && fichas[ficha.id];
+  const f = !menu && ficha && fichas[ficha.id];
   return (
     <>
     <div className="membros-fundo" onClick={onClose} aria-hidden="true" />
