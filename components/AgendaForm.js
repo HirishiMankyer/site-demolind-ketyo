@@ -1,27 +1,26 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { RPGS } from '../lib/rpgs';
+import EscolhaRpg from './EscolhaRpg';
 import FormAcao from './FormAcao';
 import { salvarSessao, cancelarSessao } from '../app/acoes/agenda';
 
-export function NovaSessao({ padrao }) {
+export function NovaSessao({ padrao, proximos }) {
   return (
     <FormAcao acao={salvarSessao} botao="Marcar sessão">
-      <CamposSessao s={{ rpg: 'RPG W.E.', titulo: '', quando: padrao, descricao: '' }} />
+      <CamposSessao proximos={proximos} s={{ rpg: 'RPG W.E.', numero: proximos.rpgs['RPG W.E.'], titulo_capitulo: '', quando: padrao, descricao: '' }} />
     </FormAcao>
   );
 }
 
-function CamposSessao({ s }) {
+function CamposSessao({ s, proximos }) {
   const [rpg, setRpg] = useState(s.rpg);
+  const [gaiden, setGaiden] = useState(s.gaiden_de || '');
+  const [numero, setNumero] = useState(s.numero || '');
   return (
     <>
       <div className="row" style={{ alignItems: 'flex-end' }}>
-        <label style={{ flex: '0 1 150px' }}>RPG
-          <select name="rpg" value={rpg} onChange={(e) => setRpg(e.target.value)}>{RPGS.map((r) => <option key={r}>{r}</option>)}</select>
-        </label>
-        {rpg === 'Gaiden' && <label style={{ flex: '0 1 180px' }}>Gaiden de qual personagem<input className="input" name="gaiden_de" defaultValue={s.gaiden_de || ''} maxLength={60} required /></label>}
-        <label style={{ flex: '1 1 220px' }}>Título<input className="input" name="titulo" defaultValue={s.titulo} maxLength={120} placeholder="Ex.: Capítulo 152" required /></label>
+        <EscolhaRpg {...{ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }} />
+        <label style={{ flex: '1 1 220px' }}>Título do capítulo (opcional)<input className="input" name="titulo_capitulo" defaultValue={s.titulo_capitulo || ''} maxLength={160} placeholder="Ex.: O Despertar" /></label>
         <label style={{ flex: '0 1 220px' }}>Data e hora (Brasília)<input className="input" type="datetime-local" name="quando" defaultValue={s.quando} required /></label>
       </div>
       <label>Observação (opcional)<textarea name="descricao" defaultValue={s.descricao} maxLength={1000} style={{ minHeight: 60 }} /></label>
@@ -29,7 +28,7 @@ function CamposSessao({ s }) {
   );
 }
 
-export function EditarSessao({ s }) {
+export function EditarSessao({ s, proximos }) {
   const [aberto, setAberto] = useState(false);
   const [pend, start] = useTransition();
   const [erro, setErro] = useState('');
@@ -44,7 +43,7 @@ export function EditarSessao({ s }) {
     <div style={{ marginTop: 10, width: '100%' }}>
       <FormAcao acao={salvarSessao} botao="Salvar" extra={<button type="button" className="btn" onClick={() => setAberto(false)}>Fechar</button>}>
         <input type="hidden" name="id" value={s.id} />
-        <CamposSessao s={s} />
+        <CamposSessao s={{ ...s, numero: s.numero || Number(/^\s*(?:Cap[ií]tulo\s*)?(\d+)/i.exec(s.titulo)?.[1]) || '', titulo_capitulo: s.titulo_capitulo ?? '' }} proximos={proximos} />
       </FormAcao>
     </div>
   );

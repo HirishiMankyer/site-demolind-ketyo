@@ -4,15 +4,17 @@ import FormAcao from '../FormAcao';
 import { criarCapitulo } from '../../app/acoes/sessoes';
 import EscolhaRpg from '../EscolhaRpg';
 
-export default function NovoCapitulo({ proximos, jogadores }) {
-  const [rpg, setRpg] = useState('RPG W.E.');
-  const [gaiden, setGaiden] = useState('');
-  const [numero, setNumero] = useState(proximos.rpgs['RPG W.E.']);
+export default function NovoCapitulo({ proximos, jogadores, agenda }) {
+  const [rpg, setRpg] = useState(agenda?.rpg || 'RPG W.E.');
+  const [gaiden, setGaiden] = useState(agenda?.gaiden_de || '');
+  const numAgenda = agenda?.numero || Number(/^\s*(?:Cap[ií]tulo\s*)?(\d+)/i.exec(agenda?.titulo || '')?.[1]) || null;
+  const [numero, setNumero] = useState(numAgenda || (agenda?.rpg === 'Gaiden' ? proximos.gaiden[agenda.gaiden_de] || 1 : proximos.rpgs[agenda?.rpg || 'RPG W.E.']));
   return (
     <FormAcao acao={criarCapitulo} botao="Abrir capítulo ao vivo">
+      {agenda && <input type="hidden" name="agenda" value={agenda.id} />}
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <EscolhaRpg {...{ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }} />
-        <label style={{ flex: '1 1 220px' }}>Título (opcional)<input className="input" name="titulo" maxLength={160} /></label>
+        <label style={{ flex: '1 1 220px' }}>Título (opcional)<input className="input" name="titulo" maxLength={160} defaultValue={agenda?.titulo_capitulo || ''} /></label>
         <label style={{ flex: '0 1 170px' }}>Ausência máxima (min)<input className="input" type="number" min={1} max={1440} name="ausencia" defaultValue={30} /></label>
       </div>
       <fieldset style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px' }}>
