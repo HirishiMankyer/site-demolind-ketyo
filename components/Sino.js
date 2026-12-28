@@ -49,7 +49,7 @@ export default function Sino({ inicial }) {
   const todas = async () => { setQtd(0); setLista((l) => l?.map((n) => ({ ...n, lida: true }))); await marcarLidas(null); };
   return (
     <div className="sino" ref={caixa} style={{ position: 'relative' }}>
-      <button className="btn" aria-label={`Notificações${qtd ? `: ${qtd} novas` : ''}`} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+      <button className="btn btn-ico" aria-label={`Notificações${qtd ? `: ${qtd} novas` : ''}`} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
       </button>
       {qtd > 0 && <span className="qtd" aria-hidden="true">{qtd > 99 ? '99+' : qtd}</span>}

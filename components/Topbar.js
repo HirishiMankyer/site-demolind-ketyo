@@ -59,10 +59,11 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           <Link href="/membros" className={on('/membros')}>Membros</Link>
           {equipe && <Link href="/equipe" className={on('/equipe')}>Equipe</Link>}
         </nav>
-        <div className="spacer" />
-        <form action="/busca" className="busca-top" role="search"><input className="input" name="q" placeholder="🔍 Buscar…" aria-label="Buscar no site" /></form>
-        {loginLigado && <button className="btn" onClick={alternarMembros} aria-pressed={membros}>On-line</button>}
-        <button className="btn" onClick={toggle} aria-pressed={dark}>{dark ? 'Tema claro' : 'Tema escuro'}</button>
+        <div className="topo-acoes">
+        <form action="/busca" className="busca-top so-largo" role="search"><input className="input" name="q" placeholder="🔍 Buscar…" aria-label="Buscar no site" /></form>
+        <Link href="/busca" className="btn btn-ico so-estreito" aria-label="Buscar" title="Buscar">🔍</Link>
+        {loginLigado && <button className="btn btn-online" onClick={alternarMembros} aria-pressed={membros} title="Quem está on-line"><span className="so-estreito" aria-hidden="true">👥</span><span className="so-largo">On-line</span></button>}
+        <button className="btn btn-ico" onClick={toggle} aria-label={dark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} title={dark ? 'Tema claro' : 'Tema escuro'}>{dark ? '☀️' : '🌙'}</button>
         {viewer && <Sino inicial={naoLidas} />}
         {loginLigado && (viewer ? (
           <details className="conta-menu">
@@ -78,6 +79,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
         ) : (
           <Link href={`/entrar?para=${encodeURIComponent(path)}`} className="btn primary">Entrar</Link>
         ))}
+        </div>
       </header>
       {loginLigado && membros && <MembrosPanel onClose={alternarMembros} />}
     </>
