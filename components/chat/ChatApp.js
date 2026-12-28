@@ -15,6 +15,8 @@ import EscolherMembros from './EscolherMembros';
 
 const SALAS = { publico: ['🌐', 'Público', 'Aberto a todos os membros.'], protagonistas: ['⚔️', 'Protagonistas', 'Só protagonistas, editores e o Narrador.'], editores: ['🛡', 'Editores', 'Só os editores e o Narrador.'] };
 const PREFS = [['todas', 'Todas as mensagens'], ['mencoes', 'Só quando me citam'], ['nada', 'Nada']];
+const RAPIDOS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '🎲', '✨'];
+const LENTOS = [[0, 'Desligado'], [5, '5 s'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']];
 const PADRAO = { publico: 'mencoes', protagonistas: 'mencoes', editores: 'todas', privado: 'todas' };
 const chaveDe = (a) => (a.conversa ? 'c' + a.conversa : 's' + a.sala);
 const hora = (d) => { const x = new Date(d), hoje = new Date().toDateString() === x.toDateString(); return x.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', ...(hoje ? {} : { day: '2-digit', month: '2-digit' }), hour: '2-digit', minute: '2-digit' }); };
@@ -35,6 +37,19 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const [regrasOk, setRegrasOk] = useState(equipe || !regras?.texto?.trim() || aceitas >= (regras?.versao || 0));
   const [prefs, setPrefs] = useState({ ...PADRAO, ...(prefsIniciais || {}) });
   const [verLado, setVerLado] = useState(false); // celular: lista de salas
+  const [reacoes, setReacoes] = useState({}); // id da mensagem -> [{perfil, emoji}]
+  const [respondendo, setRespondendo] = useState(null);
+  const [editando, setEditando] = useState(null); // { id, texto }
+  const [reagindo, setReagindo] = useState(null); // id da mensagem com o seletor aberto
+  const [fixadas, setFixadas] = useState([]);
+  const [lento, setLento] = useState({});
+  const [liberaEm, setLiberaEm] = useState({});
+  const [agora, setAgora] = useState(Date.now());
+  const [digitando, setDigitando] = useState({}); // chave -> { perfil: instante }
+  const canalDig = useRef(null); const ultimoDig = useRef(0);
+  const reagirRef = useRef(null);
+  const [tocada, setTocada] = useState(null); // celular: mensagem tocada mostra as ações
+  useFora(reagindo != null, () => setReagindo(null), reagirRef);
   const lista = useRef(null); const colado = useRef(true); const alvoRef = useRef(alvo); alvoRef.current = alvo;
   const conversasRef = useRef([]); conversasRef.current = conversas;
   const painelRef = useRef(null), ladoRef = useRef(null), botaoLado = useRef(null);
@@ -63,6 +78,11 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
     const { data, error } = await q;
     if (error) { setErro(/chat_mensagens|conversa/.test(error.message) ? 'O chat ainda não foi atualizado (falta rodar o chat-2.sql).' : error.message); return; }
     setMsgs((m) => ({ ...m, [chaveDe(a)]: (data || []).reverse() }));
+    const idsM = (data || []).map((x) => x.id);
+    if (idsM.length) {
+      const { data: rs } = await sb.from('chat_reacoes').select('mensagem, perfil, emoji').in('mensagem', idsM);
+      if (rs) setReacoes((r) => { const n = { ...r }; idsM.forEach((id) => { n[id] = []; }); rs.forEach((x) => n[x.mensagem].push(x)); return n; });
+    }
   }, [sb]);
   // quantas mensagens novas em cada sala/conversa desde a última visita
   const contar = useCallback(async (alvos) => {
@@ -90,10 +110,39 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
         if (n.conversa && !conversasRef.current.some((cv) => cv.id === n.conversa)) carregarConversas();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_participantes' }, () => carregarConversas())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reacoes' }, ({ eventType, new: n, old: o }) => {
+        if (eventType === 'INSERT' && n?.mensagem) setReacoes((r) => (r[n.mensagem]?.some((x) => x.perfil === n.perfil && x.emoji === n.emoji) ? r : { ...r, [n.mensagem]: [...(r[n.mensagem] || []), n] }));
+        if (eventType === 'DELETE' && o?.mensagem) setReacoes((r) => ({ ...r, [o.mensagem]: (r[o.mensagem] || []).filter((x) => !(x.perfil === o.perfil && x.emoji === o.emoji)) }));
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_config' }, ({ new: n }) => { if (n?.sala) setLento((l) => ({ ...l, [n.sala]: n.lento })); })
       .subscribe();
     return () => sb.removeChannel(c);
   }, [sb, eu, carregarConversas]);
+  useEffect(() => { if (!sb) return; sb.from('chat_config').select('sala, lento').then(({ data }) => setLento(Object.fromEntries((data || []).map((x) => [x.sala, x.lento])))); }, [sb]);
+  // "está digitando…": avisos rápidos pelo canal, sem gravar nada no banco
+  useEffect(() => {
+    if (!sb) return;
+    const c = sb.channel('chat-digitando').on('broadcast', { event: 'dig' }, ({ payload: d }) => {
+      if (!d?.k || d.perfil === eu) return;
+      setDigitando((x) => ({ ...x, [d.k]: { ...(x[d.k] || {}), [d.perfil]: d.parou ? 0 : Date.now() } }));
+    }).subscribe();
+    canalDig.current = c;
+    return () => { sb.removeChannel(c); canalDig.current = null; };
+  }, [sb, eu]);
+  const avisarDigitando = (v) => {
+    const agoraMs = Date.now();
+    if (!v.trim() || agoraMs - ultimoDig.current < 2500) return;
+    ultimoDig.current = agoraMs;
+    canalDig.current?.send({ type: 'broadcast', event: 'dig', payload: { k, perfil: eu } });
+  };
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const lentoAqui = !alvo.conversa && !equipe ? lento[alvo.sala] || 0 : 0;
+  const espera = Math.max(0, Math.ceil(((liberaEm[k] || 0) - agora) / 1000));
+  const quemDigita = Object.entries(digitando[k] || {}).filter(([, t]) => agora - t < 5000).map(([id]) => membros[id]?.nome || 'Alguém');
   const atual = msgs[k] || [];
+  const porId = useMemo(() => Object.fromEntries(atual.map((m) => [m.id, m])), [atual]);
+  useEffect(() => { setFixadas(atual.filter((m) => m.fixada_em && !m.apagada).sort((a, b) => new Date(b.fixada_em) - new Date(a.fixada_em))); }, [atual]);
+  useEffect(() => { setRespondendo(null); setEditando(null); }, [k]);
   useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; if (atual.length) gravarVisto(k, atual[atual.length - 1].id); }, [atual.length, k]); // eslint-disable-line
   useEffect(() => { // link de aviso: #m-123
     if (!atual.length || !location.hash.startsWith('#m-')) return;
@@ -114,9 +163,15 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const enviar = async (imagem = null) => {
     setErro('');
     const ments = citados.filter((id) => id !== 'todos' && texto.includes('@' + (membros[id]?.nome || '\u0000')));
-    const { error } = await sb.rpc('enviar_chat', { p_sala: alvo.conversa ? 'privado' : alvo.sala, p_texto: texto, p_imagem: imagem, p_conversa: alvo.conversa || null, p_mencoes: ments, p_todos: citados.includes('todos') && texto.includes('@todos') });
-    if (error) { setErro(error.message); if (/regras/.test(error.message)) setRegrasOk(false); return false; }
-    setTexto(''); setCitados([]); colado.current = true; return true;
+    const { error } = await sb.rpc('enviar_chat', { p_sala: alvo.conversa ? 'privado' : alvo.sala, p_texto: texto, p_imagem: imagem, p_conversa: alvo.conversa || null, p_mencoes: ments, p_todos: citados.includes('todos') && texto.includes('@todos'), p_resposta: respondendo?.id || null });
+    if (error) {
+      setErro(error.message); if (/regras/.test(error.message)) setRegrasOk(false);
+      const seg = error.message.match(/espere (\d+) s/); if (seg) setLiberaEm((l) => ({ ...l, [k]: Date.now() + Number(seg[1]) * 1000 }));
+      return false;
+    }
+    if (lentoAqui) setLiberaEm((l) => ({ ...l, [k]: Date.now() + lentoAqui * 1000 }));
+    canalDig.current?.send({ type: 'broadcast', event: 'dig', payload: { k, perfil: eu, parou: true } }); ultimoDig.current = 0;
+    setTexto(''); setCitados([]); setRespondendo(null); colado.current = true; return true;
   };
   const comImagem = async (f) => {
     try { const caminho = await enviarImagem(f, alvo.conversa ? `privado/${alvo.conversa}/${eu}` : `${alvo.sala}/${eu}`); await enviar(caminho); } catch (e) { setErro(e.message); }
@@ -127,6 +182,38 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
     if (error) { setErro(error.message); return; }
     if (data) sb.storage.from('chat').remove([data]);
   };
+  const reagir = async (m, emoji) => {
+    setReagindo(null);
+    const meu = (reacoes[m.id] || []).some((x) => x.perfil === eu && x.emoji === emoji);
+    setReacoes((r) => ({ ...r, [m.id]: meu ? (r[m.id] || []).filter((x) => !(x.perfil === eu && x.emoji === emoji)) : [...(r[m.id] || []), { mensagem: m.id, perfil: eu, emoji }] }));
+    const { error } = await sb.rpc('reagir_chat', { p_mensagem: m.id, p_emoji: emoji });
+    if (error) { setErro(error.message); carregar(alvo); }
+  };
+  const salvarEdicao = async () => {
+    const t = editando.texto;
+    const ments = Object.keys(membros).filter((id) => id !== eu && t.includes('@' + membros[id].nome));
+    const { error } = await sb.rpc('editar_chat', { p_id: editando.id, p_texto: t, p_mencoes: ments });
+    if (error) setErro(error.message); else setEditando(null);
+  };
+  const fixar = async (m, sim) => {
+    const { error } = await sb.rpc('fixar_chat', { p_id: m.id, p_fixar: sim });
+    if (error) setErro(error.message);
+  };
+  const abrirFixadas = async () => {
+    setPainel('fixadas');
+    if (!sb) return;
+    let q = sb.from('chat_mensagens').select('*').not('fixada_em', 'is', null).eq('apagada', false).order('fixada_em', { ascending: false }).limit(50);
+    q = alvo.conversa ? q.eq('conversa', alvo.conversa) : q.eq('sala', alvo.sala);
+    const { data } = await q; if (data) setFixadas(data);
+  };
+  const irPara = (id) => {
+    setPainel(null);
+    const el = document.getElementById('m-' + id);
+    if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('cg-destaque'); void el.offsetWidth; el.classList.add('cg-destaque'); }
+    else setErro('Essa mensagem é antiga demais para aparecer aqui.');
+  };
+  const trechoDe = (m) => (m ? (m.apagada ? 'mensagem apagada' : (m.texto || '').replace(/[*_]/g, '').slice(0, 120) || '🖼 imagem') : 'mensagem anterior');
+  const podeFixar = alvo.conversa ? true : equipe;
   const abrirConversa = async (ids, titulo) => {
     const { data, error } = await sb.rpc('abrir_conversa', { p_membros: ids, p_titulo: titulo || null });
     if (error) { setErro(error.message); return; }
@@ -184,6 +271,11 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             <b className="chat-tit">{alvo.conversa ? '' : SALAS[alvo.sala]?.[0] + ' '}{titulo}</b>
             <div className="small muted chat-sub">{alvo.conversa ? `${conv?.membros.length || 0} pessoas · só elas veem esta conversa` : SALAS[alvo.sala]?.[2]}</div>
           </div>
+          {(lento[alvo.sala] > 0 && !alvo.conversa && !equipe) && <span className="tag lento-tag" title="Modo lento: cada pessoa espera entre uma mensagem e outra (a equipe não espera)">🐢 {LENTOS.find(([v]) => v === lento[alvo.sala])?.[1] || lento[alvo.sala] + ' s'}</span>}
+          <button className="btn" onClick={abrirFixadas} title="Mensagens fixadas" aria-label="Mensagens fixadas">📌{fixadas.length > 0 && <span className="small"> {fixadas.length}</span>}</button>
+          {equipe && !alvo.conversa && <select className="lento-sel" value={lento[alvo.sala] || 0} title="Modo lento" aria-label="Modo lento" onChange={async (e) => { const v = Number(e.target.value); const { error } = await sb.rpc('definir_lento', { p_sala: alvo.sala, p_segundos: v }); if (error) setErro(error.message); else setLento((l) => ({ ...l, [alvo.sala]: v })); }}>
+            {LENTOS.map(([v, t]) => <option key={v} value={v}>🐢 {v ? t : 'Modo lento: não'}</option>)}
+          </select>}
           {alvo.conversa && <>
             <button className="btn" onClick={() => setPainel('membros')} title="Quem está na conversa">👥</button>
             <button className="btn" onClick={() => setPainel('convidar')}>＋ Chamar</button>
@@ -198,17 +290,47 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             const junto = ant && ant.autor === m.autor && !ant.apagada && new Date(m.criada_em) - new Date(ant.criada_em) < 5 * 60e3;
             const pramim = m.todos || (m.mencoes || []).includes(eu);
             return (
-              <div key={m.id} id={`m-${m.id}`} className={`cg-msg ${junto ? 'junto' : ''} ${pramim ? 'pra-mim' : ''}`}>
+              <div key={m.id} id={`m-${m.id}`} className={`cg-msg ${junto ? 'junto' : ''} ${pramim ? 'pra-mim' : ''} ${tocada === m.id ? 'tocada' : ''}`}
+                onClick={(e) => { if (matchMedia('(hover: none)').matches && !e.target.closest('button, a, textarea, img')) setTocada(tocada === m.id ? null : m.id); }}>
                 {!junto ? <Avatar perfil={p || { nome: '?' }} /> : <span className="cg-esp" title={hora(m.criada_em)} />}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   {!junto && <div className="small"><Link className="com-nome" href={`/membros/${m.autor}`}>{p?.nome || 'Membro'}</Link>{rotulosCargo(p).filter((r) => r !== 'Leitor').map((r) => <span key={r} className="tag cargo">{r}</span>)} <span className="muted">{hora(m.criada_em)}</span></div>}
-                  {m.apagada ? <span className="small muted">mensagem apagada</span> : <>
-                    {m.texto && <div className="cg-texto">{corpo(m)}</div>}
+                  {m.resposta && !m.apagada && (() => { const o = porId[m.resposta]; return (
+                    <button className="cg-resp" onClick={() => irPara(m.resposta)} title="Ir para a mensagem respondida">
+                      <span>↪</span> <b>{o ? membros[o.autor]?.nome || 'Membro' : ''}</b> <span className="muted">{trechoDe(o)}</span>
+                    </button>); })()}
+                  {m.apagada ? <span className="small muted">mensagem apagada</span> : editando?.id === m.id ? (
+                    <div className="cg-editar">
+                      <textarea className="input" autoFocus rows={Math.min(8, editando.texto.split('\n').length + 1)} value={editando.texto} maxLength={4000}
+                        onChange={(e) => setEditando({ ...editando, texto: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Escape') setEditando(null); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); salvarEdicao(); } }} />
+                      <div className="small muted">Enter salva · Esc cancela · <button className="link-btn" onClick={salvarEdicao}>salvar</button> · <button className="link-btn" onClick={() => setEditando(null)}>cancelar</button></div>
+                    </div>
+                  ) : <>
+                    {m.texto && <div className="cg-texto">{corpo(m)}{m.editada_em && <span className="small muted cg-editada" title={'Editada ' + hora(m.editada_em)}> (editada)</span>}</div>}
                     {m.imagem && <ImagemChat caminho={m.imagem} />}
                   </>}
+                  {m.fixada_em && !m.apagada && <div className="small muted">📌 fixada{m.fixada_por ? ' por ' + (membros[m.fixada_por]?.nome || 'equipe') : ''}</div>}
+                  {!m.apagada && reacoes[m.id]?.length > 0 && (
+                    <div className="cg-reacoes">
+                      {Object.entries((reacoes[m.id] || []).reduce((a, x) => { (a[x.emoji] ||= []).push(x.perfil); return a; }, {})).map(([e, quem]) => (
+                        <button key={e} className={`cg-reacao ${quem.includes(eu) ? 'minha' : ''}`} onClick={() => reagir(m, e)} title={quem.map((id) => membros[id]?.nome || 'Membro').join(', ')}>{e} {quem.length}</button>
+                      ))}
+                      <button className="cg-reacao mais" onClick={() => setReagindo(m.id)} aria-label="Reagir">＋</button>
+                    </div>
+                  )}
+                  {reagindo === m.id && (
+                    <div className="reagir-pop" ref={reagirRef}>
+                      {RAPIDOS.map((e) => <button key={e} onClick={() => reagir(m, e)}>{e}</button>)}
+                    </div>
+                  )}
                 </div>
-                {!m.apagada && (
+                {!m.apagada && editando?.id !== m.id && (
                   <span className="cg-acoes">
+                    <button className="btn btn-ico" title="Reagir" aria-label="Reagir" onClick={() => setReagindo(reagindo === m.id ? null : m.id)}>😊</button>
+                    <button className="btn btn-ico" title="Responder" aria-label="Responder" onClick={() => { setRespondendo(m); document.querySelector('.chat-envio-geral textarea')?.focus(); }}>↩</button>
+                    {m.autor === eu && m.texto && <button className="btn btn-ico" title="Editar" aria-label="Editar mensagem" onClick={() => setEditando({ id: m.id, texto: m.texto })}>✏️</button>}
+                    {podeFixar && <button className="btn btn-ico" title={m.fixada_em ? 'Desafixar' : 'Fixar'} aria-label={m.fixada_em ? 'Desafixar' : 'Fixar'} onClick={() => fixar(m, !m.fixada_em)}>{m.fixada_em ? '📍' : '📌'}</button>}
                     {m.autor !== eu && <BotaoDenunciar tipo="chat" alvo={m.id} rotulo="🚩" className="btn btn-ico" />}
                     {(m.autor === eu || equipe) && <button className="btn btn-ico" title="Apagar" aria-label="Apagar mensagem" onClick={() => apagar(m)}>🗑</button>}
                   </span>
@@ -225,9 +347,21 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
               <button className="btn primary" onClick={() => setPainel('regras')}>Ler as regras</button>
             </div>
           ) : (
-            <Compositor valor={texto} setValor={setTexto} onEnviar={() => enviar()} enterEnvia maxLinhas={6} placeholder={`Mensagem em ${titulo}… (@ para citar)`} onImagem={comImagem}
+            <>
+            {respondendo && (
+              <div className="resp-barra">
+                <span>↩ Respondendo a <b>{membros[respondendo.autor]?.nome || 'Membro'}</b>: <span className="muted">{trechoDe(respondendo)}</span></span>
+                <button className="btn btn-ico" onClick={() => setRespondendo(null)} aria-label="Cancelar resposta">✕</button>
+              </div>
+            )}
+            <Compositor valor={texto} setValor={(v) => { setTexto(v); avisarDigitando(v); }} desabilitado={espera > 0} onEnviar={() => enviar()} enterEnvia maxLinhas={6} placeholder={espera > 0 ? `Modo lento: espere ${espera} s…` : `Mensagem em ${titulo}… (@ para citar)`} onImagem={comImagem}
               mencionaveis={quemPodeCitar} onMencionar={(id) => setCitados((c) => [...new Set([...c, id])])} />
+            </>
           )}
+          <div className="chat-rodape small muted">
+            {quemDigita.length > 0 ? <span className="digitando"><i /><i /><i /> {quemDigita.length > 3 ? 'Várias pessoas estão digitando…' : quemDigita.join(', ') + (quemDigita.length > 1 ? ' estão digitando…' : ' está digitando…')}</span> : <span />}
+            {espera > 0 && <span>🐢 Modo lento: você pode mandar de novo em {espera} s</span>}
+          </div>
         </div>
       </main>
 
@@ -248,6 +382,22 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             )}
             {painel === 'nova' && <EscolherMembros titulo="Nova conversa privada" membros={membros} eu={eu} comTitulo onConfirmar={abrirConversa} onCancelar={() => setPainel(null)} />}
             {painel === 'convidar' && conv && <EscolherMembros titulo="Chamar para a conversa" membros={membros} eu={eu} excluir={conv.membros} onConfirmar={(ids) => convidar(ids)} onCancelar={() => setPainel(null)} />}
+            {painel === 'fixadas' && (
+              <div style={{ display: 'grid', gap: 8 }}>
+                <b>📌 Mensagens fixadas</b>
+                {!fixadas.length && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem fixada aqui.{podeFixar ? ' Passe o mouse numa mensagem e toque em 📌.' : ''}</p>}
+                <div className="fixadas-lista">
+                  {fixadas.map((m) => (
+                    <div key={m.id} className="fixada-item">
+                      <div className="small"><b>{membros[m.autor]?.nome || 'Membro'}</b> <span className="muted">{hora(m.criada_em)}</span></div>
+                      <div className="cg-texto">{m.texto ? corpo(m) : '🖼 imagem'}</div>
+                      <div className="row small" style={{ gap: 8 }}><button className="link-btn" onClick={() => irPara(m.id)}>Ir para a mensagem</button>{podeFixar && <button className="link-btn" onClick={() => { fixar(m, false); setFixadas((f) => f.filter((x) => x.id !== m.id)); }}>Desafixar</button>}</div>
+                    </div>
+                  ))}
+                </div>
+                <button className="btn" onClick={() => setPainel(null)}>Fechar</button>
+              </div>
+            )}
             {painel === 'membros' && conv && (
               <div style={{ display: 'grid', gap: 8 }}>
                 <b>Nesta conversa</b>
