@@ -46,7 +46,8 @@ export default async function Conta({ searchParams }) {
           <label className="check"><input type="checkbox" name="invisivel" defaultChecked={pres?.invisivel} /> Aparecer como invisível</label>
           <label className="check"><input type="checkbox" name="ocultar_local" defaultChecked={pres?.ocultar_local} /> Ocultar onde estou no site</label>
           <label className="check"><input type="checkbox" name="ocultar_visto" defaultChecked={pres?.ocultar_visto} /> Ocultar quando saí do site</label>
-          <p className="small muted" style={{ margin: 0 }}>O Narrador e os editores continuam vendo quem está invisível, onde cada um está e quando saiu.</p>
+          <label className="check"><input type="checkbox" name="ocultar_lidas" defaultChecked={pres?.ocultar_lidas} /> Ocultar quando visualizei as mensagens ("Visto por")</label>
+          <p className="small muted" style={{ margin: 0 }}>O Narrador e os editores continuam vendo quem está invisível, onde cada um está, quando saiu e quando visualizou as mensagens.</p>
         </FormAcao>
       </section>
 

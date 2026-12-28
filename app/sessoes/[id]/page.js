@@ -25,7 +25,7 @@ export default async function Capitulo({ params }) {
   const [{ data: msgs }, { data: objecoes }, { data: vistos }, { data: protCores }, { v, w, narrador }, recentes, membros] = await Promise.all([
     sb.from('mensagens').select('*').eq('capitulo', cap.id).order('id').limit(5000),
     sb.from('objecoes').select('*').eq('capitulo', cap.id),
-    sb.from('vistos').select('perfil, ate, em').eq('capitulo', cap.id).limit(20000),
+    sb.from('vistos').select('perfil, ate, em, canal').eq('capitulo', cap.id).limit(20000),
     sb.from('protagonistas').select('*'),
     wikiDoViewer(), capitulosRecentes(), membrosMapa()
   ]);

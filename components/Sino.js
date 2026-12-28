@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { marcarLidas, apagarNotificacao, apagarNotificacoes } from '../app/acoes/avisos';
 import { somDe, tocar } from '../lib/sons';
+import { useFora } from '../lib/useFora';
 
 const quando = (d) => {
   const min = Math.round((Date.now() - new Date(d)) / 60000);
@@ -48,14 +49,12 @@ export default function Sino({ inicial }) {
   }, []);
   useEffect(() => {
     if (!aberto) return;
-    const fora = (e) => { if (caixa.current && !caixa.current.contains(e.target)) setAberto(false); };
-    document.addEventListener('mousedown', fora);
     (async () => {
       const { data } = await clienteNavegador().from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste)').order('criada_em', { ascending: false }).limit(15);
       setLista(data || []);
     })();
-    return () => document.removeEventListener('mousedown', fora);
   }, [aberto]);
+  useFora(aberto, () => { setAberto(false); setLixo(false); }, caixa);
   const abrir = async (n) => {
     setAberto(false);
     if (!n.lida) { setQtd((q) => Math.max(0, q - 1)); marcarLidas([n.id]); }

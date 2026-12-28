@@ -409,3 +409,10 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 @media (hover: none) { .aviso-x { opacity: .7; } }
 .avisos-pop:has(.lixo-menu) { overflow: visible; }
 @media (max-width: 760px) { .lixo-menu { position: fixed; right: 16px; top: 112px; } }
+
+.contador { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+.com-contador { position: relative; } .com-contador .contador { position: absolute; top: -6px; right: -6px; margin: 0; }
+.contador-tip { display: none; position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 90; min-width: 170px; padding: 8px 10px; border-radius: 9px; background: var(--fg); color: var(--bg); font-size: 12.5px; font-weight: 400; line-height: 1.6; text-align: left; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+.contador-tip span { display: block; }
+.contador:hover .contador-tip, .contador:focus .contador-tip, button:hover > .contador .contador-tip { display: block; }
+.sessao-faixa .contador-tip { left: auto; right: 0; transform: none; }
