@@ -19,7 +19,8 @@ function lerForm(form) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(quando)) return { erro: 'Escolha a data e a hora.' };
   const inicio = new Date(quando + ':00-03:00'); // horário de Brasília
   if (isNaN(inicio)) return { erro: 'Data inválida.' };
-  return { campos: { rpg, gaiden_de, numero, titulo_capitulo: titulo_capitulo || null, titulo: titulo.slice(0, 120), inicio: inicio.toISOString(), descricao } };
+  const protagonistas = form.getAll('prot').map((x) => { const [perfil, ...n] = String(x).split('|'); return { perfil, nome: n.join('|') }; });
+  return { campos: { protagonistas, rpg, gaiden_de, numero, titulo_capitulo: titulo_capitulo || null, titulo: titulo.slice(0, 120), inicio: inicio.toISOString(), descricao } };
 }
 
 async function narrador() {
@@ -38,7 +39,7 @@ export async function salvarSessao(_, form) {
     const { error } = id
       ? await sb.from('agenda').update(r.campos).eq('id', Number(id))
       : await sb.from('agenda').insert({ ...r.campos, criado_por: v.id });
-    if (error && /numero|titulo_capitulo/.test(error.message)) return { erro: 'Falta rodar o agenda-capitulo.sql no Supabase.' };
+    if (error && /numero|titulo_capitulo|protagonistas/.test(error.message)) return { erro: /protagonistas/.test(error.message) ? 'Falta rodar o agenda-protagonistas.sql no Supabase.' : 'Falta rodar o agenda-capitulo.sql no Supabase.' };
     if (error) return { erro: error.message };
     revalidatePath('/sessoes'); revalidatePath('/');
     return { ok: id ? 'Sessão atualizada. Todos foram avisados se a data mudou.' : 'Sessão marcada. Todos foram avisados e receberão lembretes 1 dia e 1 hora antes.' };
