@@ -5,7 +5,7 @@ import { getViewer, ehNarrador } from '../../lib/viewer';
 import { conferirDocx } from '../../lib/wiki';
 
 // Depois que o navegador envia o .docx, confere o arquivo e registra no capítulo.
-export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, rpg, numero, titulo }) {
+export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, rpg, numero, titulo, gaiden }) {
   try {
     const v = await getViewer();
     if (!ehNarrador(v)) return { erro: 'Só o Narrador envia capítulos.' };
@@ -17,7 +17,7 @@ export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, 
     catch (err) { await admin.storage.from('capitulos').remove([caminho]); return { erro: 'Não consegui ler este .docx: ' + err.message }; }
     const sb = await clienteServidor();
     if (modo === 'narracao') {
-      const { data, error } = await sb.rpc('publicar_narracao', { p_rpg: rpg, p_numero: Number(numero), p_titulo: String(titulo || '').trim(), p_arquivo: caminho, p_nome_arquivo: nomeArquivo });
+      const { data, error } = await sb.rpc('publicar_narracao', { p_rpg: rpg, p_numero: Number(numero), p_titulo: String(titulo || '').trim(), p_arquivo: caminho, p_nome_arquivo: nomeArquivo, p_gaiden: gaiden || null });
       if (error) { await admin.storage.from('capitulos').remove([caminho]); return { erro: error.message }; }
       revalidatePath('/biblioteca'); revalidatePath('/sessoes');
       return { ok: true, id: data };

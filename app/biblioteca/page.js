@@ -23,7 +23,7 @@ export default async function Biblioteca() {
       {!grupos.length && <div className="card small muted">Nenhum capítulo encerrado ainda.</div>}
       {grupos.map((g) => (
         <section key={g.rpg} style={{ marginBottom: 24 }}>
-          <h2 className="dk-h1" style={{ background: '#3c3489', borderLeftColor: '#26215c' }}>{g.rpg.toUpperCase()}</h2>
+          <h2 className="dk-h1" style={{ background: g.base === 'Gaiden' ? '#7a4b1f' : '#3c3489', borderLeftColor: g.base === 'Gaiden' ? '#4a2d12' : '#26215c' }}>{g.rpg.toUpperCase()}</h2>
           <div className="list">
             {g.lista.map((c) => (
               <Link key={c.id} href={`/biblioteca/${c.id}`}>

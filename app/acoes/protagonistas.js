@@ -4,7 +4,7 @@ import { clienteServidor } from '../../lib/supabase/server';
 import { getViewer, ehNarrador } from '../../lib/viewer';
 import { slugify } from '../../lib/slug';
 
-const RPGS = ['RPG D.K.', 'RPG P.S.', 'Gaiden'];
+import { RPGS } from '../../lib/rpgs';
 const atualizar = () => { revalidatePath('/protagonistas'); revalidatePath('/equipe/membros'); revalidatePath('/membros'); };
 
 export async function salvarProtagonista(_, form) {

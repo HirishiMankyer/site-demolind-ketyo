@@ -4,6 +4,7 @@ import { sessoes, paraInput } from '../../lib/agenda';
 import Link from 'next/link';
 import { getViewer, ehNarrador } from '../../lib/viewer';
 import { capitulosRecentes } from '../../lib/sessoes';
+import { rotuloRpg } from '../../lib/rpgs';
 
 export const metadata = { title: 'Sessões' };
 
@@ -21,7 +22,7 @@ export default async function Sessoes() {
         <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
           {aoVivo.map((c) => (
             <Link key={c.id} href={`/sessoes/${c.id}`} className="card row" style={{ justifyContent: 'space-between', borderColor: 'var(--accent)' }}>
-              <span><span className="tag cargo" style={{ marginLeft: 0 }}>{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span> <b>{c.rpg} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}</span>
+              <span><span className="tag cargo" style={{ marginLeft: 0 }}>{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span> <b>{rotuloRpg(c)} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}</span>
               <span className="small" style={{ color: 'var(--accent)' }}>Entrar na sessão ›</span>
             </Link>
           ))}
