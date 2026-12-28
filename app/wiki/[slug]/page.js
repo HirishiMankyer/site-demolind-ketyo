@@ -61,7 +61,7 @@ export default async function WikiPage({ params, searchParams }) {
           {leitura.desde && (
             <div className="aviso-equipe" style={{ borderColor: '#c4b0f5', background: 'var(--accentBg)', color: 'var(--fg)' }}>
               <b>Atualizada desde sua leitura</b> (você leu a versão {leitura.desde.versao}; agora é a {page.versao}).{' '}
-              {leitura.desde.mudou.length ? <>Mudou: {leitura.desde.mudou.map((m, i) => <span key={m.id}>{i > 0 && ', '}<a className="wl" href={`#${m.id === '_inicio' ? '' : m.id}`}>{m.titulo}</a>{m.tipo === 'nova' && ' (nova)'}</span>)}. As outras seções continuam marcadas como lidas.</> : 'O texto das seções não mudou.'}
+              {leitura.desde.mudou.length ? <>Mudou: {leitura.desde.mudou.map((m, i) => <span key={m.id}>{i > 0 && ', '}<a className="wl" href={`#${m.id === '_inicio' ? '' : m.id}`}>{m.titulo}</a>{m.tipo === 'nova' && ' (nova)'}</span>)}. Sua leitura desta página recomeçou.</> : 'O texto das seções não mudou, mas sua leitura recomeçou.'}
             </div>
           )}
           <div className="small muted">Wiki › {folder.replace('/', ' › ')}</div>
