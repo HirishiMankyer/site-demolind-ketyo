@@ -20,9 +20,9 @@ export default function NovoCapitulo({ proximos, jogadores }) {
       </div>
       <fieldset style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px' }}>
         <legend className="small">Protagonistas da sessão</legend>
-        {!jogadores.length && <p className="small muted" style={{ margin: 0 }}>Nenhum jogador com protagonista ainda. Defina em Painel da equipe › Membros.</p>}
+        {!jogadores.length && <p className="small muted" style={{ margin: 0 }}>Nenhum jogador com protagonista ainda. Cadastre na aba Protagonistas e escolha o jogador.</p>}
         <div style={{ display: 'grid', gap: 6 }}>
-          {jogadores.flatMap((j) => j.protagonistas.map((n) => (
+          {jogadores.flatMap((j) => j.protagonistas.filter((n) => !j.rpgs?.[n] || j.rpgs[n] === rpg).map((n) => (
             <label key={j.perfil + n} className="check small"><input type="checkbox" name="prot" value={`${j.perfil}|${n}`} /> {n} <span className="muted">({j.nome})</span></label>
           )))}
         </div>

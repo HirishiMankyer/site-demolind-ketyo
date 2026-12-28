@@ -11,10 +11,11 @@ export default async function EquipeMembros() {
   const v = await getViewer();
   const sb = await clienteServidor();
   if (!sb || !v) return null;
-  const [{ data: perfis }, { data: pres }, { data: hist }] = await Promise.all([
+  const [{ data: perfis }, { data: pres }, { data: hist }, { data: prots }] = await Promise.all([
     sb.from('perfis').select('*'),
     sb.from('presenca').select('*'),
-    sb.from('nomes_alterados').select('*').order('em', { ascending: false }).limit(200)
+    sb.from('nomes_alterados').select('*').order('em', { ascending: false }).limit(200),
+    sb.from('protagonistas').select('id, nome, rpg, jogador').eq('ativo', true).order('nome')
   ]);
   const porId = Object.fromEntries((perfis || []).map((p) => [p.id, p]));
   const presId = Object.fromEntries((pres || []).map((p) => [p.id, p]));
@@ -23,7 +24,7 @@ export default async function EquipeMembros() {
   return (
     <>
       <p className="small muted" style={{ marginTop: 0 }}>
-        {narrador ? 'Você pode mudar cargos, protagonistas e o tempo no RPG.' : 'Editores podem corrigir e travar nomes. Cargos e protagonistas são definidos pelo Narrador.'} Ao trocar o nome de alguém, ele fica travado e o membro é avisado.
+        {narrador ? 'Você pode mudar cargos, o tempo no RPG e escolher os protagonistas (entre os cadastrados na aba Protagonistas).' : 'Editores podem corrigir e travar nomes. Cargos e protagonistas são definidos pelo Narrador.'} Ao trocar o nome de alguém, ele fica travado e o membro é avisado.
       </p>
       <div style={{ display: 'grid', gap: 12 }}>
         {lista.map((m) => {
@@ -38,7 +39,7 @@ export default async function EquipeMembros() {
                 {pr?.ocultar_local && <span className="tag oculta">local oculto</span>}
                 <span className="small muted">{pr?.visto_em ? `visto em ${new Date(pr.visto_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}${pr.local ? ' · ' + pr.local : ''}` : 'ainda não entrou'}</span>
               </div>
-              <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} />
+              <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} protagonistas={prots || []} />
             </div>
           );
         })}

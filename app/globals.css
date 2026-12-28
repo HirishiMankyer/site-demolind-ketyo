@@ -226,3 +226,8 @@ body.foco .membros { display: none; } body.foco.com-membros .wrap { margin-right
 @media (max-width: 1000px) { .sessao-tela { grid-template-columns: 1fr !important; } .so-pc, .sessao-faixa { display: none !important; } .lado-a-lado { grid-template-columns: 1fr; } }
 .progresso { position: sticky; top: 59px; z-index: 5; background: var(--bg); padding: 6px 0; margin-top: -10px; }
 @media (max-width: 720px) { .progresso { top: 0; } }
+
+/* ---------- Protagonistas ---------- */
+.fichas { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.ficha-prot { display: flex; flex-direction: column; gap: 10px; }
+.ficha-intro { margin: 0; font-family: var(--serif); font-size: 14.5px; line-height: 1.65; white-space: pre-line; flex: 1; }

@@ -55,6 +55,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           <Link href="/wiki" className={on('/wiki')}>Wiki</Link>
           <Link href="/sessoes" className={on('/sessoes')}>Sessões</Link>
           <Link href="/biblioteca" className={on('/biblioteca')}>Biblioteca</Link>
+          <Link href="/protagonistas" className={on('/protagonistas')}>Protagonistas</Link>
           <Link href="/membros" className={on('/membros')}>Membros</Link>
           {equipe && <Link href="/equipe" className={on('/equipe')}>Equipe</Link>}
         </nav>
