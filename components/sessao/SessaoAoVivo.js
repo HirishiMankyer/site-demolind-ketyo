@@ -12,6 +12,7 @@ import { mudarEstado } from '../../app/acoes/wiki';
 import Texto from './Texto';
 import Editor from './Editor';
 import PainelWiki from './PainelWiki';
+import Dados from './Dados';
 import Avatar from '../Avatar';
 
 const TZ = 'America/Sao_Paulo';
@@ -53,6 +54,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [dirFechada, setDirFechada] = useState(false);
   const [cores, setCores] = useState(viewer?.cores || {});
   const [celular, setCelular] = useState(false);
+  const [digitando, setDigitando] = useState({});
+  const canalRef = useRef(null);
+  const ultimoAviso = useRef({});
   useEffect(() => { const mq = window.matchMedia('(max-width: 1000px)'); const f = () => setCelular(mq.matches); f(); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
   const lista = useRef(null);
   const colado = useRef(true);
@@ -109,13 +113,15 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   useEffect(() => {
     if (!sb) return;
     const canal = sb.channel(`capitulo-${cap.id}`)
+      .on('broadcast', { event: 'digitando' }, ({ payload }) => { if (payload?.id) setDigitando((d) => ({ ...d, [payload.id + payload.onde]: { ...payload, em: Date.now() } })); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mensagens', filter: `capitulo=eq.${cap.id}` }, (p) => { if (p.new?.id) juntar([p.new]); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'capitulos', filter: `id=eq.${cap.id}` }, (p) => setCap((c) => ({ ...c, ...p.new })))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'objecoes', filter: `capitulo=eq.${cap.id}` }, (p) => { if (p.new?.id) setObjecoes((o) => [...o.filter((x) => x.id !== p.new.id), p.new]); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'vistos', filter: `capitulo=eq.${cap.id}` }, (p) => { if (p.new) setVistos((v) => [...v, p.new]); })
       .subscribe();
+    canalRef.current = canal;
     const t = setInterval(buscar, 10000);
-    return () => { sb.removeChannel(canal); clearInterval(t); };
+    return () => { canalRef.current = null; sb.removeChannel(canal); clearInterval(t); };
   }, [sb, cap.id, juntar, buscar]);
 
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -222,6 +228,17 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const canalChat = lado === 'chats' ? chat : 'sc';
   const localCap = `na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`;
   const espectadores = presentes.filter((m) => m.local === localCap || m.id === viewer?.id);
+  // "está digitando…": avisa os outros (no máx. a cada 2 s) e mostra quem digitou nos últimos 4 s
+  const avisarDigitando = (onde) => {
+    if (!viewer || !canalRef.current) return;
+    const t = Date.now(); if (t - (ultimoAviso.current[onde] || 0) < 2000) return;
+    ultimoAviso.current[onde] = t;
+    const nomeAqui = onde === 'cena' && !souNarrador && meusPers.length ? `${viewer.nome} (${personagem || meusPers[0]})` : souNarrador && onde === 'cena' ? 'O Narrador' : viewer.nome;
+    canalRef.current.send({ type: 'broadcast', event: 'digitando', payload: { id: viewer.id, nome: nomeAqui, onde } });
+  };
+  const quemDigita = (onde) => Object.values(digitando).filter((d) => d.onde === onde && d.id !== viewer?.id && agora - d.em < 4000).map((d) => d.nome);
+  const frase = (l) => (l.length ? `✍️ ${l.length === 1 ? l[0] + ' está digitando…' : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] + ' estão digitando…'}` : '');
+  const rolar = async (expr, quem, motivo) => rpc('rolar_dados', { p_capitulo: cap.id, p_expr: expr, p_personagem: quem, p_motivo: motivo || null });
   const ehProt = (id) => cap.protagonistas.some((p) => p.perfil === id);
   const enviarChat = async () => {
     if (!textoChat.trim()) return;
@@ -337,6 +354,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souNarrador && !encerrado && (
               <>
                 <button className="btn" onClick={() => (cap.estado === 'pausado' ? rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: false }) : pausarOuEncerrar('pausar'))}>{cap.estado === 'pausado' ? 'Retomar' : 'Pausar'}</button>
+                <button className="btn" aria-pressed={!!cap.dados_liberados} title={cap.dados_liberados ? 'Os protagonistas podem rolar dados. Clique para bloquear.' : 'Só você rola dados. Clique para liberar aos protagonistas.'} onClick={() => rpc('liberar_dados', { p_capitulo: cap.id, p_liberar: !cap.dados_liberados })}>🎲 {cap.dados_liberados ? 'Dados liberados' : 'Liberar dados'}</button>
                 <button className="btn" onClick={() => setPainel(painel === 'protagonistas' ? null : 'protagonistas')}>Protagonistas</button>
                 <button className="btn danger" onClick={() => pausarOuEncerrar('encerrar')}>Encerrar</button>
               </>
@@ -377,6 +395,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         <div className="cena" ref={lista} onScroll={rolou} aria-live="polite">
           {cena.map((m) => {
             if (m.tipo === 'sistema') return <div key={m.id} className="m-sistema">{m.texto}</div>;
+            if (m.tipo === 'dado') return <div key={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks /></div>;
             if (m.tipo === 'marca') return <div key={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)}</span></div>;
             const an = m.tipo === 'an';
             const cor = corDe(m);
@@ -414,15 +433,17 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
         )}
 
+        {!encerrado && <div className="digitando" aria-live="polite">{frase(quemDigita('cena'))}</div>}
         {(souNarrador || souJogador) && !encerrado ? (
           <div className="sessao-envio">
             {souJogador && meusPers.length > 1 && (
               <label className="small">Como <select value={personagem || meusPers[0]} onChange={(e) => setPersonagem(e.target.value)}>{meusPers.map((n) => <option key={n}>{n}</option>)}</select></label>
             )}
-            <Editor valor={texto} setValor={setTexto} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando} placeholder={podeCena ? (souNarrador ? 'Escreva o A.N. (Ctrl+Enter envia)' : 'Escreva sua ação (Ctrl+Enter envia)') : motivo} />
+            <Editor valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando} placeholder={podeCena ? (souNarrador ? 'Escreva o A.N. (Ctrl+Enter envia)' : 'Escreva sua ação (Ctrl+Enter envia)') : motivo} />
             <div className="row">
               <button className="btn primary" disabled={!podeCena || !texto.trim() || enviando} onClick={() => enviarCena(texto)}>Enviar</button>
               <button className="btn" disabled={!podeCena || enviando} onClick={() => enviarCena('-')} title='O mesmo que enviar "-"'>Encerrar ação</button>
+              {cap.estado === 'ao_vivo' && <Dados liberado={cap.dados_liberados} souNarrador={souNarrador} pers={meusPers} rolar={rolar} />}
               {souJogador && grupo && <button className="btn" disabled={!podeCena || enviando} onClick={() => enviarCena('--')} title='O mesmo que enviar "--"'>Encerrar turno do grupo</button>}
               {!podeCena && <span className="small muted">{motivo}</span>}
             </div>
@@ -495,10 +516,13 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 {!msgsChat.length && <p className="small muted">Nenhuma mensagem.</p>}
               </div>
               {viewer && (chat === 'objecao' ? naObjecao : chat === 'sc' ? !(encerrado && cap.sc_fecha_em && new Date(cap.sc_fecha_em) < new Date(agora)) : chat === 'sp' ? !encerrado && (souJogador || souEquipe) : !encerrado && (!souNarrador || conversa)) ? (
+                <>
+                {chat === 'sc' && <div className="digitando" style={{ padding: '0 0 4px' }} aria-live="polite">{frase(quemDigita('sc'))}</div>}
                 <div className="chat-envio">
-                  <Editor valor={textoChat} setValor={setTextoChat} onEnviar={enviarChat} linhas={2} enterEnvia placeholder="Mensagem (Enter envia, Shift+Enter quebra a linha)" />
+                  <Editor valor={textoChat} setValor={(v) => { setTextoChat(v); if (v && chat === 'sc') avisarDigitando('sc'); }} onEnviar={enviarChat} linhas={2} enterEnvia placeholder="Mensagem (Enter envia, Shift+Enter quebra a linha)" />
                   <button className="btn primary" disabled={!textoChat.trim()} onClick={enviarChat}>Enviar</button>
                 </div>
+                </>
               ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só protagonistas, Narrador e editores escrevem aqui.') : 'Escolha a conversa.'}</p>}
             </>
           )}
