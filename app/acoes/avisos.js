@@ -3,6 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { clienteServidor } from '../../lib/supabase/server';
 import { getViewer } from '../../lib/viewer';
 import { TIPOS_AVISO } from '../../lib/avisos';
+import { clienteAdmin } from '../../lib/supabase/server';
+import { enviarPendentes } from '../../lib/push';
 
 async function base() {
   const v = await getViewer();
@@ -13,7 +15,9 @@ async function base() {
 export async function salvarAvisos(_, form) {
   try {
     const { v, sb } = await base();
-    const avisos = Object.fromEntries(TIPOS_AVISO.map(([k]) => [k, form.get(k) === 'on']));
+    const modo = ['todas', 'rpgs', 'participo'].includes(form.get('sessoes_modo')) ? form.get('sessoes_modo') : 'todas';
+    const avisos = { ...(v.perfil.avisos || {}), ...Object.fromEntries(TIPOS_AVISO.map(([k]) => [k, form.get(k) === 'on'])),
+      sessoes_modo: modo, sessoes_rpgs: form.getAll('sessoes_rpgs').map(String).slice(0, 10) };
     const { error } = await sb.from('perfis').update({ avisos }).eq('id', v.id);
     if (error) return { erro: error.message };
     revalidatePath('/notificacoes'); // o formulário volta a mostrar o que foi salvo
@@ -47,5 +51,30 @@ export async function removerPush(endpoint) {
     const { sb } = await base();
     await sb.from('push_inscricoes').delete().eq('endpoint', String(endpoint));
     return { ok: true };
+  } catch (e) { return { erro: e.message }; }
+}
+
+// Manda um aviso de teste para todos os aparelhos da pessoa.
+export async function testarPush() {
+  try {
+    const { v } = await base();
+    const adm = clienteAdmin();
+    if (!adm) return { erro: 'Falta a chave secreta do Supabase no Vercel.' };
+    const { error } = await adm.from('notificacoes').insert({ perfil: v.id, tipo: 'teste', titulo: '🔔 Teste do Demolind Ketyo', texto: 'Se você está vendo isto, os avisos chegam neste aparelho.', link: '/notificacoes', lida: true });
+    if (error) return { erro: error.message };
+    const r = await enviarPendentes();
+    return r.enviados ? { ok: `Aviso de teste enviado para ${r.enviados} aparelho(s).` } : { erro: 'Nenhum aparelho com avisos ligados nesta conta.' };
+  } catch (e) { return { erro: e.message }; }
+}
+
+// Sons tocados no site/app aberto, por tipo de aviso (guardados na conta).
+export async function salvarSons(sons) {
+  try {
+    const { v, sb } = await base();
+    const limpo = Object.fromEntries(Object.entries(sons || {}).filter(([k, x]) => /^[a-z_]{2,30}$/.test(k) && /^[a-z_]{2,20}$/.test(String(x))).slice(0, 30));
+    const { error } = await sb.from('perfis').update({ avisos: { ...(v.perfil.avisos || {}), sons: limpo } }).eq('id', v.id);
+    if (error) return { erro: error.message };
+    revalidatePath('/notificacoes');
+    return { ok: 'Sons salvos.' };
   } catch (e) { return { erro: e.message }; }
 }

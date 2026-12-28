@@ -346,3 +346,14 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .zoom-cena .btn { height: 28px; min-width: 32px; padding: 0 8px; font-size: 12.5px; font-weight: 600; border: 0; background: transparent; justify-content: center; }
 .zoom-cena .zoom-val { min-width: 46px; color: var(--mute); font-weight: 500; }
 .m-dado { font-size: calc(14px * var(--zoom, 1)); }
+
+.campo-grupo { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: grid; gap: 6px; margin-top: 6px; }
+.campo-grupo legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
+
+.membros { transition: transform .2s ease; }
+.membros-fundo, .membros .puxador { display: none; }
+@media (max-width: 760px) {
+  .membros { top: 0; width: 86vw; max-width: 340px; z-index: 65; box-shadow: -10px 0 30px rgba(0,0,0,.25); padding-left: 18px; }
+  .membros-fundo { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 64; }
+  .membros .puxador { display: block; position: absolute; left: 5px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 4px; background: var(--border); }
+}

@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { EditarSessao } from './AgendaForm';
+import SeguirSessao from './SeguirSessao';
 import { diaCurto, semana, hora, paraInput } from '../lib/agenda';
 import { rotuloRpg } from '../lib/rpgs';
 
-export default function ListaSessoes({ lista, narrador, vazio, proximos, jogadores, capitulos = {} }) {
+export default function ListaSessoes({ lista, narrador, vazio, proximos, jogadores, capitulos = {}, seguidas = null }) {
   if (!lista.length) return <div className="card small muted">{vazio}</div>;
   return (
     <div style={{ display: 'grid', gap: 10 }}>
@@ -24,6 +25,7 @@ export default function ListaSessoes({ lista, narrador, vazio, proximos, jogador
               : narrador
                 ? <Link className="btn primary" href={`/sessoes/novo?agenda=${s.id}`}>Começar narração</Link>
                 : agora && <span className="small muted">Aguardando o Narrador abrir o capítulo…</span>)}
+            {seguidas && !(s.protagonistas || []).some((p) => p.perfil === seguidas.eu) && <SeguirSessao agenda={s.id} inicial={seguidas.ids.includes(s.id)} compacto />}
             {narrador && proximos && <EditarSessao proximos={proximos} jogadores={jogadores} s={{ ...s, quando: paraInput(s.inicio) }} />}
           </div>
         );

@@ -16,6 +16,8 @@ export default async function Sessoes() {
   const sb = await clienteServidor();
   const { data: caps } = ids.length ? await sb.from('capitulos').select('id, estado, tipo').in('id', ids) : { data: [] };
   const capitulos = Object.fromEntries((caps || []).map((c) => [c.id, c]));
+  const { data: seg } = v ? await sb.from('sessoes_seguidas').select('agenda').not('agenda', 'is', null).eq('ativo', true) : { data: null };
+  const seguidas = v ? { eu: v.id, ids: (seg || []).map((x) => x.agenda) } : null;
   const aoVivo = recentes.flatMap((g) => g.lista).filter((c) => c.estado !== 'encerrado');
   const narrador = ehNarrador(v);
   const amanha = new Date(Date.now() + 86400000); amanha.setUTCHours(23, 0, 0, 0); // 20:00 em Brasília
@@ -41,7 +43,7 @@ export default async function Sessoes() {
         </section>
       )}
       <h2 className="dk-h1" style={{ background: '#002b80', borderLeftColor: '#001a4d', marginTop: 0 }}>PRÓXIMAS SESSÕES</h2>
-      <ListaSessoes lista={proximas} narrador={narrador} proximos={proximos} jogadores={jogadores} capitulos={capitulos} vazio="Nenhuma sessão marcada por enquanto." />
+      <ListaSessoes lista={proximas} narrador={narrador} proximos={proximos} jogadores={jogadores} capitulos={capitulos} seguidas={seguidas} vazio="Nenhuma sessão marcada por enquanto." />
       {recentes.length > 0 && (
         <>
           <h2 className="dk-h1" style={{ background: '#3d5c5c', borderLeftColor: '#00384d' }}>CAPÍTULOS RECENTES</h2>

@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import { clienteNavegador } from '../lib/supabase/browser';
 
@@ -34,6 +34,17 @@ export default function MembrosPanel({ onClose }) {
   const [fichas, setFichas] = useState({});
   const [verOff, setVerOff] = useState(true);
   const [ficha, setFicha] = useState(null); // { id, top, extra }
+  // celular: arrastar o painel para a direita fecha
+  const toque = useRef(null);
+  const [arraste, setArraste] = useState(0);
+  const inicioToque = (e) => { const t = e.touches[0]; toque.current = { x: t.clientX, y: t.clientY, lado: null }; };
+  const moverToque = (e) => {
+    const k = toque.current; if (!k) return;
+    const t = e.touches[0], dx = t.clientX - k.x, dy = t.clientY - k.y;
+    if (!k.lado) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; k.lado = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+    if (k.lado === 'x') setArraste(Math.max(0, dx));
+  };
+  const fimToque = () => { if (arraste > 80) onClose(); setArraste(0); toque.current = null; };
   useEffect(() => {
     const sb = clienteNavegador();
     let vivo = true;
@@ -68,7 +79,11 @@ export default function MembrosPanel({ onClose }) {
   );
   const f = ficha && fichas[ficha.id];
   return (
-    <aside className="membros" aria-label="Membros on-line">
+    <>
+    <div className="membros-fundo" onClick={onClose} aria-hidden="true" />
+    <aside className="membros" aria-label="Membros on-line" onTouchStart={inicioToque} onTouchMove={moverToque} onTouchEnd={fimToque} onTouchCancel={fimToque}
+      style={arraste ? { transform: `translateX(${arraste}px)`, transition: 'none' } : undefined}>
+      <div className="puxador" aria-hidden="true" />
       <div className="row" style={{ justifyContent: 'space-between', padding: '0 6px' }}>
         <b style={{ fontSize: 14 }}>On-line {on ? `· ${on.length}` : ''}</b>
         <button className="btn" onClick={onClose} aria-label="Fechar lista de membros">✕</button>
@@ -113,5 +128,6 @@ export default function MembrosPanel({ onClose }) {
         </div>
       )}
     </aside>
+    </>
   );
 }
