@@ -12,6 +12,7 @@ import ImagemChat from '../ImagemChat';
 import Compositor from '../sessao/Compositor';
 import BotaoDenunciar from '../BotaoDenunciar';
 import EscolherMembros from './EscolherMembros';
+import { fmtContagem } from '../../lib/contagem';
 
 const SALAS = { publico: ['🌐', 'Público', 'Aberto a todos os membros.'], protagonistas: ['⚔️', 'Protagonistas', 'Só protagonistas, editores e o Narrador.'], editores: ['🛡', 'Editores', 'Só os editores e o Narrador.'] };
 const PREFS = [['todas', 'Todas as mensagens'], ['mencoes', 'Só quando me citam'], ['nada', 'Nada']];
@@ -52,6 +53,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   useFora(reagindo != null, () => setReagindo(null), reagirRef);
   const lista = useRef(null); const colado = useRef(true); const alvoRef = useRef(alvo); alvoRef.current = alvo;
   const conversasRef = useRef([]); conversasRef.current = conversas;
+  const msgsRef = useRef({}); msgsRef.current = msgs; const ultMarcado = useRef({});
+  const [verVistos, setVerVistos] = useState(null);
   const painelRef = useRef(null), ladoRef = useRef(null), botaoLado = useRef(null);
   useFora(!!painel, () => setPainel(null), painelRef, { blur: false });
   useFora(verLado, () => setVerLado(false), ladoRef, botaoLado);
@@ -96,8 +99,17 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
     out[chaveDe(alvoRef.current)] = 0;
     setNaoLidas((n) => ({ ...n, ...out }));
   }, [sb, eu]);
+  // contagem guardada no banco (vale em todos os aparelhos); se o banco ainda não tiver, usa a do navegador
+  const contarServidor = useCallback(async (alvos) => {
+    if (!sb) return;
+    const { data, error } = await sb.rpc('chat_nao_lidas');
+    if (error) { contar(alvos); return; }
+    const out = Object.fromEntries((data || []).map((x) => [x.chave, x.n]));
+    out[chaveDe(alvoRef.current)] = 0;
+    setNaoLidas(out);
+  }, [sb, contar]);
   useEffect(() => { carregarConversas(); }, [carregarConversas]);
-  useEffect(() => { contar([...salas.map((s) => ({ sala: s })), ...conversas.map((c) => ({ conversa: c.id }))]); }, [conversas.length]); // eslint-disable-line
+  useEffect(() => { contarServidor([...salas.map((s) => ({ sala: s })), ...conversas.map((c) => ({ conversa: c.id }))]); }, [conversas.length]); // eslint-disable-line
   useEffect(() => { if (!msgs[k]) carregar(alvo); colado.current = true; setNaoLidas((n) => ({ ...n, [k]: 0 })); setCitados([]); setVerLado(false); }, [k]); // eslint-disable-line
   useEffect(() => {
     if (!sb) return;
@@ -113,6 +125,11 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reacoes' }, ({ eventType, new: n, old: o }) => {
         if (eventType === 'INSERT' && n?.mensagem) setReacoes((r) => (r[n.mensagem]?.some((x) => x.perfil === n.perfil && x.emoji === n.emoji) ? r : { ...r, [n.mensagem]: [...(r[n.mensagem] || []), n] }));
         if (eventType === 'DELETE' && o?.mensagem) setReacoes((r) => ({ ...r, [o.mensagem]: (r[o.mensagem] || []).filter((x) => !(x.perfil === o.perfil && x.emoji === o.emoji)) }));
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_vistos' }, ({ new: n }) => {
+        if (!n?.perfil) return;
+        const kk = n.conversa ? 'c' + n.conversa : 's' + n.sala;
+        setVistos((v) => { const l = v[kk]; if (!l) return v; const i = l.findIndex((x) => x.id === n.id); return { ...v, [kk]: i >= 0 ? l.map((x) => (x.id === n.id ? n : x)) : [n, ...l] }; });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_config' }, ({ new: n }) => { if (n?.sala) setLento((l) => ({ ...l, [n.sala]: n.lento })); })
       .subscribe();
@@ -143,7 +160,35 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const porId = useMemo(() => Object.fromEntries(atual.map((m) => [m.id, m])), [atual]);
   useEffect(() => { setFixadas(atual.filter((m) => m.fixada_em && !m.apagada).sort((a, b) => new Date(b.fixada_em) - new Date(a.fixada_em))); }, [atual]);
   useEffect(() => { setRespondendo(null); setEditando(null); }, [k]);
-  useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; if (atual.length) gravarVisto(k, atual[atual.length - 1].id); }, [atual.length, k]); // eslint-disable-line
+  useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; if (atual.length) { gravarVisto(k, atual[atual.length - 1].id); marcarLido(); } }, [atual.length, k]); // eslint-disable-line
+  // "Visto por": avisa o banco até onde li (só com a aba visível)
+  const marcaTimer = useRef(null);
+  const marcarLido = () => {
+    clearTimeout(marcaTimer.current);
+    marcaTimer.current = setTimeout(async () => {
+      if (!sb || document.visibilityState !== 'visible') return;
+      const a = alvoRef.current; const l = msgsRef.current[chaveDe(a)] || [];
+      const ult = [...l].reverse().find((m) => m.id); if (!ult) return;
+      if (ultMarcado.current[chaveDe(a)] >= ult.id) return;
+      const { error } = await sb.rpc('marcar_chat_lido', { p_sala: a.conversa ? 'privado' : a.sala, p_conversa: a.conversa || null, p_ate: ult.id });
+      if (!error) { ultMarcado.current[chaveDe(a)] = ult.id; window.dispatchEvent(new Event('dk-chat-lido')); }
+    }, 800);
+  };
+  useEffect(() => { const f = () => { if (document.visibilityState === 'visible') marcarLido(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []); // eslint-disable-line
+  // posições de leitura de cada pessoa nesta sala
+  const [vistos, setVistos] = useState({}); // chave -> [{perfil, ate, em}]
+  useEffect(() => {
+    if (!sb) return;
+    let q = sb.from('chat_vistos').select('id, perfil, ate, em').order('ate', { ascending: false }).limit(1000);
+    q = alvo.conversa ? q.eq('conversa', alvo.conversa) : q.eq('sala', alvo.sala).is('conversa', null);
+    q.then(({ data, error }) => { if (!error) setVistos((v) => ({ ...v, [k]: data || [] })); });
+  }, [k]); // eslint-disable-line
+  const vistosAqui = vistos[k] || [];
+  const quemViu = (m) => { // [{perfil, em}] de quem viu a mensagem m (menos o autor)
+    const por = {};
+    vistosAqui.forEach((v) => { if (v.ate >= m.id && v.perfil !== m.autor && (!por[v.perfil] || new Date(v.em) < new Date(por[v.perfil]))) por[v.perfil] = v.em; });
+    return Object.entries(por).map(([perfil, em]) => ({ perfil, em })).sort((a, b) => new Date(a.em) - new Date(b.em));
+  };
   useEffect(() => { // link de aviso: #m-123
     if (!atual.length || !location.hash.startsWith('#m-')) return;
     const el = document.getElementById(location.hash.slice(1));
@@ -249,14 +294,14 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
         <div className="chat-lado-tit">Salas</div>
         {salas.map((s) => (
           <button key={s} className={`chat-item ${k === 's' + s ? 'on' : ''}`} onClick={() => setAlvo({ sala: s })}>
-            <span>{SALAS[s][0]} {SALAS[s][1]}</span>{naoLidas['s' + s] > 0 && <span className="contador">{naoLidas['s' + s] > 99 ? '99+' : naoLidas['s' + s]}</span>}
+            <span>{SALAS[s][0]} {SALAS[s][1]}</span>{naoLidas['s' + s] > 0 && <span className="contador">{fmtContagem(naoLidas['s' + s])}</span>}
           </button>
         ))}
         <div className="chat-lado-tit row" style={{ justifyContent: 'space-between' }}>Conversas privadas <button className="btn btn-ico" style={{ width: 26, height: 26 }} title="Nova conversa" aria-label="Nova conversa" onClick={() => setPainel('nova')}>＋</button></div>
         {!conversas.length && <p className="small muted" style={{ padding: '0 10px', margin: 0 }}>Nenhuma ainda. Toque em ＋ para chamar alguém.</p>}
         {conversas.map((c) => (
           <button key={c.id} className={`chat-item ${k === 'c' + c.id ? 'on' : ''}`} onClick={() => setAlvo({ conversa: c.id })}>
-            <span className="chat-conv-nome">{c.membros.length > 2 ? '👥' : '💬'} {nomeConversa(c)}</span>{naoLidas['c' + c.id] > 0 && <span className="contador">{naoLidas['c' + c.id]}</span>}
+            <span className="chat-conv-nome">{c.membros.length > 2 ? '👥' : '💬'} {nomeConversa(c)}</span>{naoLidas['c' + c.id] > 0 && <span className="contador">{fmtContagem(naoLidas['c' + c.id])}</span>}
           </button>
         ))}
         <div style={{ flex: 1 }} />
@@ -266,7 +311,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
 
       <main className="chat-main">
         <header className="chat-cab">
-          <button ref={botaoLado} className="btn btn-ico so-estreito" onClick={() => setVerLado(!verLado)} aria-label="Salas e conversas">☰{total > 0 && <span className="contador">{total}</span>}</button>
+          <button ref={botaoLado} className="btn btn-ico so-estreito" onClick={() => setVerLado(!verLado)} aria-label="Salas e conversas">☰{total > 0 && <span className="contador">{fmtContagem(total)}</span>}</button>
           <div style={{ minWidth: 0, flex: 1 }}>
             <b className="chat-tit">{alvo.conversa ? '' : SALAS[alvo.sala]?.[0] + ' '}{titulo}</b>
             <div className="small muted chat-sub">{alvo.conversa ? `${conv?.membros.length || 0} pessoas · só elas veem esta conversa` : SALAS[alvo.sala]?.[2]}</div>
@@ -319,6 +364,11 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
                       <button className="cg-reacao mais" onClick={() => setReagindo(m.id)} aria-label="Reagir">＋</button>
                     </div>
                   )}
+                  {i === atual.length - 1 && !m.apagada && (() => { const q = quemViu(m); return q.length > 0 && (
+                    <button className="cg-vistos" onClick={() => setVerVistos(m)} title="Ver quem visualizou">
+                      {q.slice(0, 5).map((v) => <Avatar key={v.perfil} perfil={membros[v.perfil] || { nome: '?' }} />)}
+                      <span>Visto por {q.length > 3 ? q.length + ' pessoas' : q.map((v) => membros[v.perfil]?.nome || 'Membro').join(', ')}</span>
+                    </button>); })()}
                   {reagindo === m.id && (
                     <div className="reagir-pop" ref={reagirRef}>
                       {RAPIDOS.map((e) => <button key={e} onClick={() => reagir(m, e)}>{e}</button>)}
@@ -328,6 +378,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
                 {!m.apagada && editando?.id !== m.id && (
                   <span className="cg-acoes">
                     <button className="btn btn-ico" title="Reagir" aria-label="Reagir" onClick={() => setReagindo(reagindo === m.id ? null : m.id)}>😊</button>
+                    <button className="btn btn-ico" title="Visto por" aria-label="Visto por" onClick={() => setVerVistos(m)}>👁</button>
                     <button className="btn btn-ico" title="Responder" aria-label="Responder" onClick={() => { setRespondendo(m); document.querySelector('.chat-envio-geral textarea')?.focus(); }}>↩</button>
                     {m.autor === eu && m.texto && <button className="btn btn-ico" title="Editar" aria-label="Editar mensagem" onClick={() => setEditando({ id: m.id, texto: m.texto })}>✏️</button>}
                     {podeFixar && <button className="btn btn-ico" title={m.fixada_em ? 'Desafixar' : 'Fixar'} aria-label={m.fixada_em ? 'Desafixar' : 'Fixar'} onClick={() => fixar(m, !m.fixada_em)}>{m.fixada_em ? '📍' : '📌'}</button>}
@@ -365,6 +416,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
         </div>
       </main>
 
+      {verVistos && <VistosModal m={verVistos} lista={quemViu(verVistos)} membros={membros} total={Object.keys(membros).length} onFechar={() => setVerVistos(null)} />}
       {painel && (
         <div className="chat-modal-fundo">
           <div className="chat-modal card" ref={painelRef} role="dialog">
@@ -430,6 +482,31 @@ function Regras({ regras, narrador, precisaAceitar, onAceitar, onFechar }) {
       <div className="row" style={{ gap: 6 }}>
         {precisaAceitar && !editando && <button className="btn primary" onClick={onAceitar}>Li e aceito as regras</button>}
         {narrador && (editando ? <button className="btn primary" onClick={salvar}>Salvar regras</button> : <button className="btn" onClick={() => setEditando(true)}>Editar regras</button>)}
+        <button className="btn" onClick={onFechar}>Fechar</button>
+      </div>
+    </div>
+  );
+}
+
+function VistosModal({ m, lista, membros, onFechar }) {
+  const ref = useRef(null);
+  useFora(true, onFechar, ref, { blur: false });
+  return (
+    <div className="chat-modal-fundo">
+      <div className="chat-modal card" ref={ref} role="dialog" style={{ display: 'grid', gap: 8 }}>
+        <b>👁 Visto por</b>
+        <div className="small muted" style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{(m.texto || '🖼 imagem').replace(/[*_]/g, '').slice(0, 100)}</div>
+        {!lista.length && <p className="small muted" style={{ margin: 0 }}>Ninguém visualizou ainda (ou quem viu ocultou o "Visto por").</p>}
+        <div className="fixadas-lista">
+          {lista.map((v) => (
+            <div key={v.perfil} className="row" style={{ gap: 8 }}>
+              <Avatar perfil={membros[v.perfil] || { nome: '?' }} />
+              <span style={{ flex: 1 }}>{membros[v.perfil]?.nome || 'Membro'}</span>
+              <span className="small muted">{new Date(v.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          ))}
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>Quem marcou "Ocultar quando visualizei" na conta não aparece aqui, exceto para os editores e o Narrador.</p>
         <button className="btn" onClick={onFechar}>Fechar</button>
       </div>
     </div>
