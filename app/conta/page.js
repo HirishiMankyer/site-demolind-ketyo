@@ -16,7 +16,7 @@ export default async function Conta({ searchParams }) {
   const sp = await searchParams;
   const sb = await clienteServidor();
   const [{ data: pres }, { data: avisos }] = await Promise.all([
-    sb.from('presenca').select('invisivel, ocultar_local').eq('id', v.id).single(),
+    sb.from('presenca').select('*').eq('id', v.id).single(),
     sb.from('nomes_alterados').select('nome_anterior, nome_novo, em').eq('perfil', v.id).eq('visto', false).order('em', { ascending: false })
   ]);
   const p = v.perfil;
@@ -45,7 +45,8 @@ export default async function Conta({ searchParams }) {
         <FormAcao acao={salvarPrivacidade} botao="Salvar">
           <label className="check"><input type="checkbox" name="invisivel" defaultChecked={pres?.invisivel} /> Aparecer como invisível</label>
           <label className="check"><input type="checkbox" name="ocultar_local" defaultChecked={pres?.ocultar_local} /> Ocultar onde estou no site</label>
-          <p className="small muted" style={{ margin: 0 }}>O Narrador e os editores continuam vendo quem está invisível e onde cada um está.</p>
+          <label className="check"><input type="checkbox" name="ocultar_visto" defaultChecked={pres?.ocultar_visto} /> Ocultar quando saí do site</label>
+          <p className="small muted" style={{ margin: 0 }}>O Narrador e os editores continuam vendo quem está invisível, onde cada um está e quando saiu.</p>
         </FormAcao>
       </section>
 
