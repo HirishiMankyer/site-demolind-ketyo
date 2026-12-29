@@ -14,6 +14,9 @@ import BotaoDenunciar from '../BotaoDenunciar';
 import EscolherMembros from './EscolherMembros';
 import { fmtContagem } from '../../lib/contagem';
 import AvisoApagada from '../AvisoApagada';
+import SeloEditada, { CampoMotivo } from '../SeloEditada';
+import Editor from '../sessao/Editor';
+import { prepararRecuo } from '../../lib/campoTexto';
 import { useDispensadas } from '../../lib/dispensadas';
 
 const SALAS = { publico: ['🌐', 'Público', 'Aberto a todos os membros.'], protagonistas: ['⚔️', 'Protagonistas', 'Só protagonistas, editores e o Narrador.'], editores: ['🛡', 'Editores', 'Só os editores e o Narrador.'] };
@@ -212,7 +215,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const enviar = async (imagem = null) => {
     setErro('');
     const ments = citados.filter((id) => id !== 'todos' && texto.includes('@' + (membros[id]?.nome || '\u0000')));
-    const { error } = await sb.rpc('enviar_chat', { p_sala: alvo.conversa ? 'privado' : alvo.sala, p_texto: texto, p_imagem: imagem, p_conversa: alvo.conversa || null, p_mencoes: ments, p_todos: citados.includes('todos') && texto.includes('@todos'), p_resposta: respondendo?.id || null });
+    const { error } = await sb.rpc('enviar_chat', { p_sala: alvo.conversa ? 'privado' : alvo.sala, p_texto: prepararRecuo(texto, false), p_imagem: imagem, p_conversa: alvo.conversa || null, p_mencoes: ments, p_todos: citados.includes('todos') && texto.includes('@todos'), p_resposta: respondendo?.id || null });
     if (error) {
       setErro(error.message); if (/regras/.test(error.message)) setRegrasOk(false);
       const seg = error.message.match(/espere (\d+) s/); if (seg) setLiberaEm((l) => ({ ...l, [k]: Date.now() + Number(seg[1]) * 1000 }));
@@ -241,7 +244,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const salvarEdicao = async () => {
     const t = editando.texto;
     const ments = Object.keys(membros).filter((id) => id !== eu && t.includes('@' + membros[id].nome));
-    const { error } = await sb.rpc('editar_chat', { p_id: editando.id, p_texto: t, p_mencoes: ments });
+    const { error } = await sb.rpc('editar_chat', { p_id: editando.id, p_texto: prepararRecuo(t, false), p_mencoes: ments, p_motivo: editando.motivo || null });
     if (error) setErro(error.message); else setEditando(null);
   };
   const fixar = async (m, sim) => {
@@ -351,13 +354,12 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
                     </button>); })()}
                   {m.apagada ? <span className="small muted">mensagem apagada</span> : editando?.id === m.id ? (
                     <div className="cg-editar">
-                      <textarea className="input" autoFocus rows={Math.min(8, editando.texto.split('\n').length + 1)} value={editando.texto} maxLength={4000}
-                        onChange={(e) => setEditando({ ...editando, texto: e.target.value })}
-                        onKeyDown={(e) => { if (e.key === 'Escape') setEditando(null); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); salvarEdicao(); } }} />
-                      <div className="small muted">Enter salva · Esc cancela · <button className="link-btn" onClick={salvarEdicao}>salvar</button> · <button className="link-btn" onClick={() => setEditando(null)}>cancelar</button></div>
+                      <Editor valor={editando.texto} setValor={(t) => setEditando((e) => ({ ...e, texto: t }))} onEnviar={salvarEdicao} enterEnvia autoFocus linhas={Math.min(8, editando.texto.split('\n').length + 1)} />
+                      <CampoMotivo valor={editando.motivo} setValor={(t) => setEditando((e) => ({ ...e, motivo: t }))} onEnter={salvarEdicao} />
+                      <div className="small muted">Enter salva · Shift+Enter quebra a linha · Tab dá recuo · <button className="link-btn" onClick={salvarEdicao}>salvar</button> · <button className="link-btn" onClick={() => setEditando(null)}>cancelar</button></div>
                     </div>
                   ) : <>
-                    {m.texto && <div className="cg-texto">{corpo(m)}{m.editada_em && <span className="small muted cg-editada" title={'Editada ' + hora(m.editada_em)}> (editada)</span>}</div>}
+                    {m.texto && <div className="cg-texto">{corpo(m)}{m.editada_em && <SeloEditada em={m.editada_em} motivo={m.edit_motivo} />}</div>}
                     {m.imagem && <ImagemChat caminho={m.imagem} />}
                   </>}
                   {m.fixada_em && !m.apagada && <div className="small muted">📌 fixada{m.fixada_por ? ' por ' + (membros[m.fixada_por]?.nome || 'equipe') : ''}</div>}

@@ -579,3 +579,10 @@ body.puxando iframe { pointer-events: none; }
 .cap-item .contador { margin-left: 0; }
 .sessao-esq .contador-tip, .sessao-abas .contador-tip { left: auto; right: 0; transform: none; }
 .link-btn.apagar { color: #be123c; }
+
+.aviso-olho { right: 36px; font-size: 13px; } .aviso-olho:hover { color: var(--accent); }
+.avisos-pop .aviso.nova { padding-right: 68px; }
+.selo-editada { display: inline-block; margin-left: 6px; font-size: 11.5px; color: var(--mute); font-style: italic; font-family: var(--sans); font-weight: 400; }
+.selo-motivo { font-style: normal; }
+.campo-motivo { font-size: 13px; padding: 6px 10px; }
+.msg-p + .selo-editada, .cg-texto > .selo-editada { margin-left: 0; display: block; }

@@ -26,6 +26,7 @@ import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
 import { prepararRecuo, lerRecuoAuto } from '../../lib/campoTexto';
 import AvisoApagada from '../AvisoApagada';
+import SeloEditada, { CampoMotivo } from '../SeloEditada';
 import { useDispensadas } from '../../lib/dispensadas';
 import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
 
@@ -314,7 +315,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const ehProt = (id) => cap.protagonistas.some((p) => p.perfil === id);
   const enviarChat = async () => {
     if (!textoChat.trim()) return;
-    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: canalChat, p_texto: textoChat, p_personagem: null, p_conversa_com: canalChat === 'privada' && souNarrador ? conversa || null : null });
+    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: canalChat, p_texto: prepararRecuo(textoChat, false), p_personagem: null, p_conversa_com: canalChat === 'privada' && souNarrador ? conversa || null : null });
     if (ok) setTextoChat('');
   };
   // imagem nos chats: sobe o arquivo, manda a mensagem e anexa a imagem a ela
@@ -332,7 +333,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     } catch (e) { setErro(e.message); }
   };
   const salvarEdicao = async () => {
-    const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: prepararRecuo(editando.texto, false) });
+    const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: prepararRecuo(editando.texto, false), p_motivo: editando.motivo || null });
     if (!r) return;
     setEditando(null);
     if (r === 'pendente') setAviso('Edição enviada. Todos continuam vendo a versão atual até o Narrador aprovar.');
@@ -416,11 +417,12 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   );
   const corpoDe = (m) => editando?.id === m.id ? (
     <div style={{ display: 'grid', gap: 6 }}>
-      <Editor valor={editando.texto} setValor={(t) => setEditando({ ...editando, texto: t })} onEnviar={salvarEdicao} autoFocus />
+      <Editor valor={editando.texto} setValor={(t) => setEditando((e) => ({ ...e, texto: t }))} onEnviar={salvarEdicao} autoFocus />
+      <CampoMotivo valor={editando.motivo} setValor={(t) => setEditando((e) => ({ ...e, motivo: t }))} onEnter={salvarEdicao} />
       <div className="row"><button className="btn primary" onClick={salvarEdicao}>Salvar edição</button><button className="btn" onClick={() => setEditando(null)}>Cancelar</button>{!souNarrador && <span className="small muted">O Narrador precisa aprovar.</span>}</div>
     </div>
   ) : <>{!(m.imagem && m.texto === '🖼') && <Texto texto={m.texto} linker={linker} ocultas={ocultasSet} onLink={abrirWiki} semLinks={semLinks} />}{m.imagem && <ImagemChat caminho={m.imagem} />}</>;
-  const selosDe = (m) => <>{m.editada && <span className="tag rascunho">editada</span>}{m.edicao_pendente && <span className="tag oculta">edição pendente</span>}</>;
+  const selosDe = (m) => <>{m.editada && <SeloEditada em={m.editada_em} motivo={m.edit_motivo} />}{m.edicao_pendente && <span className="tag oculta">edição pendente</span>}</>;
 
   const cols = celular ? undefined : `${esqFechada ? '44px' : '220px'} minmax(0, 1fr) ${dirFechada ? '44px' : largDir + 'px'}`;
 
@@ -742,6 +744,7 @@ function PainelEdicoes({ sb, capitulo, msgs, nome, onDecidir, onFechar }) {
         return (
           <div key={e.id} className="edicao">
             <div className="small muted">{nome(e.autor)} · {m.canal === 'cena' ? (m.tipo === 'ap' ? `A.P. de ${m.personagem}` : 'A.N.') : m.canal.toUpperCase()}</div>
+            {e.motivo && <div className="small"><b>Motivo:</b> {e.motivo}</div>}
             <div className="lado-a-lado">
               <div><div className="small muted">Antes</div>{d.antes.map((p, i) => <span key={i} className={p.tipo === 'del' ? 'dif-del' : ''}>{p.t}</span>)}</div>
               <div><div className="small muted">Depois</div>{d.depois.map((p, i) => <span key={i} className={p.tipo === 'add' ? 'dif-add' : ''}>{p.t}</span>)}</div>

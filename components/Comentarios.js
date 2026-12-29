@@ -7,6 +7,9 @@ import Texto from './sessao/Texto';
 import { rotulosCargo } from '../lib/cargos';
 import BotaoDenunciar from './BotaoDenunciar';
 import AvisoApagada from './AvisoApagada';
+import SeloEditada, { CampoMotivo } from './SeloEditada';
+import Editor from './sessao/Editor';
+import { prepararRecuo } from '../lib/campoTexto';
 import { useDispensadas } from '../lib/dispensadas';
 
 const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
@@ -16,14 +19,15 @@ const quando = (d) => {
   return new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-function Caixa({ inicial = '', botao, onEnviar, onCancelar, placeholder, autoFocus }) {
+function Caixa({ inicial = '', botao, onEnviar, onCancelar, placeholder, autoFocus, comMotivo = false }) {
   const [t, setT] = useState(inicial);
+  const [motivo, setMotivo] = useState('');
   const [env, setEnv] = useState(false);
-  const ir = async () => { if (!t.trim()) return; setEnv(true); const ok = await onEnviar(t); setEnv(false); if (ok) setT(''); };
+  const ir = async () => { if (!t.trim()) return; setEnv(true); const ok = await onEnviar(prepararRecuo(t, false), motivo); setEnv(false); if (ok) { setT(''); setMotivo(''); } };
   return (
     <div className="com-caixa">
-      <textarea className="input" value={t} onChange={(e) => setT(e.target.value)} placeholder={placeholder} rows={t.split('\n').length > 2 ? 4 : 2} maxLength={4000} autoFocus={autoFocus}
-        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ir(); } }} />
+      <Editor valor={t} setValor={setT} onEnviar={ir} placeholder={placeholder} linhas={t.split('\n').length > 2 ? 4 : 2} autoFocus={autoFocus} />
+      {comMotivo && <CampoMotivo valor={motivo} setValor={setMotivo} />}
       <div className="row" style={{ gap: 6 }}>
         <button className="btn primary" disabled={env || !t.trim()} onClick={ir}>{env ? 'Enviando…' : botao}</button>
         {onCancelar && <button className="btn" onClick={onCancelar}>Cancelar</button>}
@@ -42,7 +46,7 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
   const sb = useMemo(() => clienteNavegador(), []);
   const carregar = useCallback(async () => {
     if (!sb) return;
-    const { data, error } = await sb.from('comentarios').select('id, pai, texto, criado_em, editado_em, apagado, apagado_por, apagado_em, autor, perfil:perfis!comentarios_autor_fkey(id, nome, foto_url, cargo, protagonistas), apagador:perfis!comentarios_apagado_por_fkey(nome)').eq('alvo_tipo', tipo).eq('alvo', String(alvo)).order('criado_em');
+    const { data, error } = await sb.from('comentarios').select('id, pai, texto, criado_em, editado_em, edit_motivo, apagado, apagado_por, apagado_em, autor, perfil:perfis!comentarios_autor_fkey(id, nome, foto_url, cargo, protagonistas), apagador:perfis!comentarios_apagado_por_fkey(nome)').eq('alvo_tipo', tipo).eq('alvo', String(alvo)).order('criado_em');
     if (error) setErro(/comentarios/.test(error.message) ? 'Os comentários ainda não foram ativados (falta rodar o comentarios.sql).' : error.message);
     else setLista(data || []);
   }, [sb, tipo, alvo]);
@@ -78,12 +82,12 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
           {c.apagado ? <span className="muted small">comentário apagado</span> : <>
             {c.perfil ? <Link className="com-nome" href={`/membros/${c.perfil.id}`}>{c.perfil.nome}</Link> : <b>Membro removido</b>}
             {rotulosCargo(c.perfil).filter((r) => r !== 'Leitor').map((r) => <span key={r} className="tag cargo">{r}</span>)}
-            <span className="small muted"> · {quando(c.criado_em)}{c.editado_em ? ' · editado' : ''}</span>
+            <span className="small muted"> · {quando(c.criado_em)}</span>{c.editado_em && <SeloEditada palavra="editado" em={c.editado_em} motivo={c.edit_motivo} />}
           </>}
         </div>
       </div>
       {!c.apagado && (editando === c.id
-        ? <Caixa inicial={c.texto} botao="Salvar" autoFocus onCancelar={() => setEditando(null)} onEnviar={async (t) => { const ok = await rpc('editar_comentario', { p_id: c.id, p_texto: t }); if (ok) setEditando(null); return ok; }} />
+        ? <Caixa inicial={c.texto} botao="Salvar" autoFocus comMotivo onCancelar={() => setEditando(null)} onEnviar={async (t, motivo) => { const ok = await rpc('editar_comentario', { p_id: c.id, p_texto: t, p_motivo: motivo || null }); if (ok) setEditando(null); return ok; }} />
         : <div className="com-texto"><Texto texto={c.texto} semLinks /></div>)}
       {!c.apagado && editando !== c.id && (
         <div className="com-acoes">
