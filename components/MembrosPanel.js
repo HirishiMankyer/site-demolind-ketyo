@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import { clienteNavegador } from '../lib/supabase/browser';
-import { useFora } from '../lib/useFora';
+import { useFora, marcarNavegacao } from '../lib/useFora';
 import { useFixados, alternarFixado, comFixadosPrimeiro } from '../lib/fixados';
 import { rotulosCargo } from '../lib/cargos';
 import { mudarCargo } from '../app/acoes/equipe';
@@ -91,7 +91,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
           {menu === m.id && (
             <span className="lixo-menu membro-menu" role="menu">
               {m.id !== eu && <button role="menuitem" onClick={() => { alternarFixado(m.id); setMenu(null); }}>{fixados.includes(m.id) ? '📌 Desafixar' : '📌 Fixar no topo'}</button>}
-              <button role="menuitem" onClick={() => { setMenu(null); window.location.href = `/membros/${m.id}`; }}>👤 Ver perfil</button>
+              <button role="menuitem" onClick={() => { marcarNavegacao(); setMenu(null); window.location.href = `/membros/${m.id}`; }}>👤 Ver perfil</button>
               {equipe && m.cargo !== 'narrador' && m.id !== eu && <>
                 <span className="small muted" style={{ padding: '6px 12px 2px' }}>Silenciar nos chats</span>
                 <span className="row" style={{ gap: 4, padding: '0 8px 4px' }}>

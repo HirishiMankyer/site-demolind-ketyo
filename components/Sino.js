@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { marcarLidas, apagarNotificacao, apagarNotificacoes } from '../app/acoes/avisos';
 import { somDe, tocar } from '../lib/sons';
-import { useFora } from '../lib/useFora';
+import { useFora, marcarNavegacao } from '../lib/useFora';
 
 const quando = (d) => {
   const min = Math.round((Date.now() - new Date(d)) / 60000);
@@ -58,7 +58,7 @@ export default function Sino({ inicial }) {
   const abrir = async (n) => {
     setAberto(false);
     if (!n.lida) { setQtd((q) => Math.max(0, q - 1)); marcarLidas([n.id]); }
-    if (n.link) router.push(n.link);
+    if (n.link) { marcarNavegacao(); router.push(n.link); }
   };
   const [lixo, setLixo] = useState(false);
   const recarregar = async () => {
