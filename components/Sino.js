@@ -102,6 +102,7 @@ export default function Sino({ inicial }) {
               <div className="t">{n.titulo}</div>
               {n.texto && <div className="d">{n.texto}</div>}
               <div className="d">{quando(n.criada_em)}</div>
+              {!n.lida && <button className="aviso-x aviso-olho" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setLista((l) => l.map((x) => (x.id === n.id ? { ...x, lida: true } : x))); setQtd((q) => Math.max(0, q - 1)); marcarLidas([n.id]); }} title="Marcar como vista" aria-label="Marcar como vista">👁</button>}
               <button className="aviso-x" onClick={(e) => apagarUma(e, n)} title="Apagar esta notificação" aria-label="Apagar esta notificação">✕</button>
             </a>
           ))}
