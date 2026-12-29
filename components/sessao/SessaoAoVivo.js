@@ -20,7 +20,7 @@ import BotaoDenunciar from '../BotaoDenunciar';
 import ImagemChat from '../ImagemChat';
 import { enviarImagem } from '../../lib/imagens';
 import { useFora } from '../../lib/useFora';
-import { useFixados, comFixadosPrimeiro } from '../../lib/fixados';
+import { useFixados } from '../../lib/fixados';
 import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
@@ -300,7 +300,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const canalChat = lado === 'chats' ? chat : 'sc';
   const localCap = `na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`;
   const fixados = useFixados();
-  const espectadores = comFixadosPrimeiro(presentes.filter((m) => m.local === localCap || m.id === viewer?.id), fixados);
+  // ordem fixa: Narrador, protagonistas desta sessão, editores e depois os demais (fixados primeiro dentro de cada grupo, e por nome)
+  const grupoEsp = (m) => (m.cargo === 'narrador' ? 0 : (cap.protagonistas || []).some((p) => p.perfil === m.id) ? 1 : m.cargo === 'editor' ? 2 : 3);
+  const espectadores = presentes.filter((m) => m.local === localCap || m.id === viewer?.id)
+    .sort((a, b) => grupoEsp(a) - grupoEsp(b) || (fixados.includes(b.id) - fixados.includes(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   // "está digitando…": avisa os outros (no máx. a cada 2 s) e mostra quem digitou nos últimos 4 s
   const avisarDigitando = (onde) => {
     if (!viewer || !canalRef.current) return;
