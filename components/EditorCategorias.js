@@ -29,7 +29,9 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
   const [nova, setNova] = useState('');
   const [editando, setEditando] = useState(null); // { caminho, nome }
   const [novaSub, setNovaSub] = useState({});
-  const mudar = (fn) => { setC((x) => fn(structuredClone(x))); setSujo(true); setMsg(null); };
+  const alfa = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true });
+  const ordenar = (x) => { x.pastas.sort(alfa); for (const k of Object.keys(x.subpastas || {})) x.subpastas[k].sort(alfa); return x; };
+  const mudar = (fn) => { setC((x) => ordenar(fn(structuredClone(x)))); setSujo(true); setMsg(null); };
   const total = (p) => contagem[p] || 0;
   const salvar = () => iniciar(async () => {
     const r = await salvarCategorias(c);
@@ -39,7 +41,7 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
     const nome = editando.nome.replace(/[\/\\]/g, '-').trim();
     if (!nome) return setEditando(null);
     const novoCaminho = editando.caminho.includes('/') ? editando.caminho.split('/')[0] + '/' + nome : nome;
-    if (novoCaminho !== editando.caminho) { setC((x) => renomear(x, editando.caminho, novoCaminho)); setSujo(true); }
+    if (novoCaminho !== editando.caminho) { setC((x) => ordenar(renomear(x, editando.caminho, novoCaminho))); setSujo(true); }
     setEditando(null);
   };
   const nomeCampo = (caminho, rotulo) => editando?.caminho === caminho ? (
@@ -55,13 +57,11 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
       <section className="card">
         <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>Categorias da Wiki</h3>
         <div className="cat-lista">
-          {c.pastas.map((p, i) => (
+          {c.pastas.map((p) => (
             <div key={p} className="cat-item">
               <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
                 <span className="row" style={{ gap: 8 }}>{nomeCampo(p, p)} <span className="small muted">{total(p)} página{total(p) === 1 ? '' : 's'}</span></span>
                 <span className="row" style={{ gap: 4 }}>
-                  <button className="btn btn-ico" title="Subir" disabled={i === 0} onClick={() => mudar((x) => { [x.pastas[i - 1], x.pastas[i]] = [x.pastas[i], x.pastas[i - 1]]; return x; })}>↑</button>
-                  <button className="btn btn-ico" title="Descer" disabled={i === c.pastas.length - 1} onClick={() => mudar((x) => { [x.pastas[i + 1], x.pastas[i]] = [x.pastas[i], x.pastas[i + 1]]; return x; })}>↓</button>
                   <button className="btn" onClick={() => setEditando({ caminho: p, nome: p })}>Renomear</button>
                   <button className="btn danger" disabled={total(p) > 0} title={total(p) > 0 ? 'Mova as páginas para outra categoria antes de apagar' : 'Apagar categoria'} onClick={() => mudar((x) => { x.pastas = x.pastas.filter((y) => y !== p); delete x.subpastas[p]; return x; })}>Apagar</button>
                 </span>
