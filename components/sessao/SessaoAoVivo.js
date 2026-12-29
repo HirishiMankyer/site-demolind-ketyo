@@ -366,6 +366,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const achados = buscaQ.trim().length >= 2
     ? msgs.filter((m) => ['an', 'ap', 'texto'].includes(m.tipo) && !m.desfeita && !m.apagada && (m.canal !== 'objecao' || m.objecao === cap.objecao_ativa) && contem(m.texto, buscaQ)).slice(-150).reverse()
     : [];
+  // quantas ações (A.N. e A.P.) há na cena, sem contar "-" e "--"
+  const contagemAcoes = useMemo(() => {
+    const vale = msgs.filter((m) => m.canal === 'cena' && (m.tipo === 'an' || m.tipo === 'ap') && !m.desfeita && !m.apagada);
+    const porProt = {};
+    for (const m of vale) if (m.tipo === 'ap') porProt[m.personagem || nome(m.autor)] = (porProt[m.personagem || nome(m.autor)] || 0) + 1;
+    const nomes = [...(cap.protagonistas || []).map((p) => p.nome), ...Object.keys(porProt).filter((n) => !(cap.protagonistas || []).some((p) => p.nome === n))];
+    return { total: vale.length, narrador: vale.filter((m) => m.tipo === 'an').length, prot: nomes.map((n) => ({ nome: n, n: porProt[n] || 0, presente: !cap.presentes || cap.presentes.includes(n) })) };
+  }, [msgs, cap.protagonistas, cap.presentes]); // eslint-disable-line
   const abrirWiki = (slug) => { setPagina(slug); setLado('wiki'); setDirFechada(false); setAba('lado'); };
   const pausarOuEncerrar = (qual) => { if (citadasPendentes.length) setPainel(qual === 'encerrar' ? 'encerrar' : 'pausar'); else if (qual === 'encerrar') setPainel('encerrar'); else rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); };
 
@@ -498,7 +506,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <div className="small muted">Protagonistas: {cap.protagonistas.map((p, i) => {
               const on = online?.has(p.perfil);
               return <span key={p.perfil + p.nome}>{i > 0 && ', '}<span className={`prot-status ${online ? (on ? 'on' : 'off') : ''}`} title={online ? (on ? 'On-line' : 'Off-line') : undefined} aria-label={online ? (on ? 'on-line' : 'off-line') : undefined} />{p.nome}</span>;
-            })}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}</div>
+            })}{encerrado && <> · <Link className="wl" href={`/biblioteca/${cap.id}`}>ler na Biblioteca</Link></>}
+              {' · '}<span className="contagem-acoes" tabIndex={0} aria-label={`${contagemAcoes.total} ações: Narrador ${contagemAcoes.narrador}, ` + contagemAcoes.prot.map((p) => `${p.nome} ${p.n}`).join(', ')}>
+                📜 {contagemAcoes.total} {contagemAcoes.total === 1 ? 'ação' : 'ações'}
+                <span className="contador-tip" role="tooltip">
+                  <span><b>Narrador:</b> {contagemAcoes.narrador} {contagemAcoes.narrador === 1 ? 'ação' : 'ações'}</span>
+                  {contagemAcoes.prot.map((p) => <span key={p.nome}><b>{p.nome}:</b> {p.n} {p.n === 1 ? 'ação' : 'ações'}{!p.presente ? ' (ausente)' : ''}</span>)}
+                </span>
+              </span></div>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }} ref={botoesCab}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
