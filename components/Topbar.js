@@ -8,6 +8,7 @@ import MembrosPanel from './MembrosPanel';
 import { useFora } from '../lib/useFora';
 import Sino from './Sino';
 import ContadorChat from './ContadorChat';
+import ContadorSessoes from './ContadorSessoes';
 import { sair } from '../app/acoes/auth';
 import { salvarTema } from '../app/acoes/conta';
 
@@ -28,6 +29,13 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
     document.addEventListener('visibilitychange', conferir);
     return () => { window.removeEventListener('focus', conferir); document.removeEventListener('visibilitychange', conferir); };
   }, [viewer?.id, router]);
+  // altura do topo, para as telas cheias (sessão e Chat) caberem certinho na janela
+  useEffect(() => {
+    const t = document.querySelector('.topbar'); if (!t) return;
+    const ajustar = () => document.documentElement.style.setProperty('--topo', t.offsetHeight + 'px');
+    ajustar(); const ro = new ResizeObserver(ajustar); ro.observe(t);
+    return () => ro.disconnect();
+  }, []);
   const [dark, setDark] = useState(false);
   const [membros, setMembros] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -58,7 +66,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
         {(viewer || !loginLigado) && <nav className="nav" aria-label="Principal">
           <Link href="/" className={on('/')}>Início</Link>
           <Link href="/wiki" className={on('/wiki')}>Wiki</Link>
-          <Link href="/sessoes" className={on('/sessoes')}>Sessões</Link>
+          <Link href="/sessoes" className={on('/sessoes')}>Sessões{viewer && <ContadorSessoes />}</Link>
           {viewer && <Link href="/chat" className={on('/chat')}>Chat<ContadorChat /></Link>}
           <Link href="/biblioteca" className={on('/biblioteca')}>Biblioteca</Link>
           <Link href="/protagonistas" className={on('/protagonistas')}>Protagonistas</Link>

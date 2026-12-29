@@ -36,7 +36,7 @@ export async function GET(request, { params }) {
   }
 
   // registro da sessão → .docx
-  const { data: msgs } = await sb.from('mensagens').select('tipo, personagem, texto, autor, criada_em, desfeita').eq('capitulo', cap.id).eq('canal', 'cena').in('tipo', formato === 'livro' ? ['an', 'ap'] : ['an', 'ap', 'dado']).eq('desfeita', false).order('id').limit(20000);
+  const { data: msgs } = await sb.from('mensagens').select('tipo, personagem, texto, autor, criada_em, desfeita').eq('capitulo', cap.id).eq('canal', 'cena').in('tipo', formato === 'livro' ? ['an', 'ap'] : ['an', 'ap', 'dado']).eq('desfeita', false).eq('apagada', false).order('id').limit(20000);
   const hora = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const semMarcas = (t) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
   const rotulo = (m) => (m.tipo === 'an' ? 'A.N.' : m.tipo === 'dado' ? '🎲' : `A.P. (${m.personagem || 'protagonista'})`);

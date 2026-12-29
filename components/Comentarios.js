@@ -6,6 +6,8 @@ import Avatar from './Avatar';
 import Texto from './sessao/Texto';
 import { rotulosCargo } from '../lib/cargos';
 import BotaoDenunciar from './BotaoDenunciar';
+import AvisoApagada from './AvisoApagada';
+import { useDispensadas } from '../lib/dispensadas';
 
 const CARGOS = { narrador: 'Narrador', editor: 'Editor', jogador: 'Jogador', leitor: 'Leitor' };
 const quando = (d) => {
@@ -40,7 +42,7 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
   const sb = useMemo(() => clienteNavegador(), []);
   const carregar = useCallback(async () => {
     if (!sb) return;
-    const { data, error } = await sb.from('comentarios').select('id, pai, texto, criado_em, editado_em, apagado, autor, perfil:perfis(id, nome, foto_url, cargo, protagonistas)').eq('alvo_tipo', tipo).eq('alvo', String(alvo)).order('criado_em');
+    const { data, error } = await sb.from('comentarios').select('id, pai, texto, criado_em, editado_em, apagado, apagado_por, apagado_em, autor, perfil:perfis!comentarios_autor_fkey(id, nome, foto_url, cargo, protagonistas), apagador:perfis!comentarios_apagado_por_fkey(nome)').eq('alvo_tipo', tipo).eq('alvo', String(alvo)).order('criado_em');
     if (error) setErro(/comentarios/.test(error.message) ? 'Os comentários ainda não foram ativados (falta rodar o comentarios.sql).' : error.message);
     else setLista(data || []);
   }, [sb, tipo, alvo]);
@@ -59,8 +61,16 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
     return m;
   }, [lista, ordem]);
   const total = (lista || []).filter((c) => !c.apagado).length;
+  const [disp, dispensar] = useDispensadas('comentario', equipe);
+  const apagadosVis = (lista || []).filter((c) => c.apagado && equipe && !disp.has(c.id)).map((c) => c.id);
 
-  const um = (c, nivel) => (
+  const um = (c, nivel) => c.apagado ? (
+    // apagado: some para todos; a equipe vê um aviso. As respostas continuam no lugar.
+    <div key={c.id} id={`comentario-${c.id}`} className={nivel ? 'com resp' : ''}>
+      {equipe && !disp.has(c.id) && <AvisoApagada oque="Comentário" de={c.perfil?.nome} por={c.apagador?.nome || (c.apagado_por ? 'equipe' : null)} em={c.apagado_em} onOcultar={() => dispensar(c.id)} onOcultarTodos={() => dispensar(apagadosVis)} total={apagadosVis.length} />}
+      {filhos[c.id]?.length > 0 && <div style={{ display: 'grid', gap: 14 }}>{filhos[c.id].map((f) => um(f, nivel))}</div>}
+    </div>
+  ) : (
     <div key={c.id} id={`comentario-${c.id}`} className={`com ${nivel ? 'resp' : ''}`}>
       <div className="com-cab">
         {c.apagado ? <span className="avatar" style={{ width: 30, height: 30 }} /> : <Avatar perfil={c.perfil || { nome: '?' }} />}
