@@ -20,7 +20,9 @@ function lerForm(form) {
   const inicio = new Date(quando + ':00-03:00'); // horário de Brasília
   if (isNaN(inicio)) return { erro: 'Data inválida.' };
   const protagonistas = form.getAll('prot').map((x) => { const [perfil, ...n] = String(x).split('|'); return { perfil, nome: n.join('|') }; });
-  return { campos: { protagonistas, rpg, gaiden_de, numero, titulo_capitulo: titulo_capitulo || null, titulo: titulo.slice(0, 120), inicio: inicio.toISOString(), descricao } };
+  const ta = String(form.get('ausencia') ?? '').trim(); const na = Math.round(Number(ta));
+  const ausencia_min = ta === '' || !Number.isFinite(na) ? 30 : Math.max(0, Math.min(1440, na));
+  return { campos: { ausencia_min, protagonistas, rpg, gaiden_de, numero, titulo_capitulo: titulo_capitulo || null, titulo: titulo.slice(0, 120), inicio: inicio.toISOString(), descricao } };
 }
 
 async function narrador() {
@@ -39,6 +41,7 @@ export async function salvarSessao(_, form) {
     const { error } = id
       ? await sb.from('agenda').update(r.campos).eq('id', Number(id))
       : await sb.from('agenda').insert({ ...r.campos, criado_por: v.id });
+    if (error && /ausencia_min/.test(error.message)) return { erro: 'Falta rodar o ausencia.sql no Supabase.' };
     if (error && /numero|titulo_capitulo|protagonistas/.test(error.message)) return { erro: /protagonistas/.test(error.message) ? 'Falta rodar o agenda-protagonistas.sql no Supabase.' : 'Falta rodar o agenda-capitulo.sql no Supabase.' };
     if (error) return { erro: error.message };
     revalidatePath('/sessoes'); revalidatePath('/');

@@ -257,7 +257,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const ultimaCena = [...cena].reverse().find((m) => m.tipo !== 'sistema' && !m.apagada);
   const idade = ultimaCena ? (agora - new Date(ultimaCena.criada_em)) / 1000 : 0;
   const podeDesfazer = ultimaCena?.tipo === 'marca' && !encerrado && (souNarrador || (idade <= 60 && (ultimaCena.autor === viewer?.id || (ultimaCena.marca === 'fim_grupo' && souJogador))));
-  const ausente = souNarrador && cap.estado === 'ao_vivo' && !objecao && cap.turno === 'jogadores' && cap.ausencia_desde
+  const ausente = souNarrador && cap.ausencia_min > 0 && cap.estado === 'ao_vivo' && !objecao && cap.turno === 'jogadores' && cap.ausencia_desde
     ? { passou: Math.max(0, (agora - new Date(cap.ausencia_desde)) / 1000), limite: cap.ausencia_min * 60 } : null;
   const podeObjecao = !!viewer && !encerrado && !objecao && (souNarrador || souJogador);
   const citadasPendentes = (cap.ocultas_citadas || []).filter((s) => ocultasSet.has(s));
@@ -487,6 +487,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 <button className="btn" onClick={() => (cap.estado === 'pausado' ? rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: false }) : pausarOuEncerrar('pausar'))}>{cap.estado === 'pausado' ? 'Retomar' : 'Pausar'}</button>
                 <button className="btn" aria-pressed={!!cap.dados_liberados} title={cap.dados_liberados ? 'Os protagonistas podem rolar dados. Clique para bloquear.' : 'Só você rola dados. Clique para liberar aos protagonistas.'} onClick={() => rpc('liberar_dados', { p_capitulo: cap.id, p_liberar: !cap.dados_liberados })}>🎲 {cap.dados_liberados ? 'Dados liberados' : 'Liberar dados'}</button>
                 <button className="btn" onClick={() => setPainel(painel === 'protagonistas' ? null : 'protagonistas')}>Protagonistas</button>
+                <button className="btn" aria-pressed={painel === 'ausencia'} title="Tempo máximo de ausência dos jogadores" onClick={() => setPainel(painel === 'ausencia' ? null : 'ausencia')}>⏱ {cap.ausencia_min > 0 ? `${cap.ausencia_min} min` : 'Sem limite'}</button>
                 <button className="btn danger" onClick={() => pausarOuEncerrar('encerrar')}>Encerrar</button>
               </>
             )}
@@ -511,6 +512,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             </div>
           </div>
         )}
+        {painel === 'ausencia' && <PainelAusencia atual={cap.ausencia_min} onCancelar={() => setPainel(null)} onSalvar={async (n) => { if (await rpc('mudar_ausencia', { p_capitulo: cap.id, p_min: n })) setPainel(null); }} />}
         {painel === 'encerrar' && <PainelEncerrar onCancelar={() => setPainel(null)} onConfirmar={async (min) => { if (await rpc('encerrar_capitulo', { p_capitulo: cap.id, p_sc_minutos: min })) setPainel(null); }} />}
         {painel === 'protagonistas' && <PainelProtagonistas atuais={cap.protagonistas} rpg={cap.rpg} jogadores={jogadoresDisp} onCancelar={() => setPainel(null)} onSalvar={async (l) => { if (await rpc('ajustar_protagonistas', { p_capitulo: cap.id, p_protagonistas: l })) setPainel(null); }} />}
         {painel === 'objecao' && <PainelObjecao marcada={cena.find((m) => m.id === marcada)} souNarrador={souNarrador} onCancelar={() => setPainel(null)} onLevantar={async (motivoObj) => { if (await rpc('levantar_objecao', { p_capitulo: cap.id, p_mensagem: marcada, p_motivo: motivoObj })) setPainel(null); }} />}
@@ -678,6 +680,21 @@ function BotaoEdicoes({ ativo, onClick, pendentes }) {
   return <button className="btn" aria-pressed={ativo} onClick={onClick}>Edições{pendentes ? <span className="tag oculta">{pendentes}</span> : ''}</button>;
 }
 
+function PainelAusencia({ atual, onCancelar, onSalvar }) {
+  const [v, setV] = useState(String(atual ?? 30));
+  const n = Math.max(0, Math.min(1440, Math.round(Number(v) || 0)));
+  return (
+    <div className="card painel-sessao">
+      <b>Tempo máximo de ausência</b>
+      <p className="small" style={{ margin: '6px 0 8px' }}>Depois desse tempo na vez dos jogadores, você pode encerrar a ação deles por ausência. Use <b>0</b> para não ter limite.</p>
+      <div className="row" style={{ gap: 6 }}>
+        <input className="input" type="number" min={0} max={1440} value={v} onChange={(e) => setV(e.target.value)} style={{ width: 110 }} aria-label="Minutos" /> <span className="small">min</span>
+        {[0, 15, 30, 60, 120].map((x) => <button key={x} className="btn" aria-pressed={n === x} onClick={() => setV(String(x))}>{x ? `${x} min` : 'Sem limite'}</button>)}
+      </div>
+      <div className="row" style={{ marginTop: 10 }}><button className="btn primary" onClick={() => onSalvar(n)}>Salvar</button><button className="btn" onClick={onCancelar}>Cancelar</button></div>
+    </div>
+  );
+}
 function PainelEncerrar({ onCancelar, onConfirmar }) {
   const [min, setMin] = useState(60);
   return (
