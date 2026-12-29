@@ -32,6 +32,7 @@ import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
 
 const TZ = 'America/Sao_Paulo';
 const hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+const diaHora = (d) => `${new Date(d).toLocaleDateString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit' })} às ${hora(d)}`;
 const dataHora = (d) => `${new Date(d).toLocaleDateString('pt-BR', { timeZone: TZ })} às ${hora(d)}`;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const SC_OPCOES = [[0, 'Fechar agora'], [30, '30 minutos'], [60, '1 hora'], [180, '3 horas'], [1440, '1 dia'], [10080, '7 dias']];
@@ -540,7 +541,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             if (m.apagada) return avisoApagada(m, cena);
             if (m.tipo === 'sistema') return <div key={m.id} className="m-sistema">{m.texto}</div>;
             if (m.tipo === 'dado') return <div key={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks />{souEquipe && <button className="link-btn apagar" style={{ marginLeft: 8 }} onClick={() => apagar(m)}>Apagar</button>}</div>;
-            if (m.tipo === 'marca') return <div key={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)}</span></div>;
+            if (m.tipo === 'marca') return <div key={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)} <time className="m-marca-hora" dateTime={m.criada_em} title={dataHora(m.criada_em)}>· {diaHora(m.criada_em)}</time></span></div>;
             const an = m.tipo === 'an';
             const cor = corDe(m);
             return (
