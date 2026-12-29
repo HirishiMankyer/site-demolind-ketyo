@@ -599,3 +599,8 @@ body.puxando iframe { pointer-events: none; }
 .painel-busca .busca-res { max-height: 45vh; }
 @keyframes achado { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); background-color: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .achado { animation: achado 2.6s ease-out; border-radius: 6px; }
+
+/* Contagem de ações da sessão */
+.contagem-acoes { position: relative; display: inline-block; cursor: help; border-bottom: 1px dotted currentColor; white-space: nowrap; }
+.contagem-acoes .contador-tip { left: 0; transform: none; }
+.contagem-acoes:hover .contador-tip, .contagem-acoes:focus .contador-tip { display: block; }
