@@ -6,6 +6,7 @@ import { getViewer, ehNarrador } from '../../lib/viewer';
 import { capitulosRecentes, proximosNumeros, jogadoresComProtagonistas } from '../../lib/sessoes';
 import { clienteServidor } from '../../lib/supabase/server';
 import { rotuloRpg } from '../../lib/rpgs';
+import BuscaTextos from '../../components/BuscaTextos';
 
 export const metadata = { title: 'Sessões' };
 
@@ -26,6 +27,7 @@ export default async function Sessoes() {
       <h1 style={{ fontSize: 28, margin: '0 0 6px' }}>Sessões</h1>
       <p className="muted small" style={{ marginTop: 0 }}>Agenda das próximas sessões. Quem tem conta recebe lembretes 1 dia antes, 1 hora antes e quando a sessão começa.</p>
       {narrador && <p><Link className="btn primary" href="/sessoes/novo">Novo capítulo ao vivo</Link></p>}
+      {v && <div style={{ marginBottom: 20 }}><BuscaTextos modo="sessoes" /></div>}
       {aoVivo.length > 0 && (
         <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
           {aoVivo.map((c) => (

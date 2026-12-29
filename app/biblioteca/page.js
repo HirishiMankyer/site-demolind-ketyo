@@ -4,6 +4,7 @@ import { capitulosEncerrados } from '../../lib/biblioteca';
 import { proximosNumeros } from '../../lib/sessoes';
 import { nomesProtagonistas } from '../../lib/protagonistas';
 import { getViewer, ehNarrador } from '../../lib/viewer';
+import BuscaTextos from '../../components/BuscaTextos';
 
 export const metadata = { title: 'Biblioteca' };
 
@@ -20,6 +21,7 @@ export default async function Biblioteca() {
           <div style={{ marginTop: 12 }}><EnviarCapitulo modo="narracao" proximos={await proximosNumeros()} protagonistas={await nomesProtagonistas()} /></div>
         </details>
       )}
+      {grupos.length > 0 && <div style={{ marginBottom: 20 }}><BuscaTextos modo="biblioteca" /></div>}
       {!grupos.length && <div className="card small muted">Nenhum capítulo encerrado ainda.</div>}
       {grupos.length > 0 && <ListaBiblioteca grupos={grupos} />}
     </div>

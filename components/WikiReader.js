@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Blocks, anchor } from './Blocks';
 import { secoesDe } from '../lib/secoes';
+import { alvoDaBusca, normCmp, rolarAteTrecho } from '../lib/textoBusca';
 
 
 function weight(b) {
@@ -143,6 +144,19 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
     const m = medir.current(); if (!m) return;
     fetch('/api/leitura', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, versao: leitura.versao, progresso: m.p, secoes: m.secoes, total: secs.length || 1, ultima: null, segundos: 0 }) }).catch(() => {});
   }, [start, mode]); // eslint-disable-line
+  // veio de uma busca (?t=…&q=…): abre na página do trecho e marca a palavra
+  const alvo = useRef(undefined);
+  useEffect(() => { alvo.current = alvoDaBusca(); if (alvo.current) setQ(alvo.current.q); }, []);
+  useEffect(() => {
+    const a = alvo.current; if (!a) return;
+    if (mode === 'livro') {
+      if (!sheets.length) return;
+      const nt = normCmp(a.t), nq = normCmp(a.q);
+      let i = sheets.findIndex((s) => normCmp(sheetText(s)).includes(nt)); if (i < 0) i = sheets.findIndex((s) => normCmp(sheetText(s)).includes(nq));
+      if (i >= 0) { go(i); setTimeout(() => rolarAteTrecho(box.current, a), 250); }
+      alvo.current = null;
+    } else { const t = setTimeout(() => { rolarAteTrecho(box.current, a); alvo.current = null; }, 300); return () => clearTimeout(t); }
+  }, [mode, sheets]); // eslint-disable-line
   const findQ = () => {
     if (!q) return;
     const ql = q.toLowerCase();

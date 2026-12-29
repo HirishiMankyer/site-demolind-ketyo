@@ -25,6 +25,8 @@ import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
 import { prepararRecuo, lerRecuoAuto } from '../../lib/campoTexto';
+import { contem, trechoBusca } from '../../lib/textoBusca';
+import { Marcado } from '../BuscaTextos';
 import AvisoApagada from '../AvisoApagada';
 import SeloEditada, { CampoMotivo } from '../SeloEditada';
 import { useDispensadas } from '../../lib/dispensadas';
@@ -342,6 +344,28 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     setEditando(null);
     if (r === 'pendente') setAviso('Edição enviada. Todos continuam vendo a versão atual até o Narrador aprovar.');
   };
+  // Ir até uma mensagem (busca, ou ?m=ID no endereço): abre o chat certo e pisca a mensagem
+  const irParaMensagem = (m) => {
+    if (!m) return;
+    const piscar = (id) => { const el = document.getElementById(id); if (!el) return false; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('achado'); void el.offsetWidth; el.classList.add('achado'); return true; };
+    setPainel(null);
+    if (m.canal === 'cena') { setAba('cena'); setTimeout(() => piscar('m-' + m.id), 120); return; }
+    setLado('chats'); setDirFechada(false); setAba('lado');
+    setChat(m.canal);
+    if (m.canal === 'privada' && souNarrador && m.conversa_com) setConversa(m.conversa_com);
+    let n = 0; const tentar = () => { if (!piscar('cm-' + m.id) && n++ < 10) setTimeout(tentar, 120); }; setTimeout(tentar, 120);
+  };
+  const irDoEndereco = useRef(false);
+  useEffect(() => {
+    if (irDoEndereco.current) return;
+    const id = Number(new URLSearchParams(window.location.search).get('m')); if (!id) { irDoEndereco.current = true; return; }
+    const m = msgs.find((x) => x.id === id); if (!m) return;
+    irDoEndereco.current = true; setTimeout(() => irParaMensagem(m), 300);
+  }, [msgs]); // eslint-disable-line
+  const [buscaQ, setBuscaQ] = useState('');
+  const achados = buscaQ.trim().length >= 2
+    ? msgs.filter((m) => ['an', 'ap', 'texto'].includes(m.tipo) && !m.desfeita && !m.apagada && (m.canal !== 'objecao' || m.objecao === cap.objecao_ativa) && contem(m.texto, buscaQ)).slice(-150).reverse()
+    : [];
   const abrirWiki = (slug) => { setPagina(slug); setLado('wiki'); setDirFechada(false); setAba('lado'); };
   const pausarOuEncerrar = (qual) => { if (citadasPendentes.length) setPainel(qual === 'encerrar' ? 'encerrar' : 'pausar'); else if (qual === 'encerrar') setPainel('encerrar'); else rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); };
 
@@ -480,6 +504,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
             {viewer && !souNarrador && !souJogador && seguindo !== null && !encerrado && <SeguirSessao key={String(seguindo)} capitulo={cap.id} inicial={seguindo} />}
             {souEquipe && <Exportar capitulo={cap.id} />}
+            <button className="btn" aria-pressed={painel === 'busca'} title="Buscar um texto nesta sessão" onClick={() => setPainel(painel === 'busca' ? null : 'busca')}>🔍 Buscar</button>
             <button className="btn" title="Ocultar o cabeçalho" aria-label="Ocultar cabeçalho" onClick={() => trocarCab(true)}>▴ Ocultar</button>
             <button className="btn so-pc" aria-pressed={esqFechada && dirFechada} onClick={() => { const f = !(esqFechada && dirFechada); setEsqFechada(f); setDirFechada(f); }}>Modo foco</button>
             <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>
@@ -513,6 +538,23 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <div className="row" style={{ marginTop: 10 }}>
               {painel === 'pausar' && <button className="btn" onClick={async () => { await rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); setPainel(null); }}>Pausar sem publicar</button>}
               <button className="btn" onClick={() => setPainel(null)}>Voltar</button>
+            </div>
+          </div>
+        )}
+        {painel === 'busca' && (
+          <div className="card painel-sessao painel-busca">
+            <div className="row" style={{ gap: 6 }}>
+              <input className="input" type="search" autoFocus value={buscaQ} onChange={(e) => setBuscaQ(e.target.value)} placeholder="Buscar nesta sessão (cena, SC, SP, privadas)…" style={{ flex: 1 }} />
+              <button className="btn" onClick={() => setPainel(null)}>Fechar</button>
+            </div>
+            {buscaQ.trim().length >= 2 && <div className="small muted" style={{ marginTop: 6 }}>{achados.length ? `${achados.length} resultado${achados.length > 1 ? 's' : ''} · clique para ir até a mensagem` : 'Nada encontrado nesta sessão.'}</div>}
+            <div className="busca-res">
+              {achados.map((m) => (
+                <button key={m.id} className="busca-item" onClick={() => irParaMensagem(m)}>
+                  <div className="small"><b>{m.canal === 'cena' ? (m.tipo === 'an' ? 'A.N.' : 'A.P.') : { sc: 'Chat S.C.', sp: 'Chat S.P.', objecao: 'Chat da Objeção', privada: 'Privada' }[m.canal]}</b> <span className="muted">· {m.canal === 'cena' ? (m.tipo === 'an' ? 'Narrador' : m.personagem) : nome(m.autor)} · {dataHora(m.criada_em)}</span></div>
+                  <div className="busca-trecho"><Marcado texto={trechoBusca(m.texto, buscaQ)} q={buscaQ} /></div>
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -653,7 +695,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               )}
               <div className="chat-lista">
                 {msgsChat.map((m) => m.apagada ? avisoApagada(m, msgsChat) : (
-                  <div key={m.id} className="chat-m">
+                  <div key={m.id} id={`cm-${m.id}`} className="chat-m">
                     <Avatar perfil={membros[m.autor]} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="small"><b>{nome(m.autor)}</b> <span className="muted">{hora(m.criada_em)}</span> {selosDe(m)}</div>
