@@ -1,10 +1,13 @@
 'use client';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Emojis from '../Emojis';
+import { envolver as envolverCampo, recuar, substituir, lerRecuoAuto, gravarRecuoAuto } from '../../lib/campoTexto';
 
 // Campo de mensagem no estilo Telegram: uma linha que cresce sozinha,
 // botões de formatação escondidos em "Aa", e o botão redondo de enviar.
-export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null }) {
+export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null, recuoAuto = false }) {
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { if (recuoAuto) setAuto(lerRecuoAuto()); }, [recuoAuto]);
   const [sug, setSug] = useState(null); // lista do @: { ini, fim, itens, i }
   const arquivo = useRef(null);
   const [subindo, setSubindo] = useState(false);
@@ -14,22 +17,19 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
   const [formatar, setFormatar] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
+    const rolagem = el.scrollTop; // não deixa o campo pular para o fim ao crescer
     el.style.height = 'auto';
     const linha = parseFloat(getComputedStyle(el).lineHeight) || 22;
     el.style.height = Math.min(el.scrollHeight, linha * maxLinhas + 16) + 'px';
+    el.scrollTop = rolagem;
   }, [valor, maxLinhas]);
-  const envolver = (antes, depois = antes) => {
-    const el = ref.current; if (!el) return;
-    const a = el.selectionStart, b = el.selectionEnd;
-    setValor(valor.slice(0, a) + antes + valor.slice(a, b) + depois + valor.slice(b));
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + antes.length, b + antes.length); });
-  };
+  const envolver = (antes, depois = antes) => envolverCampo(ref.current, antes, depois, setValor);
   const travessao = () => {
     const el = ref.current; if (!el) return;
-    const a = el.selectionStart, ini = valor.lastIndexOf('\n', a - 1) + 1;
-    const pos = valor.slice(ini, a).trim() === '' ? ini : a;
-    setValor(valor.slice(0, pos) + '— ' + valor.slice(pos));
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(pos + 2, pos + 2); });
+    const v = el.value, a = el.selectionStart, ini = v.lastIndexOf('\n', a - 1) + 1;
+    const antesDoCursor = v.slice(ini, a);
+    const pos = antesDoCursor.trim() === '' ? a : a; // depois do recuo, se houver
+    substituir(el, pos, pos, '— ', pos + 2, pos + 2, setValor);
   };
   const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const procurarMencao = (texto, pos) => {
@@ -54,6 +54,7 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
       if (e.key === 'Escape') { setSug(null); return; }
     }
     const mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'Tab' && !mod && !e.altKey) { e.preventDefault(); recuar(ref.current, e.shiftKey, setValor); return; }
     if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); envolver('**'); }
     else if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); envolver('*'); }
     else if (e.key === 'Enter' && (mod || (enterEnvia && !e.shiftKey && !('ontouchstart' in window)))) { e.preventDefault(); if (valor.trim()) onEnviar(); }
@@ -74,6 +75,8 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           <button type="button" className="btn" title="Itálico (Ctrl+I)" onClick={() => envolver('*')} disabled={desabilitado}><i>I</i></button>
           <button type="button" className="btn" title="Travessão de diálogo" onClick={travessao} disabled={desabilitado}>—</button>
           <button type="button" className="btn" title="Aspas para pensamento" onClick={() => envolver('"')} disabled={desabilitado}>" "</button>
+          <button type="button" className="btn" title="Recuo de parágrafo (Tab · Shift+Tab tira)" onClick={() => recuar(ref.current, false, setValor)} disabled={desabilitado}>⇥</button>
+          {recuoAuto && <button type="button" className="btn" aria-pressed={auto} title="Ao enviar, cada parágrafo ganha o recuo sozinho" onClick={() => { setAuto(!auto); gravarRecuoAuto(!auto); }}>⇥ automático{auto ? ': sim' : ''}</button>}
         </div>
       )}
       {sug && (

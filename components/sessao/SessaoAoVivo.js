@@ -24,6 +24,7 @@ import { useFixados, comFixadosPrimeiro } from '../../lib/fixados';
 import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
+import { prepararRecuo, lerRecuoAuto } from '../../lib/campoTexto';
 import AvisoApagada from '../AvisoApagada';
 import { useDispensadas } from '../../lib/dispensadas';
 import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
@@ -290,7 +291,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const enviarCena = async (t) => {
     if (!t.trim() || enviando) return;
     setEnviando(true);
-    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: t, p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
+    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: prepararRecuo(t, lerRecuoAuto()), p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
     if (ok && t === texto) { setTexto(''); if (!['-', '--'].includes(t.trim())) conferirOcultas(t); }
     setEnviando(false);
     colado.current = true;
@@ -331,7 +332,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     } catch (e) { setErro(e.message); }
   };
   const salvarEdicao = async () => {
-    const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: editando.texto });
+    const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: prepararRecuo(editando.texto, false) });
     if (!r) return;
     setEditando(null);
     if (r === 'pendente') setAviso('Edição enviada. Todos continuam vendo a versão atual até o Narrador aprovar.');
@@ -575,7 +576,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souJogador && meusPers.length > 1 && (
               <label className="small">Como <select value={personagem || meusPers[0]} onChange={(e) => setPersonagem(e.target.value)}>{meusPers.map((n) => <option key={n}>{n}</option>)}</select></label>
             )}
-            <Compositor valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
+            <Compositor recuoAuto valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
               placeholder={podeCena ? (souNarrador ? 'A.N. do Narrador…' : 'Sua ação…') : motivo}
               esquerda={cap.estado === 'ao_vivo' ? <Dados liberado={cap.dados_liberados} souNarrador={souNarrador} pers={meusPers} rolar={rolar} compacto /> : null}
               vazio={<span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
