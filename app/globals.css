@@ -588,3 +588,14 @@ body.puxando iframe { pointer-events: none; }
 .msg-p + .selo-editada, .cg-texto > .selo-editada { margin-left: 0; display: block; }
 
 .m-marca-hora { opacity: .75; font-variant-numeric: tabular-nums; }
+/* Busca de textos (sessões, Biblioteca, dentro da sessão) */
+.busca-textos { padding: 14px; }
+.busca-res { display: grid; gap: 6px; margin-top: 10px; max-height: 60vh; overflow: auto; }
+.busca-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; text-decoration: none; }
+.busca-item:hover { border-color: var(--accent); background: var(--surf2); }
+.busca-item .tag { margin-left: 6px; }
+.busca-trecho { margin-top: 3px; font-size: 14px; line-height: 1.45; color: var(--fg2, var(--text)); }
+.busca-trecho mark, .busca-item mark { background: #fde68a; color: #111; border-radius: 3px; padding: 0 1px; }
+.painel-busca .busca-res { max-height: 45vh; }
+@keyframes achado { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); background-color: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.achado { animation: achado 2.6s ease-out; border-radius: 6px; }

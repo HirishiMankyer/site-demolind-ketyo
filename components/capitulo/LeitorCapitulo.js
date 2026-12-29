@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bloco, estiloParagrafo } from './Fiel';
+import { alvoDaBusca, normCmp, rolarAteTrecho } from '../../lib/textoBusca';
 
 // Leitor dos capítulos revisados: modo página (texto corrido) e modo livro (folhas como no Word).
 // No PC, as folhas têm o tamanho e as margens do Word, reduzidas para caber na tela.
@@ -164,6 +165,20 @@ export default function LeitorCapitulo({ secoes, midiaUrl, chave, previews = {} 
     return out;
   }, [folhas]);
 
+  // veio de uma busca (?t=…&q=…): abre na folha do trecho e marca a palavra
+  const alvo = useRef(undefined);
+  useEffect(() => { alvo.current = alvoDaBusca(); if (alvo.current) setQ(alvo.current.q); }, []);
+  useEffect(() => {
+    const a = alvo.current; if (!a) return;
+    if (modo === 'livro') {
+      if (!folhas) return;
+      const txt = (f) => normCmp(f.itens.map(({ b }) => b.texto || (b.k === 'tabela' ? JSON.stringify(b) : '')).join(' '));
+      const nt = normCmp(a.t), nq = normCmp(a.q);
+      let i = folhas.findIndex((f) => txt(f).includes(nt)); if (i < 0) i = folhas.findIndex((f) => txt(f).includes(nq));
+      if (i >= 0) { ir(i); setTimeout(() => rolarAteTrecho(caixa.current, a), 250); }
+      alvo.current = null;
+    } else { const t = setTimeout(() => { rolarAteTrecho(caixa.current, a); alvo.current = null; }, 400); return () => clearTimeout(t); }
+  }, [modo, folhas]); // eslint-disable-line
   const buscar = () => {
     if (!q) return;
     const ql = q.toLowerCase();
