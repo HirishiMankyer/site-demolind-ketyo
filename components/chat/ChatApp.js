@@ -13,6 +13,8 @@ import Compositor from '../sessao/Compositor';
 import BotaoDenunciar from '../BotaoDenunciar';
 import EscolherMembros from './EscolherMembros';
 import { fmtContagem } from '../../lib/contagem';
+import AvisoApagada from '../AvisoApagada';
+import { useDispensadas } from '../../lib/dispensadas';
 
 const SALAS = { publico: ['🌐', 'Público', 'Aberto a todos os membros.'], protagonistas: ['⚔️', 'Protagonistas', 'Só protagonistas, editores e o Narrador.'], editores: ['🛡', 'Editores', 'Só os editores e o Narrador.'] };
 const PREFS = [['todas', 'Todas as mensagens'], ['mencoes', 'Só quando me citam'], ['nada', 'Nada']];
@@ -157,6 +159,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const espera = Math.max(0, Math.ceil(((liberaEm[k] || 0) - agora) / 1000));
   const quemDigita = Object.entries(digitando[k] || {}).filter(([, t]) => agora - t < 5000).map(([id]) => membros[id]?.nome || 'Alguém');
   const atual = msgs[k] || [];
+  const [dispChat, dispensarChat] = useDispensadas('chat', equipe);
+  const visiveis = useMemo(() => atual.filter((m) => !m.apagada || (equipe && !dispChat.has(m.id))), [atual, equipe, dispChat]);
   const porId = useMemo(() => Object.fromEntries(atual.map((m) => [m.id, m])), [atual]);
   useEffect(() => { setFixadas(atual.filter((m) => m.fixada_em && !m.apagada).sort((a, b) => new Date(b.fixada_em) - new Date(a.fixada_em))); }, [atual]);
   useEffect(() => { setRespondendo(null); setEditando(null); }, [k]);
@@ -329,9 +333,10 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
         </header>
         <div className="chat-lista" ref={lista} onScroll={() => { const el = lista.current; colado.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }}>
           {!msgs[k] && !erro && <p className="small muted">Carregando…</p>}
-          {msgs[k] && !atual.length && <p className="small muted" style={{ textAlign: 'center', marginTop: 30 }}>Nenhuma mensagem ainda. Diga oi! 👋</p>}
-          {atual.map((m, i) => {
-            const p = membros[m.autor]; const ant = atual[i - 1];
+          {msgs[k] && !visiveis.length && <p className="small muted" style={{ textAlign: 'center', marginTop: 30 }}>Nenhuma mensagem ainda. Diga oi! 👋</p>}
+          {visiveis.map((m, i) => {
+            if (m.apagada) { const todas = visiveis.filter((x) => x.apagada).map((x) => x.id); return <AvisoApagada key={m.id} de={membros[m.autor]?.nome} por={m.apagada_por ? membros[m.apagada_por]?.nome || 'equipe' : null} em={m.apagada_em} onOcultar={() => dispensarChat(m.id)} onOcultarTodos={() => dispensarChat(todas)} total={todas.length} />; }
+            const p = membros[m.autor]; const ant = visiveis[i - 1];
             const junto = ant && ant.autor === m.autor && !ant.apagada && new Date(m.criada_em) - new Date(ant.criada_em) < 5 * 60e3;
             const pramim = m.todos || (m.mencoes || []).includes(eu);
             return (
@@ -340,7 +345,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
                 {!junto ? <Avatar perfil={p || { nome: '?' }} /> : <span className="cg-esp" title={hora(m.criada_em)} />}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   {!junto && <div className="small"><Link className="com-nome" href={`/membros/${m.autor}`}>{p?.nome || 'Membro'}</Link>{rotulosCargo(p).filter((r) => r !== 'Leitor').map((r) => <span key={r} className="tag cargo">{r}</span>)} <span className="muted">{hora(m.criada_em)}</span></div>}
-                  {m.resposta && !m.apagada && (() => { const o = porId[m.resposta]; return (
+                  {m.resposta && !m.apagada && (() => { const o = porId[m.resposta]; if (o?.apagada && !equipe) return null; return (
                     <button className="cg-resp" onClick={() => irPara(m.resposta)} title="Ir para a mensagem respondida">
                       <span>↪</span> <b>{o ? membros[o.autor]?.nome || 'Membro' : ''}</b> <span className="muted">{trechoDe(o)}</span>
                     </button>); })()}
@@ -364,7 +369,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
                       <button className="cg-reacao mais" onClick={() => setReagindo(m.id)} aria-label="Reagir">＋</button>
                     </div>
                   )}
-                  {i === atual.length - 1 && !m.apagada && (() => { const q = quemViu(m); return q.length > 0 && (
+                  {i === visiveis.length - 1 && !m.apagada && (() => { const q = quemViu(m); return q.length > 0 && (
                     <button className="cg-vistos" onClick={() => setVerVistos(m)} title="Ver quem visualizou">
                       {q.slice(0, 5).map((v) => <Avatar key={v.perfil} perfil={membros[v.perfil] || { nome: '?' }} />)}
                       <span>Visto por {q.length > 3 ? q.length + ' pessoas' : q.map((v) => membros[v.perfil]?.nome || 'Membro').join(', ')}</span>

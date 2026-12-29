@@ -33,7 +33,7 @@ export default async function CapituloBiblioteca({ params }) {
   if (!cap || cap.estado !== 'encerrado') notFound();
   const [{ data: versoes }, { data: msgs }, { v, w, narrador, equipe }, membros, { data: vizinhos }] = await Promise.all([
     sb.from('capitulo_versoes').select('*').eq('capitulo', cap.id).order('numero'),
-    sb.from('mensagens').select('*').eq('capitulo', cap.id).in('canal', ['cena', 'sc', 'sp']).order('id').limit(10000),
+    sb.from('mensagens').select('*').eq('capitulo', cap.id).in('canal', ['cena', 'sc', 'sp']).eq('apagada', false).order('id').limit(10000),
     wikiDoViewer(), membrosMapa(),
     (cap.gaiden_de ? sb.from('capitulos').select('id, numero').eq('rpg', cap.rpg).eq('gaiden_de', cap.gaiden_de) : sb.from('capitulos').select('id, numero').eq('rpg', cap.rpg).is('gaiden_de', null)).eq('estado', 'encerrado').order('numero')
   ]);

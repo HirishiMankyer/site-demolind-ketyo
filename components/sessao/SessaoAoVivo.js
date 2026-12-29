@@ -24,6 +24,9 @@ import { useFixados, comFixadosPrimeiro } from '../../lib/fixados';
 import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
+import AvisoApagada from '../AvisoApagada';
+import { useDispensadas } from '../../lib/dispensadas';
+import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
 
 const TZ = 'America/Sao_Paulo';
 const hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
@@ -92,6 +95,34 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const jogadores = useMemo(() => [...new Set((cap.protagonistas || []).map((p) => p.perfil))], [cap.protagonistas]);
   const souNarrador = viewer?.cargo === 'narrador';
   const souEquipe = souNarrador || viewer?.cargo === 'editor';
+  const [dispensadas, dispensar] = useDispensadas('sessao', souEquipe);
+  // apagadas: somem para todos; a equipe vê um aviso (até ocultar)
+  const mostrar = (m) => !m.apagada || (souEquipe && !dispensadas.has(m.id));
+  const naoLidasCaps = useSessoesNaoLidas(!!viewer);
+  // largura do painel da direita (cada membro regula a sua)
+  const [largDir, setLargDir] = useState(360);
+  useEffect(() => { const v = Number(lerLocal('dk-larg-dir', 360)); if (v) setLargDir(v); }, []);
+  const telaRef = useRef(null);
+  const puxarDivisoria = (e) => {
+    e.preventDefault();
+    const tela = telaRef.current; if (!tela) return;
+    const el = e.currentTarget; el.setPointerCapture?.(e.pointerId);
+    document.body.classList.add('puxando');
+    let ultimo = largDir;
+    const mover = (ev) => {
+      const r = tela.getBoundingClientRect();
+      const max = Math.max(280, Math.min(900, r.width - (esqFechada ? 44 : 220) - 380));
+      ultimo = Math.round(Math.min(max, Math.max(260, r.right - ev.clientX)));
+      setLargDir(ultimo);
+    };
+    const soltar = () => { document.body.classList.remove('puxando'); el.removeEventListener('pointermove', mover); el.removeEventListener('pointerup', soltar); el.removeEventListener('pointercancel', soltar); gravarLocal('dk-larg-dir', ultimo); };
+    el.addEventListener('pointermove', mover); el.addEventListener('pointerup', soltar); el.addEventListener('pointercancel', soltar);
+  };
+  const ajustarComTeclado = (e) => {
+    const d = e.key === 'ArrowLeft' ? 20 : e.key === 'ArrowRight' ? -20 : 0;
+    if (!d) return; e.preventDefault();
+    setLargDir((w) => { const n = Math.min(900, Math.max(260, w + d)); gravarLocal('dk-larg-dir', n); return n; });
+  };
   const souJogador = !!viewer && jogadores.includes(viewer.id);
   const grupo = jogadores.length > 1;
   const meusPers = (cap.protagonistas || []).filter((p) => p.perfil === viewer?.id).map((p) => p.nome);
@@ -180,6 +211,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         setVistos((v) => [...v, { perfil: viewer.id, ate, em: new Date().toISOString(), canal: chave, local: true }]);
         sb.rpc('marcar_visto', { p_capitulo: cap.id, p_ate: ate, p_canal: chave }).then(({ error }) => {
           if (error && /marcar_visto/.test(error.message)) sb.rpc('marcar_visto', { p_capitulo: cap.id, p_ate: ate }); // banco ainda sem o chats-lidos.sql
+          else if (!error) window.dispatchEvent(new Event('dk-sessao-lido'));
         });
       }
     }, 3000);
@@ -206,7 +238,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   }, [primeiraVez, jogadores, membros]);
 
   // rolagem
-  const cena = useMemo(() => msgs.filter((m) => m.canal === 'cena' && !(m.tipo === 'marca' && m.desfeita)), [msgs]);
+  const cena = useMemo(() => msgs.filter((m) => m.canal === 'cena' && !(m.tipo === 'marca' && m.desfeita) && mostrar(m)), [msgs, souEquipe, dispensadas]); // eslint-disable-line
   useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; }, [cena.length]);
   const rolou = () => { const el = lista.current; if (el) colado.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; };
 
@@ -220,7 +252,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   else if (souJogador) { podeCena = cap.turno === 'jogadores'; if (!podeCena) motivo = 'Vez do Narrador. Espere o "-".'; }
   else motivo = 'Você está assistindo. Comente no SC.';
 
-  const ultimaCena = [...cena].reverse().find((m) => m.tipo !== 'sistema');
+  const ultimaCena = [...cena].reverse().find((m) => m.tipo !== 'sistema' && !m.apagada);
   const idade = ultimaCena ? (agora - new Date(ultimaCena.criada_em)) / 1000 : 0;
   const podeDesfazer = ultimaCena?.tipo === 'marca' && !encerrado && (souNarrador || (idade <= 60 && (ultimaCena.autor === viewer?.id || (ultimaCena.marca === 'fim_grupo' && souJogador))));
   const ausente = souNarrador && cap.estado === 'ao_vivo' && !objecao && cap.turno === 'jogadores' && cap.ausencia_desde
@@ -308,7 +340,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const pausarOuEncerrar = (qual) => { if (citadasPendentes.length) setPainel(qual === 'encerrar' ? 'encerrar' : 'pausar'); else if (qual === 'encerrar') setPainel('encerrar'); else rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); };
 
   // ---------- chats ----------
-  const msgsChat = msgs.filter((m) => m.canal === chat && (chat !== 'privada' || !souNarrador || m.conversa_com === conversa) && (chat !== 'objecao' || m.objecao === cap.objecao_ativa));
+  const msgsChat = msgs.filter((m) => m.canal === chat && mostrar(m) && (chat !== 'privada' || !souNarrador || m.conversa_com === conversa) && (chat !== 'objecao' || m.objecao === cap.objecao_ativa));
   const conversas = souNarrador ? [...new Set(msgs.filter((m) => m.canal === 'privada').map((m) => m.conversa_com))] : [];
 
   // o que está na tela (para marcar como visto) e o que ainda não foi visto em cada conversa
@@ -323,12 +355,12 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const naoVistas = useMemo(() => {
     if (!viewer) return [];
     const meuAte = (chave) => vistos.reduce((a, v) => (v.perfil === viewer.id && (!v.canal || v.canal === chave) ? Math.max(a, v.ate) : a), 0);
-    const chaves = [['sc', 'SC'], ...(podeVerSP ? [['sp', 'SP']] : []), ...(naObjecao ? [['objecao', 'da Objeção']] : []),
-      ...(souNarrador ? conversas.map((id) => ['privada:' + id, nome(id)]) : [['privada:' + viewer.id, 'do Narrador']])];
+    const chaves = [['sc', 'Chat S.C.'], ...(podeVerSP ? [['sp', 'Chat S.P.']] : []), ...(naObjecao ? [['objecao', 'Chat da Objeção']] : []),
+      ...(souNarrador ? conversas.map((id) => ['privada:' + id, 'Privada · ' + nome(id)]) : [['privada:' + viewer.id, 'Privada · Narrador']])];
     return chaves.map(([chave, rotulo]) => {
       if (chatNaTela && chave === chaveChat) return { chave, rotulo, n: 0 };
       const ate = meuAte(chave);
-      const n = msgs.filter((m) => m.canal !== 'cena' && chaveDe(m) === chave && m.autor !== viewer.id && m.id > ate && !m.desfeita && (chave !== 'objecao' || m.objecao === cap.objecao_ativa)).length;
+      const n = msgs.filter((m) => m.canal !== 'cena' && chaveDe(m) === chave && m.autor !== viewer.id && m.id > ate && !m.desfeita && !m.apagada && (chave !== 'objecao' || m.objecao === cap.objecao_ativa)).length;
       return { chave, rotulo, n };
     });
   }, [msgs, vistos, viewer, podeVerSP, naObjecao, souNarrador, conversas.join(), chatNaTela, chaveChat, cap.objecao_ativa]); // eslint-disable-line
@@ -361,11 +393,24 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       </span>
     );
   };
+  const podeApagar = (m) => !!viewer && !m.apagada && !['marca', 'sistema'].includes(m.tipo) && (souEquipe || (m.autor === viewer.id && m.canal !== 'cena'));
+  const apagar = async (m) => {
+    if (!confirm(m.canal === 'cena' ? 'Apagar esta mensagem da cena? Ela some para todos (e da Biblioteca).' : 'Apagar esta mensagem? Ela some para todos.')) return;
+    const { data, error } = await sb.rpc('apagar_mensagem', { p_id: m.id });
+    if (error) { setErro(/apagar_mensagem/.test(error.message) ? 'Falta rodar o apagar-e-contagens.sql no Supabase.' : error.message); return; }
+    if (data) sb.storage.from('chat').remove([data]);
+    setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, apagada: true, apagada_por: viewer.id, apagada_em: new Date().toISOString(), texto: '', imagem: null } : x)));
+  };
+  const avisoApagada = (m, lista) => {
+    const todas = lista.filter((x) => x.apagada).map((x) => x.id);
+    return <AvisoApagada key={m.id} de={m.canal === 'cena' && m.tipo === 'an' ? 'Narrador' : m.personagem && m.canal === 'cena' ? `${m.personagem} (${nome(m.autor)})` : nome(m.autor)} por={m.apagada_por ? nome(m.apagada_por) : null} em={m.apagada_em} onOcultar={() => dispensar(m.id)} onOcultarTodos={() => dispensar(todas)} total={todas.length} />;
+  };
   const acoesDe = (m) => (
     <span className="m-acoes">
       {podeEditar(m) && <button className="link-btn" onClick={() => setEditando({ id: m.id, texto: m.texto })}>Editar</button>}
       {podeObjecao && m.canal === 'cena' && <button className="link-btn" title="Levantar Objeção sobre esta mensagem" onClick={() => { setMarcada(m.id); setPainel('objecao'); }}>⚑ Objeção</button>}
       {viewer && m.canal !== 'cena' && m.autor !== viewer.id && <BotaoDenunciar tipo="sessao" alvo={m.id} />}
+      {podeApagar(m) && <button className="link-btn apagar" onClick={() => apagar(m)} title="Apagar mensagem">Apagar</button>}
     </span>
   );
   const corpoDe = (m) => editando?.id === m.id ? (
@@ -376,16 +421,16 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   ) : <>{!(m.imagem && m.texto === '🖼') && <Texto texto={m.texto} linker={linker} ocultas={ocultasSet} onLink={abrirWiki} semLinks={semLinks} />}{m.imagem && <ImagemChat caminho={m.imagem} />}</>;
   const selosDe = (m) => <>{m.editada && <span className="tag rascunho">editada</span>}{m.edicao_pendente && <span className="tag oculta">edição pendente</span>}</>;
 
-  const cols = celular ? undefined : `${esqFechada ? '44px' : '220px'} minmax(0, 1fr) ${dirFechada ? '44px' : '360px'}`;
+  const cols = celular ? undefined : `${esqFechada ? '44px' : '220px'} minmax(0, 1fr) ${dirFechada ? '44px' : largDir + 'px'}`;
 
   return (
-    <div className="sessao-tela" style={{ gridTemplateColumns: cols }}>
+    <div className="sessao-tela" ref={telaRef} style={{ gridTemplateColumns: cols }}>
       <nav className="sessao-abas" aria-label="Seções da sessão">
-        {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}{k === 'lado' && <Contador itens={naoVistas} />}</button>)}
+        {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}{k === 'lado' && <Contador itens={naoVistas} />}{k === 'capitulos' && <Contador itens={Object.entries(naoLidasCaps).filter(([id]) => Number(id) !== cap.id).flatMap(([, l]) => l).map((i, n) => ({ ...i, chave: i.grupo + i.chave + n }))} />}</button>)}
       </nav>
 
       {esqFechada && !celular ? (
-        <aside className="sessao-faixa esq"><button className="btn" title="Mostrar capítulos" aria-label="Mostrar capítulos" onClick={() => setEsqFechada(false)}>☰</button></aside>
+        <aside className="sessao-faixa esq"><button className="btn com-contador" title="Mostrar capítulos" aria-label="Mostrar capítulos" onClick={() => setEsqFechada(false)}>☰<Contador itens={Object.entries(naoLidasCaps).filter(([id]) => Number(id) !== cap.id).flatMap(([, l]) => l).map((i, n) => ({ ...i, chave: i.grupo + i.chave + n }))} /></button></aside>
       ) : (
         <aside className={`sessao-esq ${aba === 'capitulos' ? 'mostrar' : ''}`} aria-label="Capítulos recentes">
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}><b className="small">Capítulos</b><button className="btn so-pc" title="Recolher" aria-label="Recolher capítulos" onClick={() => setEsqFechada(true)}>‹</button></div>
@@ -395,7 +440,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               {g.lista.map((c) => (
                 <Link key={c.id} href={c.tipo === 'narracao' ? `/biblioteca/${c.id}` : `/sessoes/${c.id}`} className={`cap-item ${c.id === cap.id ? 'on' : ''}`}>
                   <span>Cap. {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</span>
-                  {c.estado !== 'encerrado' && <span className="tag cargo">{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
+                  <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                    {c.estado !== 'encerrado' && <span className="tag cargo">{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
+                    {c.id !== cap.id && <Contador itens={(naoLidasCaps[c.id] || []).map((i) => ({ ...i, rotulo: i.chave.startsWith('privada:') ? rotuloCanal(i.chave, nome(i.chave.slice(8))) : i.rotulo }))} />}
+                  </span>
                 </Link>
               ))}
             </div>
@@ -481,8 +529,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <button className="btn" onClick={() => mudarZoom(0.1)} disabled={zoom >= 1.8} aria-label="Aumentar o texto" title="Aumentar">A+</button>
           </div>
           {cena.map((m) => {
+            if (m.apagada) return avisoApagada(m, cena);
             if (m.tipo === 'sistema') return <div key={m.id} className="m-sistema">{m.texto}</div>;
-            if (m.tipo === 'dado') return <div key={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks /></div>;
+            if (m.tipo === 'dado') return <div key={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks />{souEquipe && <button className="link-btn apagar" style={{ marginLeft: 8 }} onClick={() => apagar(m)}>Apagar</button>}</div>;
             if (m.tipo === 'marca') return <div key={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)}</span></div>;
             const an = m.tipo === 'an';
             const cor = corDe(m);
@@ -549,6 +598,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         </aside>
       ) : (
         <aside className={`sessao-dir ${aba === 'lado' ? 'mostrar' : ''}`} aria-label="Chats e wiki">
+          {!celular && <div className="sessao-alca" role="separator" aria-orientation="vertical" aria-label="Arraste para mudar a largura do painel" title="Arraste para aumentar ou diminuir (dois cliques voltam ao normal)" tabIndex={0}
+            onPointerDown={puxarDivisoria} onKeyDown={ajustarComTeclado} onDoubleClick={() => { setLargDir(360); gravarLocal('dk-larg-dir', 360); }} />}
           <div className="row" style={{ gap: 6, marginBottom: 8 }}>
             <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats{lado !== 'chats' && <Contador itens={naoVistas} />}</button>
             <button className="btn" aria-pressed={lado === 'wiki'} onClick={() => setLado('wiki')}>Wiki{fichas.length ? ' e ficha' : ''}</button>
@@ -592,7 +643,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 </select>
               )}
               <div className="chat-lista">
-                {msgsChat.map((m) => (
+                {msgsChat.map((m) => m.apagada ? avisoApagada(m, msgsChat) : (
                   <div key={m.id} className="chat-m">
                     <Avatar perfil={membros[m.autor]} />
                     <div style={{ minWidth: 0, flex: 1 }}>
