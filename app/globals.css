@@ -586,3 +586,5 @@ body.puxando iframe { pointer-events: none; }
 .selo-motivo { font-style: normal; }
 .campo-motivo { font-size: 13px; padding: 6px 10px; }
 .msg-p + .selo-editada, .cg-texto > .selo-editada { margin-left: 0; display: block; }
+
+.m-marca-hora { opacity: .75; font-variant-numeric: tabular-nums; }
