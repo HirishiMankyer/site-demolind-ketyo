@@ -1,6 +1,7 @@
 import { loadWiki, pageFolder, categoriasAtuais } from '../../../lib/wiki';
 import { getViewer, ehNarrador } from '../../../lib/viewer';
 import EditorCategorias from '../../../components/EditorCategorias';
+import MoverVarias from '../../../components/MoverVarias';
 
 export const metadata = { title: 'Categorias da Wiki · Equipe' };
 
@@ -20,7 +21,9 @@ export default async function Categorias() {
     <div style={{ display: 'grid', gap: 12 }}>
       {!ehNarrador(v) && <div className="msg erro">Só o Narrador muda as categorias.</div>}
       {extras.length > 0 && <div className="aviso-equipe">Há páginas em categorias que não estão na lista: <b>{extras.join(', ')}</b>. Adicione com o mesmo nome para escolher a posição, ou mude a pasta dessas páginas.</div>}
-      {ehNarrador(v) && <EditorCategorias inicial={conf} contagem={contagem} docxCats={[...docx].sort((a, b) => a.localeCompare(b, 'pt-BR'))} />}
+      {ehNarrador(v) && <MoverVarias paginas={w.pages.map((p) => ({ nome: p.name, slug: p.slug, pasta: pageFolder(p, w.conf), fixa: !!w.conf.paginas?.[p.name] })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))}
+        pastas={w.conf.pastas.flatMap((p) => [p, ...(w.conf.subpastas?.[p] || []).map((s) => `${p}/${s}`)])} />}
+      {ehNarrador(v) && <EditorCategorias key={JSON.stringify(conf)} inicial={conf} contagem={contagem} docxCats={[...docx].sort((a, b) => a.localeCompare(b, 'pt-BR'))} />}
     </div>
   );
 }

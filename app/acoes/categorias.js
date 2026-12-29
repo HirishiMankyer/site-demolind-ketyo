@@ -43,3 +43,15 @@ export async function moverPagina(nome, pasta) {
     return await gravar({ ...c, paginas });
   } catch (e) { return { erro: e.message }; }
 }
+
+// Move várias páginas de uma vez (pasta vazia = cada uma volta à pasta que o .docx indica)
+export async function moverPaginas(nomes, pasta) {
+  try {
+    const lista = [...new Set((nomes || []).map(String))].slice(0, 2000);
+    if (!lista.length) return { erro: 'Escolha pelo menos uma página.' };
+    const c = await categoriasAtuais();
+    const paginas = { ...(c.paginas || {}) };
+    for (const n of lista) { if (pasta) paginas[n] = pasta; else delete paginas[n]; }
+    return await gravar({ ...c, paginas });
+  } catch (e) { return { erro: e.message }; }
+}
