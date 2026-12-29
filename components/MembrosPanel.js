@@ -65,7 +65,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
       setOn(a.data || []); setOff(b.error ? [] : b.data || []);
     };
     carregar();
-    const t = setInterval(carregar, 30000);
+    const t = setInterval(carregar, 5000); // quem saiu some em ~10 s
     window.addEventListener('dk-presenca', carregar);
     return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', carregar); };
   }, []);
@@ -126,7 +126,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
       {on && fixados.some((id) => on.some((m) => m.id === id)) && (
         <section>
           <h3>📌 Fixados — {on.filter((m) => fixados.includes(m.id)).length}</h3>
-          {comFixadosPrimeiro(on.filter((m) => fixados.includes(m.id)), []).map((m) => item(m, <span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')}{m.local ? ' · ' + (m.local.startsWith('no Chat') ? 'no Chat' : m.local) : ''}</span>))}
+          {comFixadosPrimeiro(on.filter((m) => fixados.includes(m.id)), []).map((m) => item(m, <>{m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>🎭 {m.protagonistas.join(', ')}</span>}<span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')}{m.local ? ' · ' + (m.local.startsWith('no Chat') ? 'no Chat' : m.local) : ''}</span></>))}
         </section>
       )}
       {on && GRUPOS.map(([cargo, titulo]) => {
@@ -136,8 +136,9 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
           <section key={cargo}>
             <h3>{titulo} — {g.length}</h3>
             {g.map((m) => item(m, <>
-              {m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>{cargo !== 'jogador' && <b>{rotulosCargo(m).join(' · ')} · </b>}{m.protagonistas.join(', ')} · {tempo(m.no_rpg_desde)}</span>}
-              {m.local && <span className="sub" style={{ display: 'block' }}>{m.local.startsWith('no Chat') ? 'no Chat' : m.local}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>}
+              {/* só o essencial: protagonistas, cargo e onde está */}
+              {m.protagonistas?.length > 0 && <span className="sub" style={{ display: 'block' }}>🎭 {m.protagonistas.join(', ')}</span>}
+              <span className="sub" style={{ display: 'block' }}>{rotulosCargo(m).join(' · ')}{m.local ? ' · ' + (m.local.startsWith('no Chat') ? 'no Chat' : m.local) : ''}{m.local_oculto && <span className="tag oculta">oculto</span>}</span>
             </>))}
           </section>
         );

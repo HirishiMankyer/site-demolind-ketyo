@@ -199,7 +199,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   useEffect(() => {
     const sb = clienteNavegador(); let vivo = true;
     const ver = async () => { const { data } = await sb.rpc('membros_online'); if (vivo && data) { setOnline(new Set(data.map((m) => m.id))); setPresentes(data); } };
-    ver(); const t = setInterval(ver, 30000); window.addEventListener('dk-presenca', ver);
+    ver(); const t = setInterval(ver, 5000); window.addEventListener('dk-presenca', ver);
     return () => { vivo = false; clearInterval(t); window.removeEventListener('dk-presenca', ver); };
   }, []);
 
@@ -480,7 +480,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 <Link key={c.id} href={c.tipo === 'narracao' ? `/biblioteca/${c.id}` : `/sessoes/${c.id}`} className={`cap-item ${c.id === cap.id ? 'on' : ''}`}>
                   <span>Cap. {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</span>
                   <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                    {c.estado !== 'encerrado' && <span className="tag cargo">{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
+                    {c.estado !== 'encerrado' && <span className={`tag ${c.estado === 'pausado' ? 'tag-pausado' : 'tag-vivo'}`}>{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
                     {c.id !== cap.id && <Contador itens={(naoLidasCaps[c.id] || []).map((i) => ({ ...i, rotulo: i.chave.startsWith('privada:') ? rotuloCanal(i.chave, nome(i.chave.slice(8))) : i.rotulo }))} />}
                   </span>
                 </Link>

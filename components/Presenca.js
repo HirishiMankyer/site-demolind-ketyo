@@ -3,7 +3,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { clienteNavegador } from '../lib/supabase/browser';
 
-// Avisa o site de que a pessoa está on-line e onde está (a cada minuto e ao trocar de página).
+// Avisa o site de que a pessoa está on-line e onde está (a cada 4 segundos e ao trocar de página).
 function localDe(path) {
   if (typeof window !== 'undefined' && window.__dkLocal && window.__dkLocal.path === path) return window.__dkLocal.texto;
   if (path === '/') return 'na página inicial';
@@ -27,11 +27,12 @@ export default function Presenca() {
       else window.dispatchEvent(new Event('dk-presenca'));
     };
     const t0 = setTimeout(enviar, 400); // dá tempo da página definir o local
-    const t = setInterval(enviar, 60000);
-    document.addEventListener('visibilitychange', enviar);
+    const t = setInterval(enviar, 4000); // a lista de on-line tira quem ficou 10 s sem sinal
+    const vis = () => { if (document.visibilityState === 'hidden') fechou(); else enviar(); };
+    document.addEventListener('visibilitychange', vis);
     const fechou = () => { try { fetch('/api/offline', { method: 'POST', keepalive: true }); } catch {} };
     window.addEventListener('pagehide', fechou);
-    return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', enviar); window.removeEventListener('pagehide', fechou); };
+    return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', fechou); };
   }, [path]);
   return null;
 }
