@@ -24,6 +24,7 @@ function CamposSessao({ s, proximos, jogadores = [] }) {
         <EscolhaRpg {...{ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }} />
         <label style={{ flex: '1 1 220px' }}>Título do capítulo (opcional)<input className="input" name="titulo_capitulo" defaultValue={s.titulo_capitulo || ''} maxLength={160} placeholder="Ex.: O Despertar" /></label>
         <label style={{ flex: '0 1 220px' }}>Data e hora (Brasília)<input className="input" type="datetime-local" name="quando" defaultValue={s.quando} required /></label>
+        <label style={{ flex: '0 1 170px' }}>Ausência máxima (min)<input className="input" type="number" min={0} max={1440} name="ausencia" defaultValue={s.ausencia_min ?? 30} title="0 = sem limite de ausência" /><span className="small muted">0 = sem limite</span></label>
       </div>
       <EscolhaProtagonistas jogadores={jogadores} rpg={rpg} marcados={s.protagonistas || []} />
       <label>Observação (opcional)<textarea name="descricao" defaultValue={s.descricao} maxLength={1000} style={{ minHeight: 60 }} /></label>
