@@ -69,7 +69,7 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
               <div className="cat-subs">
                 {(c.subpastas[p] || []).map((s) => (
                   <span key={s} className="cat-sub">
-                    <Nome caminho={`${p}/${s}`} rotulo={s} /> <span className="small muted">({total(`${p}/${s}`)})</span>
+                    {nomeCampo(`${p}/${s}`, s)} <span className="small muted">({total(`${p}/${s}`)})</span>
                     {editando?.caminho !== `${p}/${s}` && <>
                       <button className="link-btn" onClick={() => setEditando({ caminho: `${p}/${s}`, nome: s })}>renomear</button>
                       <button className="chip-x" aria-label={`Apagar subcategoria ${s}`} disabled={total(`${p}/${s}`) > 0} title={total(`${p}/${s}`) > 0 ? 'Tem páginas dentro' : 'Apagar'} onClick={() => mudar((x) => { x.subpastas[p] = x.subpastas[p].filter((y) => y !== s); return x; })}>✕</button>
