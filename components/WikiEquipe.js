@@ -3,17 +3,18 @@ import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import EnviarDocx from './EnviarDocx';
-import { tornarAtual, mudarEstado, salvarApelidos } from '../app/acoes/wiki';
+import { tornarAtual, mudarEstado } from '../app/acoes/wiki';
+import { moverPagina } from '../app/acoes/categorias';
 
 const ESTADOS = { publicada: 'Publicada', oculta: 'Oculta (anti-spoiler)', rascunho: 'Rascunho' };
 const data = (d) => d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—';
 
-export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrador, apelidos }) {
+export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrador, pastaAtual, pastaForcada, nomePagina, pastas = [] }) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [msg, setMsg] = useState(null);
   const [novoEstado, setNovoEstado] = useState(estado);
-  const [ap, setAp] = useState(apelidos.join(', '));
+  const [pasta, setPasta] = useState(pastaForcada);
   const rodar = (fn, ok) => start(async () => {
     setMsg(null);
     const r = await fn();
@@ -21,7 +22,7 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
   });
   return (
     <details className="card painel-equipe" open={versoes.some((v) => v.rascunho)}>
-      <summary>Equipe: versões, estado e apelidos</summary>
+      <summary>Equipe: versões, estado e categoria</summary>
       <div style={{ display: 'grid', gap: 22, marginTop: 14 }}>
         <section>
           <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Estado da página</h3>
@@ -59,11 +60,18 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
         </section>
 
         <section>
-          <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Apelidos (também viram link para esta página)</h3>
-          <div className="row">
-            <input className="input" style={{ flex: '1 1 260px' }} value={ap} onChange={(e) => setAp(e.target.value)} placeholder="Ex.: Kaidou, Trilha" />
-            <button className="btn" disabled={pend} onClick={() => rodar(() => salvarApelidos(slug, ap), 'Apelidos salvos.')}>Salvar apelidos</button>
-          </div>
+          <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Categoria (pasta na Wiki)</h3>
+          {narrador ? (
+            <div className="row">
+              <select className="input" style={{ width: 300 }} value={pasta} onChange={(e) => setPasta(e.target.value)}>
+                <option value="">Automática (a do .docx): {pastaForcada ? '' : pastaAtual.replace('/', ' › ')}</option>
+                {pastas.map((p) => <option key={p} value={p}>{p.replace('/', ' › ')}</option>)}
+              </select>
+              <button className="btn" disabled={pend || pasta === pastaForcada} onClick={() => rodar(() => moverPagina(nomePagina, pasta), 'Página movida.')}>Mover</button>
+              <Link className="btn" href="/equipe/categorias">Gerenciar categorias</Link>
+            </div>
+          ) : <p className="small" style={{ margin: 0 }}>{pastaAtual.replace('/', ' › ')} <span className="muted">· só o Narrador muda a categoria</span></p>}
+          <p className="small muted" style={{ marginBottom: 0 }}>Os apelidos agora ficam logo acima, junto do "Citado em".</p>
         </section>
         {msg?.erro && <div className="msg erro">{msg.erro}</div>}
         {msg?.ok && <div className="msg ok">{msg.ok}</div>}

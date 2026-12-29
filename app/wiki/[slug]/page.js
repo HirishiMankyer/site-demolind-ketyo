@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buildTree, pageFolder, lerVersao } from '../../../lib/wiki';
 import { wikiDoViewer } from '../../../lib/publico';
+import ApelidosWiki from '../../../components/ApelidosWiki';
 import Comentarios from '../../../components/Comentarios';
 import WikiReader from '../../../components/WikiReader';
 import WikiTree from '../../../components/WikiTree';
@@ -76,10 +77,11 @@ export default async function WikiPage({ params, searchParams }) {
             <div style={{ marginTop: 6, lineHeight: 1.9 }}>
               {citedBy.length ? citedBy.map((c, i) => <span key={c.slug}>{i > 0 && ' · '}<Link className="wl" href={`/wiki/${c.slug}`}>{c.name}</Link></span>) : <span className="muted">Nenhuma outra página cita esta ainda.</span>}
             </div>
+            <ApelidosWiki key={page.aliases.join('|')} slug={page.slug} apelidos={page.aliases} equipe={equipe} />
             <div className="muted" style={{ marginTop: 10 }}>Categorias: {page.categories.join(', ') || '—'}</div>
           </div>
           <Comentarios tipo="wiki" alvo={page.slug} eu={v?.id} equipe={equipe} />
-          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} apelidos={page.aliases} />}
+          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastaAtual={folder} pastaForcada={w.conf.paginas?.[page.name] || ''} nomePagina={page.name} pastas={w.conf.pastas.flatMap((p) => [p, ...(w.conf.subpastas?.[p] || []).map((s) => `${p}/${s}`)])} />}
         </main>
       </div>
     </div>
