@@ -16,7 +16,8 @@ export async function salvarPerfil(_, form) {
   const campos = {
     descricao: String(form.get('descricao') || '').slice(0, 2000),
     apelidos: lista(form.get('apelidos')),
-    idade: form.get('idade') ? Number(form.get('idade')) : null
+    idade: form.get('idade') ? Number(form.get('idade')) : null,
+    mostrar_idade: form.get('mostrar_idade') === 'on'
   };
   if (campos.idade !== null && !(campos.idade >= 1 && campos.idade <= 120)) return { erro: 'Idade inválida.' };
   if (!v.perfil.nome_travado) {
@@ -24,7 +25,8 @@ export async function salvarPerfil(_, form) {
     if (nome.length < 2 || nome.length > 40) return { erro: 'O nome precisa ter entre 2 e 40 caracteres.' };
     campos.nome = nome;
   }
-  const { error } = await sb.from('perfis').update(campos).eq('id', v.id);
+  let { error } = await sb.from('perfis').update(campos).eq('id', v.id);
+  if (error && /mostrar_idade/.test(error.message)) { delete campos.mostrar_idade; ({ error } = await sb.from('perfis').update(campos).eq('id', v.id)); } // sem o privacidade.sql
   if (error) return { erro: error.message };
   revalidatePath('/', 'layout');
   return { ok: 'Perfil salvo.' };

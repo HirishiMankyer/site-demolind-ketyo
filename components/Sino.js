@@ -51,7 +51,7 @@ export default function Sino({ inicial }) {
     (async () => {
       const { data: { session } } = await sb.auth.getSession();
       const uid = session?.user?.id; if (!uid) return;
-      const { data: p } = await sb.from('perfis').select('avisos').eq('id', uid).maybeSingle();
+      const { data: lp } = await sb.rpc('meu_perfil'); const p = Array.isArray(lp) ? lp[0] : (await sb.from('perfis').select('avisos').eq('id', uid).maybeSingle()).data;
       sons = p?.avisos?.sons || {}; silencio = p?.avisos?.silencio || null;
       canal = sb.channel('avisos-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificacoes', filter: `perfil=eq.${uid}` }, ({ new: n }) => {
         if (n.tipo === 'teste') return;

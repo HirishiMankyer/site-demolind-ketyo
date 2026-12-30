@@ -5,14 +5,18 @@ import { notFound } from 'next/navigation';
 import Avatar from '../../../components/Avatar';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { CARGOS, tempoDesde, getViewer, ehEquipe } from '../../../lib/viewer';
+import { COLUNAS_PUBLICAS } from '../../../lib/perfis';
 
 export default async function PerfilMembro({ params }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await clienteServidor();
   if (!sb) notFound();
-  const { data: m } = await sb.from('perfis').select('*').eq('id', id).maybeSingle();
+  const { data: m } = await sb.from('perfis').select(COLUNAS_PUBLICAS).eq('id', id).maybeSingle();
   if (!m) notFound();
+  // a idade só aparece se a pessoa deixou (ou para ela mesma e a equipe)
+  const { data: idade } = await sb.rpc('idade_de', { p: id });
+  m.idade = idade ?? null;
   const v = await getViewer();
   const desde = new Date(m.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   return (

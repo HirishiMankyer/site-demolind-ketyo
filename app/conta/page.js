@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { rotuloCargo } from '../../lib/cargos';
 import { redirect } from 'next/navigation';
 import { sairDeTodos } from '../acoes/seguranca';
+import ApagarConta from '../../components/ApagarConta';
 import FormAcao from '../../components/FormAcao';
 import FotoPerfil from '../../components/FotoPerfil';
 import AvisoNome from '../../components/AvisoNome';
@@ -38,6 +39,7 @@ export default async function Conta({ searchParams }) {
           </label>
           <label>Apelidos (separados por vírgula)<input className="input" name="apelidos" defaultValue={(p.apelidos || []).join(', ')} /></label>
           <label>Idade<input className="input" name="idade" type="number" min={1} max={120} defaultValue={p.idade || ''} style={{ width: 120 }} /></label>
+          <label className="check"><input type="checkbox" name="mostrar_idade" defaultChecked={!!p.mostrar_idade} /> Mostrar minha idade no perfil para os outros membros <span className="small muted">(desligado, só você e a equipe veem)</span></label>
           <label>Descrição<textarea name="descricao" defaultValue={p.descricao} maxLength={2000} /></label>
         </FormAcao>
       </section>
@@ -70,6 +72,15 @@ export default async function Conta({ searchParams }) {
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Segurança da conta</h2>
         <p className="small" style={{ marginTop: 0 }}>Achou que alguém entrou na sua conta, ou esqueceu ela aberta num aparelho que não é seu? Saia de todos os aparelhos e depois troque a senha.</p>
         <form action={sairDeTodos}><button className="btn danger">Sair de todos os aparelhos</button></form>
+      </section>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Meus dados</h2>
+        <p className="small" style={{ marginTop: 0 }}>Veja o que o site guarda sobre você na <Link className="wl" href="/privacidade">Política de privacidade</Link>.</p>
+        <div className="row" style={{ gap: 8 }}>
+          <a className="btn" href="/api/meus-dados" download>⬇ Baixar meus dados</a>
+        </div>
+        {p.cargo !== 'narrador' && <ApagarConta nome={p.nome} />}
       </section>
     </div>
   );

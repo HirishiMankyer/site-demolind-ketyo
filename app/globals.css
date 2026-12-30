@@ -792,3 +792,8 @@ body.puxando iframe { pointer-events: none; }
 .registro-lista { display: grid; } .registro-item { border-top: 1px solid var(--border); padding: 7px 0; }
 .registro-campos { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; word-break: break-word; }
 .moderacao-conta { margin-top: 14px; background: var(--surf); }
+
+/* ---------- Política de privacidade ---------- */
+.privacidade h2 { font-size: 17px; margin: 20px 0 6px; }
+.privacidade ul { padding-left: 20px; display: grid; gap: 6px; margin: 0; }
+.privacidade p { line-height: 1.6; }
