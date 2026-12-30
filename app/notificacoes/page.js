@@ -65,8 +65,8 @@ export default async function Notificacoes() {
             <legend>Chat</legend>
             <p className="small muted" style={{ margin: '0 0 6px' }}>O mesmo ajuste do ⚙ dentro do Chat.</p>
             {salasDoMembro(v.perfil).map((x) => (
-              <div key={x.k} className="row small" style={{ gap: 8, marginBottom: 6, flexWrap: 'nowrap' }}>
-                <span style={{ minWidth: 150 }}>{x.t}</span>
+              <div key={x.k} className="row small aviso-sala">
+                <span>{x.t}</span>
                 <select className="input" name={'chat_' + x.k} defaultValue={(prefs.chat || {})[x.k] || x.padrao} aria-label={x.t} style={{ width: 'auto', maxWidth: 240 }}>
                   <option value="todas">Todas as mensagens</option>
                   <option value="mencoes">Só quando me citam</option>

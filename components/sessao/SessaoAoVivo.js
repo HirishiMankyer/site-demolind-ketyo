@@ -757,7 +757,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <span style={{ flex: 1, minWidth: 0 }}><b>Você ainda não encerrou sua ação.</b><br /><span className="small">Ainda vai enviar algo?</span></span>
             <span className="row" style={{ gap: 6 }}>
               <button className="btn primary" onClick={adiarLembrete}>Sim, mais 10 min</button>
-              <button className="btn" onClick={() => enviarCena('-')}>Não, encerrar minha ação</button>
+              <button className="btn" onClick={() => enviarCena('-')}>Não, encerrar</button>
             </span>
           </div>
         )}

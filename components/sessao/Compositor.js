@@ -113,6 +113,10 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           <button type="button" className="btn" title="Travessão de diálogo" onClick={travessao} disabled={desabilitado}>—</button>
           <button type="button" className="btn" title="Aspas para pensamento" onClick={() => envolver('"')} disabled={desabilitado}>" "</button>
           <button type="button" className="btn" title="Recuo de parágrafo (Tab · Shift+Tab tira)" onClick={() => recuar(ref.current, false, setValor)} disabled={desabilitado}>⇥</button>
+          {historico && <span className="so-cel-hist row" style={{ gap: 4 }}>
+            <button type="button" className="btn" disabled={desabilitado || !podeDesfazer} onClick={() => passo(-1)} title="Desfazer digitação">↶ Desfazer</button>
+            <button type="button" className="btn" disabled={desabilitado || !podeRefazer} onClick={() => passo(1)} title="Repetir digitação">↷ Repetir</button>
+          </span>}
           {travessaoAuto && <button type="button" className="btn" aria-pressed={travAuto} title="Ao enviar, os - e – de fala viram travessão (—)" onClick={() => { setTravAuto(!travAuto); gravarTravessaoAuto(!travAuto); }}>— automático{travAuto ? ': sim' : ''}</button>}
           {recuoAuto && <button type="button" className="btn" aria-pressed={auto} title="Ao enviar, cada parágrafo ganha o recuo sozinho" onClick={() => { setAuto(!auto); gravarRecuoAuto(!auto); }}>⇥ automático{auto ? ': sim' : ''}</button>}
         </div>
@@ -136,8 +140,8 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           <input ref={arquivosAnexo} type="file" accept="image/*" multiple hidden onChange={(e) => { anexar(e.target.files); e.target.value = ''; }} />
         </>}
         {historico && <>
-          <button type="button" className="comp-ico" disabled={desabilitado || !podeDesfazer} onClick={() => passo(-1)} title="Desfazer digitação" aria-label="Desfazer digitação">↶</button>
-          <button type="button" className="comp-ico" disabled={desabilitado || !podeRefazer} onClick={() => passo(1)} title="Repetir digitação" aria-label="Repetir digitação">↷</button>
+          <button type="button" className="comp-ico comp-hist" disabled={desabilitado || !podeDesfazer} onClick={() => passo(-1)} title="Desfazer digitação" aria-label="Desfazer digitação">↶</button>
+          <button type="button" disabled={desabilitado || !podeRefazer} onClick={() => passo(1)} title="Repetir digitação" aria-label="Repetir digitação" className="comp-ico comp-hist">↷</button>
         </>}
         <textarea ref={ref} rows={1} value={valor} onChange={(e) => { setValor(e.target.value); procurarMencao(e.target.value, e.target.selectionStart); }} onKeyDown={tecla} onPaste={colar} onSelect={(e) => { cursor.current = [e.target.selectionStart, e.target.selectionEnd]; }} onBlur={() => setTimeout(() => setSug(null), 150)} disabled={desabilitado} placeholder={placeholder} maxLength={8000} aria-label={placeholder} />
         {temTexto || !vazio
