@@ -2,21 +2,28 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { salvarCategorias } from '../app/acoes/categorias';
+import { todasAsPastas, trocaPrefixo, bonito } from '../lib/pastas';
 
-// Renomeia em todo lugar: lista de pastas, subpastas, páginas movidas e o mapa de renomes
+// Renomeia em todo lugar (qualquer nível): lista de pastas, subpastas, páginas movidas e o mapa de renomes
 function renomear(c, antigo, novo) {
   const n = structuredClone(c);
-  const troca = (x) => (x === antigo ? novo : x.startsWith(antigo + '/') ? novo + x.slice(antigo.length) : x);
-  if (!antigo.includes('/')) {
-    n.pastas = n.pastas.map((p) => (p === antigo ? novo : p));
-    if (n.subpastas[antigo]) { n.subpastas[novo] = n.subpastas[antigo]; delete n.subpastas[antigo]; }
-  } else {
-    const [t, s] = antigo.split('/'); const ns = novo.split('/')[1];
-    n.subpastas[t] = (n.subpastas[t] || []).map((x) => (x === s ? ns : x));
-  }
-  for (const k of ['paginas', 'subcategorias']) for (const [a, v] of Object.entries(n[k] || {})) n[k][a] = troca(v);
-  for (const [a, v] of Object.entries(n.renomes || {})) n.renomes[a] = troca(v);
+  const ps = antigo.split('/'), novoNome = novo.split('/').pop();
+  if (ps.length === 1) n.pastas = n.pastas.map((p) => (p === antigo ? novo : p));
+  else { const pai = ps.slice(0, -1).join('/'); n.subpastas[pai] = (n.subpastas[pai] || []).map((x) => (x === ps[ps.length - 1] ? novoNome : x)); }
+  const subs = {};
+  for (const [k, v] of Object.entries(n.subpastas || {})) subs[trocaPrefixo(k, antigo, novo)] = v;
+  n.subpastas = subs;
+  for (const k of ['paginas', 'subcategorias']) for (const [a, v] of Object.entries(n[k] || {})) n[k][a] = trocaPrefixo(v, antigo, novo);
+  for (const [a, v] of Object.entries(n.renomes || {})) n.renomes[a] = trocaPrefixo(v, antigo, novo);
   n.renomes[antigo] = novo;
+  return n;
+}
+// Apaga uma subpasta e tudo o que estiver dentro dela (só quando vazia)
+function apagarSub(c, cam) {
+  const n = structuredClone(c);
+  const ps = cam.split('/'); const pai = ps.slice(0, -1).join('/');
+  n.subpastas[pai] = (n.subpastas[pai] || []).filter((x) => x !== ps[ps.length - 1]);
+  for (const k of Object.keys(n.subpastas)) if (k === cam || k.startsWith(cam + '/')) delete n.subpastas[k];
   return n;
 }
 
@@ -31,6 +38,7 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
   const [novaSub, setNovaSub] = useState({});
   const alfa = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true });
   const ordenar = (x) => { x.pastas.sort(alfa); for (const k of Object.keys(x.subpastas || {})) x.subpastas[k].sort(alfa); return x; };
+  const addSub = (pai) => { const s2 = (novaSub[pai] || '').replace(/[\/\\]/g, '-').trim(); if (!s2) return; mudar((x) => { x.subpastas[pai] = [...new Set([...(x.subpastas[pai] || []), s2])]; return x; }); setNovaSub({ ...novaSub, [pai]: '' }); };
   const mudar = (fn) => { setC((x) => ordenar(fn(structuredClone(x)))); setSujo(true); setMsg(null); };
   const total = (p) => contagem[p] || 0;
   const salvar = () => iniciar(async () => {
@@ -40,7 +48,7 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
   const confirmarNome = () => {
     const nome = editando.nome.replace(/[\/\\]/g, '-').trim();
     if (!nome) return setEditando(null);
-    const novoCaminho = editando.caminho.includes('/') ? editando.caminho.split('/')[0] + '/' + nome : nome;
+    const novoCaminho = editando.caminho.includes('/') ? editando.caminho.split('/').slice(0, -1).join('/') + '/' + nome : nome;
     if (novoCaminho !== editando.caminho) { setC((x) => ordenar(renomear(x, editando.caminho, novoCaminho))); setSujo(true); }
     setEditando(null);
   };
@@ -50,7 +58,26 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
       <button className="btn" onClick={confirmarNome}>OK</button>
     </span>
   ) : <b>{rotulo}</b>;
-  const pastasTodas = c.pastas.flatMap((p) => [p, ...(c.subpastas[p] || []).map((s) => `${p}/${s}`)]);
+  const pastasTodas = todasAsPastas(c);
+  // subcategorias de uma pasta, cada uma podendo ter as suas (sem limite de níveis)
+  const subsDe = (pai, nivel) => (
+    <div className="cat-subs" style={{ marginLeft: nivel ? 4 : 0 }}>
+      {(c.subpastas[pai] || []).map((s) => { const cam = `${pai}/${s}`; return (
+        <div key={s} className="cat-subbloco">
+          <span className="cat-sub">
+            {nomeCampo(cam, s)} <span className="small muted">({total(cam)})</span>
+            {editando?.caminho !== cam && <>
+              <button className="link-btn" onClick={() => setEditando({ caminho: cam, nome: s })}>renomear</button>
+              <button className="chip-x" aria-label={`Apagar subcategoria ${s}`} disabled={total(cam) > 0} title={total(cam) > 0 ? 'Tem páginas dentro' : 'Apagar'} onClick={() => { setC((x) => apagarSub(x, cam)); setSujo(true); }}>✕</button>
+            </>}
+          </span>
+          {subsDe(cam, nivel + 1)}
+        </div>
+      ); })}
+      <input className="input cat-nova-sub" placeholder={nivel ? '+ sub dentro desta' : '+ subcategoria'} value={novaSub[pai] || ''} maxLength={40}
+        onChange={(e) => setNovaSub({ ...novaSub, [pai]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') addSub(pai); }} />
+    </div>
+  );
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
@@ -66,22 +93,7 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
                   <button className="btn danger" disabled={total(p) > 0} title={total(p) > 0 ? 'Mova as páginas para outra categoria antes de apagar' : 'Apagar categoria'} onClick={() => mudar((x) => { x.pastas = x.pastas.filter((y) => y !== p); delete x.subpastas[p]; return x; })}>Apagar</button>
                 </span>
               </div>
-              <div className="cat-subs">
-                {(c.subpastas[p] || []).map((s) => (
-                  <span key={s} className="cat-sub">
-                    {nomeCampo(`${p}/${s}`, s)} <span className="small muted">({total(`${p}/${s}`)})</span>
-                    {editando?.caminho !== `${p}/${s}` && <>
-                      <button className="link-btn" onClick={() => setEditando({ caminho: `${p}/${s}`, nome: s })}>renomear</button>
-                      <button className="chip-x" aria-label={`Apagar subcategoria ${s}`} disabled={total(`${p}/${s}`) > 0} title={total(`${p}/${s}`) > 0 ? 'Tem páginas dentro' : 'Apagar'} onClick={() => mudar((x) => { x.subpastas[p] = x.subpastas[p].filter((y) => y !== s); return x; })}>✕</button>
-                    </>}
-                  </span>
-                ))}
-                <span className="row" style={{ gap: 4 }}>
-                  <input className="input" style={{ width: 200, padding: '4px 8px', fontSize: 13 }} placeholder="+ subcategoria" value={novaSub[p] || ''} maxLength={40}
-                    onChange={(e) => setNovaSub({ ...novaSub, [p]: e.target.value })}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && (novaSub[p] || '').trim()) { const s = novaSub[p].replace(/[\/\\]/g, '-').trim(); mudar((x) => { x.subpastas[p] = [...new Set([...(x.subpastas[p] || []), s])]; return x; }); setNovaSub({ ...novaSub, [p]: '' }); } }} />
-                </span>
-              </div>
+              {subsDe(p, 0)}
             </div>
           ))}
         </div>
@@ -102,7 +114,7 @@ export default function EditorCategorias({ inicial, contagem, docxCats }) {
                 <span style={{ minWidth: 170 }}>{d}</span>
                 <select className="input" style={{ maxWidth: 320 }} value={c.subcategorias[d] || ''} onChange={(e) => mudar((x) => { if (e.target.value) x.subcategorias[d] = e.target.value; else delete x.subcategorias[d]; return x; })}>
                   <option value="">Automático (pasta com o mesmo nome)</option>
-                  {pastasTodas.map((p) => <option key={p} value={p}>{p.replace('/', ' › ')}</option>)}
+                  {pastasTodas.map((p) => <option key={p} value={p}>{bonito(p)}</option>)}
                 </select>
               </label>
             ))}

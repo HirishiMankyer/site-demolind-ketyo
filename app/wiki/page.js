@@ -14,7 +14,7 @@ export default async function WikiIndex() {
   const tree = buildTree(w.pages, w.conf);
   const marcas = marcasDeLeitura(await minhasLeituras(), w.pages);
   const lidas = marcas ? Object.values(marcas).filter((m) => m === 'inteira').length : 0;
-  const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, estado: p.estado, folder: pageFolder(p, w.conf).replace('/', ' › ') }));
+  const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, estado: p.estado, folder: pageFolder(p, w.conf).split('/').join(' › ') }));
   // as 10 postadas ou atualizadas mais recentemente (mudar de categoria não conta)
   const recentes = w.pages.map((p) => ({ ...p, quando: ultimaAtualizacao(p) })).sort((a, b) => b.quando.valor - a.quando.valor).slice(0, 10);
   return (

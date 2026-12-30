@@ -65,6 +65,10 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const conversasRef = useRef([]); conversasRef.current = conversas;
   const msgsRef = useRef({}); msgsRef.current = msgs; const ultMarcado = useRef({});
   const [posLida, setPosLida] = useState({});
+  // tamanho do texto do Chat (50% a 180%), guardado no navegador
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => { try { const z = Number(localStorage.getItem('dk-zoom-chat')); if (z >= 0.5 && z <= 1.8) setZoom(z); } catch {} }, []);
+  const mudarZoom = (d) => setZoom((z) => { const n = d === 0 ? 1 : Math.min(1.8, Math.max(0.5, Math.round((z + d) * 10) / 10)); try { localStorage.setItem('dk-zoom-chat', String(n)); } catch {} return n; });
   const [verVistos, setVerVistos] = useState(null);
   const painelRef = useRef(null), ladoRef = useRef(null), botaoLado = useRef(null);
   useFora(!!painel, () => setPainel(null), painelRef, { blur: false });
@@ -302,6 +306,9 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
     let n = 0; const tentar = () => { const el = document.getElementById('m-' + id); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('cg-destaque'); void el.offsetWidth; el.classList.add('cg-destaque'); } else if (n++ < 10) setTimeout(tentar, 120); };
     setTimeout(tentar, 80);
   };
+  // veio da busca geral: depois de abrir a sala, vai até a mensagem
+  const pendente = useRef(null);
+  useEffect(() => { if (pendente.current && msgs[k]) { const id = pendente.current; pendente.current = null; setTimeout(() => irParaBusca(id), 150); } }, [k, !!msgs[k]]); // eslint-disable-line
   const trechoDe = (m) => (m ? (m.apagada ? 'mensagem apagada' : (m.texto || '').replace(/[*_]/g, '').slice(0, 120) || '🖼 imagem') : 'mensagem anterior');
   const podeFixar = alvo.conversa ? true : equipe;
   const abrirConversa = async (ids, titulo) => {
@@ -336,6 +343,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   return (
     <div className="chat-app">
       <aside ref={ladoRef} className={`chat-lado ${verLado ? 'mostrar' : ''}`} aria-label="Salas e conversas">
+        <BuscaGeral sb={sb} membros={membros} conversas={conversas} nomeConversa={nomeConversa} onIr={(alvoNovo, id) => { pendente.current = id; setAlvo(alvoNovo); setVerLado(false); if ((alvoNovo.conversa ? 'c' + alvoNovo.conversa : 's' + alvoNovo.sala) === k) { pendente.current = null; irParaBusca(id); } }} />
         <div className="chat-lado-tit">Salas</div>
         {salas.map((s) => (
           <button key={s} className={`chat-item ${k === 's' + s ? 'on' : ''}`} onClick={() => setAlvo({ sala: s })}>
@@ -362,6 +370,11 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             <div className="small muted chat-sub">{alvo.conversa ? `${conv?.membros.length || 0} pessoas · só elas veem esta conversa` : SALAS[alvo.sala]?.[2]}</div>
           </div>
           {(lento[alvo.sala] > 0 && !alvo.conversa && !equipe) && <span className="tag lento-tag" title="Modo lento: cada pessoa espera entre uma mensagem e outra (a equipe não espera)">🐢 {LENTOS.find(([v]) => v === lento[alvo.sala])?.[1] || lento[alvo.sala] + ' s'}</span>}
+          <span className="zoom-chat" role="group" aria-label="Tamanho do texto">
+            <button className="btn" onClick={() => mudarZoom(-0.1)} disabled={zoom <= 0.5} aria-label="Diminuir o texto">A−</button>
+            <button className="btn" onClick={() => mudarZoom(0)} title="Voltar ao normal">{Math.round(zoom * 100)}%</button>
+            <button className="btn" onClick={() => mudarZoom(0.1)} disabled={zoom >= 1.8} aria-label="Aumentar o texto">A+</button>
+          </span>
           <button className="btn" onClick={() => setPainel('busca')} title="Buscar nesta conversa" aria-label="Buscar nesta conversa">🔍</button>
           <button className="btn" onClick={abrirFixadas} title="Mensagens fixadas" aria-label="Mensagens fixadas">📌{fixadas.length > 0 && <span className="small"> {fixadas.length}</span>}</button>
           {equipe && !alvo.conversa && <select className="lento-sel" value={lento[alvo.sala] || 0} title="Modo lento" aria-label="Modo lento" onChange={async (e) => { const v = Number(e.target.value); const { error } = await sb.rpc('definir_lento', { p_sala: alvo.sala, p_segundos: v }); if (error) setErro(error.message); else setLento((l) => ({ ...l, [alvo.sala]: v })); }}>
@@ -374,7 +387,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
           </>}
         </header>
         <div className="lista-com-fim">
-        <div className="chat-lista" ref={lista} onScroll={rolou}>
+        <div className="chat-lista" ref={lista} onScroll={rolou} style={{ '--zoom': zoom }}>
           {!msgs[k] && !erro && <p className="small muted">Carregando…</p>}
           {msgs[k] && !visiveis.length && <p className="small muted" style={{ textAlign: 'center', marginTop: 30 }}>Nenhuma mensagem ainda. Diga oi! 👋</p>}
           {visiveis.map((m, i) => {
@@ -593,6 +606,39 @@ function BuscaChat({ sb, alvo, membros, onIr, onFechar }) {
         ))}
       </div>
       <button className="btn" onClick={onFechar}>Fechar</button>
+    </div>
+  );
+}
+
+// Busca em todos os chats que a pessoa pode ver (salas e conversas privadas)
+function BuscaGeral({ sb, membros, conversas, nomeConversa, onIr }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState(null);
+  const t = useRef(null);
+  useEffect(() => {
+    clearTimeout(t.current);
+    if (q.trim().length < 2 || !sb) { setRes(null); return; }
+    t.current = setTimeout(async () => {
+      const { data } = await sb.from('chat_mensagens').select('id, sala, conversa, autor, texto, criada_em').eq('apagada', false).ilike('texto', padraoIlike(q)).order('id', { ascending: false }).limit(300);
+      setRes((data || []).filter((m) => contem(m.texto, q)).slice(0, 80));
+    }, 350);
+    return () => clearTimeout(t.current);
+  }, [q]); // eslint-disable-line
+  const onde = (m) => { if (m.conversa) { const c = conversas.find((x) => x.id === m.conversa); return '💬 ' + (c ? nomeConversa(c) : 'Conversa privada'); } return (SALAS[m.sala]?.[0] || '') + ' ' + (SALAS[m.sala]?.[1] || m.sala); };
+  return (
+    <div className="busca-geral-chat">
+      <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Buscar em todos os chats…" aria-label="Buscar em todos os chats" />
+      {res && (
+        <div className="busca-geral-res">
+          <div className="small muted" style={{ padding: '2px 4px' }}>{res.length ? `${res.length} resultado${res.length > 1 ? 's' : ''}` : 'Nada encontrado.'}</div>
+          {res.map((m) => (
+            <button key={m.id} className="busca-item" onClick={() => { onIr(m.conversa ? { conversa: m.conversa } : { sala: m.sala }, m.id); setQ(''); }}>
+              <div className="small"><b>{onde(m)}</b> <span className="muted">· {membros[m.autor]?.nome || 'Membro'} · {new Date(m.criada_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
+              <div className="busca-trecho"><Marcado texto={trechoBusca(m.texto, q, 40, 70)} q={q} /></div>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

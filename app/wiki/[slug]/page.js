@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buildTree, pageFolder, lerVersao } from '../../../lib/wiki';
 import { wikiDoViewer } from '../../../lib/publico';
+import { todasAsPastas } from '../../../lib/pastas';
 import NovidadesWiki from '../../../components/NovidadesWiki';
 import ApelidosWiki from '../../../components/ApelidosWiki';
 import Comentarios from '../../../components/Comentarios';
@@ -70,7 +71,7 @@ export default async function WikiPage({ params, searchParams }) {
               {leitura.desde.mudou.length ? <>Mudou: {leitura.desde.mudou.map((m, i) => <span key={m.id}>{i > 0 && ', '}<a className="wl" href={`#${m.id === '_inicio' ? '' : m.id}`}>{m.titulo}</a>{m.tipo === 'nova' && ' (nova)'}</span>)}. Sua leitura desta página recomeçou.</> : 'O texto das seções não mudou, mas sua leitura recomeçou.'}
             </div>
           )}
-          <div className="small muted">Wiki › {folder.replace('/', ' › ')}</div>
+          <div className="small muted">Wiki › {folder.split('/').join(' › ')}</div>
           <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{info.title}</h1>
           <div className="small muted" style={{ marginBottom: 16 }}>
             {info.file} · versão {info.versao} {postada && <>· postada em {postada}</>} {atualizada && <>· atualizada em {atualizada}</>}{!vista && <NovidadesWiki slug={page.slug} nome={page.name} notas={page.notas} quando={atualizada} />}
@@ -85,7 +86,7 @@ export default async function WikiPage({ params, searchParams }) {
             <div className="muted" style={{ marginTop: 10 }}>Categorias: {page.categories.join(', ') || '—'}</div>
           </div>
           <Comentarios tipo="wiki" alvo={page.slug} eu={v?.id} equipe={equipe} />
-          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastaAtual={folder} pastaForcada={w.conf.paginas?.[page.name] || ''} nomePagina={page.name} pastas={w.conf.pastas.flatMap((p) => [p, ...(w.conf.subpastas?.[p] || []).map((s) => `${p}/${s}`)])} />}
+          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastaAtual={folder} pastaForcada={w.conf.paginas?.[page.name] || ''} nomePagina={page.name} pastas={todasAsPastas(w.conf)} />}
         </main>
       </div>
     </div>

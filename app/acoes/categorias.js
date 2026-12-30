@@ -9,9 +9,10 @@ const nomeOk = (s) => String(s || '').replace(/[\/\\]/g, '-').replace(/\s+/g, ' 
 // Limpa o que veio do navegador antes de gravar
 function limpar(c) {
   const pastas = [...new Set((c.pastas || []).map(nomeOk).filter(Boolean))].slice(0, 40);
+  // caminho válido: começa numa categoria da lista, até 6 níveis
+  const caminhoOk = (x) => { const ps = String(x || '').split('/').map(nomeOk).filter(Boolean).slice(0, 6); return ps.length && pastas.includes(ps[0]) ? ps.join('/') : null; };
   const subpastas = {};
-  for (const p of pastas) { const l = [...new Set((c.subpastas?.[p] || []).map(nomeOk).filter(Boolean))].slice(0, 40); if (l.length) subpastas[p] = l; }
-  const caminhoOk = (x) => { const [t, s] = String(x || '').split('/'); return pastas.includes(t) ? (s ? `${t}/${nomeOk(s)}` : t) : null; };
+  for (const [k, v] of Object.entries(c.subpastas || {})) { const pai = caminhoOk(k); if (!pai) continue; const l = [...new Set((v || []).map(nomeOk).filter(Boolean))].slice(0, 40); if (l.length) subpastas[pai] = l; }
   const mapa = (m, chaveOk = (k) => String(k).slice(0, 120)) => Object.fromEntries(Object.entries(m || {}).map(([k, v]) => [chaveOk(k), caminhoOk(v)]).filter(([k, v]) => k && v).slice(0, 2000));
   const renomes = Object.fromEntries(Object.entries(c.renomes || {}).map(([k, v]) => [String(k).slice(0, 90), String(v).slice(0, 90)]).filter(([k, v]) => k && v && k !== v).slice(0, 500));
   return { pastas, subpastas, subcategorias: mapa(c.subcategorias), paginas: mapa(c.paginas), renomes };

@@ -1,13 +1,39 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Emojis from '../Emojis';
-import { envolver as envolverCampo, recuar, substituir, lerRecuoAuto, gravarRecuoAuto } from '../../lib/campoTexto';
+import { envolver as envolverCampo, recuar, substituir, lerRecuoAuto, gravarRecuoAuto, lerTravessaoAuto, gravarTravessaoAuto } from '../../lib/campoTexto';
 
 // Campo de mensagem no estilo Telegram: uma linha que cresce sozinha,
 // botões de formatação escondidos em "Aa", e o botão redondo de enviar.
-export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null, recuoAuto = false }) {
+export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null, recuoAuto = false, historico = false, travessaoAuto = false }) {
   const [auto, setAuto] = useState(false);
   useEffect(() => { if (recuoAuto) setAuto(lerRecuoAuto()); }, [recuoAuto]);
+  const [travAuto, setTravAuto] = useState(false);
+  useEffect(() => { if (travessaoAuto) setTravAuto(lerTravessaoAuto()); }, [travessaoAuto]);
+  // Desfazer / Refazer digitação (guarda um passo a cada pausa curta)
+  const hist = useRef({ pilha: [valor || ''], i: 0, aplicando: false, t: null });
+  const [, setVerHist] = useState(0);
+  useEffect(() => {
+    if (!historico) return;
+    const h = hist.current;
+    if (h.aplicando) { h.aplicando = false; return; }
+    if (!valor) { h.pilha = ['']; h.i = 0; setVerHist((x) => x + 1); return; } // enviou: começa de novo
+    clearTimeout(h.t);
+    h.t = setTimeout(() => {
+      if (h.pilha[h.i] === valor) return;
+      h.pilha = [...h.pilha.slice(0, h.i + 1), valor].slice(-200); h.i = h.pilha.length - 1; setVerHist((x) => x + 1);
+    }, 450);
+  }, [valor, historico]);
+  const passo = (d) => {
+    const h = hist.current;
+    clearTimeout(h.t);
+    if (h.pilha[h.i] !== valor) { h.pilha = [...h.pilha.slice(0, h.i + 1), valor]; h.i = h.pilha.length - 1; } // guarda o que estava sendo digitado
+    const n = h.i + d; if (n < 0 || n >= h.pilha.length) return;
+    h.i = n; h.aplicando = true; setValor(h.pilha[n]); setVerHist((x) => x + 1);
+    requestAnimationFrame(() => { const el = ref.current; if (el) { el.focus(); const p = h.pilha[n].length; el.setSelectionRange(p, p); } });
+  };
+  const podeDesfazer = historico && (hist.current.i > 0 || hist.current.pilha[hist.current.i] !== valor);
+  const podeRefazer = historico && hist.current.i < hist.current.pilha.length - 1 && hist.current.pilha[hist.current.i] === valor;
   const [sug, setSug] = useState(null); // lista do @: { ini, fim, itens, i }
   const arquivo = useRef(null);
   const [subindo, setSubindo] = useState(false);
@@ -76,6 +102,7 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           <button type="button" className="btn" title="Travessão de diálogo" onClick={travessao} disabled={desabilitado}>—</button>
           <button type="button" className="btn" title="Aspas para pensamento" onClick={() => envolver('"')} disabled={desabilitado}>" "</button>
           <button type="button" className="btn" title="Recuo de parágrafo (Tab · Shift+Tab tira)" onClick={() => recuar(ref.current, false, setValor)} disabled={desabilitado}>⇥</button>
+          {travessaoAuto && <button type="button" className="btn" aria-pressed={travAuto} title="Ao enviar, os - e – de fala viram travessão (—)" onClick={() => { setTravAuto(!travAuto); gravarTravessaoAuto(!travAuto); }}>— automático{travAuto ? ': sim' : ''}</button>}
           {recuoAuto && <button type="button" className="btn" aria-pressed={auto} title="Ao enviar, cada parágrafo ganha o recuo sozinho" onClick={() => { setAuto(!auto); gravarRecuoAuto(!auto); }}>⇥ automático{auto ? ': sim' : ''}</button>}
         </div>
       )}
@@ -91,6 +118,10 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
         {onImagem && <>
           <button type="button" className="comp-ico" disabled={desabilitado || subindo} onClick={() => arquivo.current?.click()} title="Enviar imagem" aria-label="Enviar imagem">{subindo ? '⏳' : '🖼'}</button>
           <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => mandarImagem(e.target.files?.[0])} />
+        </>}
+        {historico && <>
+          <button type="button" className="comp-ico" disabled={desabilitado || !podeDesfazer} onClick={() => passo(-1)} title="Desfazer digitação" aria-label="Desfazer digitação">↶</button>
+          <button type="button" className="comp-ico" disabled={desabilitado || !podeRefazer} onClick={() => passo(1)} title="Repetir digitação" aria-label="Repetir digitação">↷</button>
         </>}
         <textarea ref={ref} rows={1} value={valor} onChange={(e) => { setValor(e.target.value); procurarMencao(e.target.value, e.target.selectionStart); }} onKeyDown={tecla} onPaste={colar} onSelect={(e) => { cursor.current = [e.target.selectionStart, e.target.selectionEnd]; }} onBlur={() => setTimeout(() => setSug(null), 150)} disabled={desabilitado} placeholder={placeholder} maxLength={8000} aria-label={placeholder} />
         {temTexto || !vazio
