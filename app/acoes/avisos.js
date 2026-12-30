@@ -135,7 +135,7 @@ export async function marcarLidasDoLink(caminho, busca = '') {
       if (base !== c) return false;
       // se o aviso aponta para uma sala/conversa específica, só conta quando ela está aberta
       const pedido = new URLSearchParams(q || '');
-      for (const k of ['sala', 'conversa']) {
+      for (const k of ['sala', 'conversa', 'edicoes', 'lembrete']) {
         const pv = pedido.get(k);
         if (!pv || pv === atual.get(k)) continue;
         const publicoPadrao = k === 'sala' && pv === 'publico' && !atual.get('sala') && !atual.get('conversa');

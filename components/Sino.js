@@ -15,6 +15,9 @@ const quando = (d) => {
   return new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 };
 
+// Avisos que só contam como vistos quando a pessoa abre aquilo (as Edições, o lembrete), não só a página
+const avisoEspecifico = (link) => /[?&](edicoes|lembrete)=/.test(String(link || ''));
+
 export default function Sino({ inicial }) {
   const [qtd, setQtd] = useState(inicial || 0);
   const [aberto, setAberto] = useState(false);
@@ -26,7 +29,7 @@ export default function Sino({ inicial }) {
   useEffect(() => {
     const t = setTimeout(async () => {
       const r = await marcarLidasDoLink(caminho, window.location.search);
-      if (r?.n) { setQtd((q) => Math.max(0, q - r.n)); setLista((l) => l && l.map((x) => (String(x.link || '').split('?')[0] === caminho ? { ...x, lida: true } : x))); }
+      if (r?.n) { setQtd((q) => Math.max(0, q - r.n)); setLista((l) => l && l.map((x) => (String(x.link || '').split('?')[0] === caminho && !avisoEspecifico(x.link) ? { ...x, lida: true } : x))); }
     }, 1200);
     const voltou = () => { if (document.visibilityState === 'visible') marcarLidasDoLink(location.pathname, location.search).then((r) => { if (r?.n) setQtd((q) => Math.max(0, q - r.n)); }); };
     document.addEventListener('visibilitychange', voltou);
@@ -53,7 +56,7 @@ export default function Sino({ inicial }) {
         if (n.tipo === 'teste') return;
         if (n.tipo === 'acao_sessao' || n.tipo === 'chat_msg') { if (location.pathname !== n.link.split('?')[0]) tocar(somDe(sons, n.tipo)); return; }
         // já está na página do aviso: conta como visto na hora
-        if (document.visibilityState === 'visible' && n.link && location.pathname === n.link.split('?')[0]) { marcarLidasDoLink(location.pathname, location.search); return; }
+        if (document.visibilityState === 'visible' && n.link && location.pathname === n.link.split('?')[0] && !avisoEspecifico(n.link)) { marcarLidasDoLink(location.pathname, location.search); return; }
         setQtd((q) => q + 1);
         if (document.visibilityState === 'visible') tocar(somDe(sons, n.tipo));
       }).subscribe();

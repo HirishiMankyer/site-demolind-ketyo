@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Emojis from '../Emojis';
+import { FaixaAnexos, MAX_IMAGENS } from './ImagensMensagem';
 import { envolver as envolverCampo, recuar, substituir, lerRecuoAuto, gravarRecuoAuto, lerTravessaoAuto, gravarTravessaoAuto } from '../../lib/campoTexto';
 
 // Campo de mensagem no estilo Telegram: uma linha que cresce sozinha,
 // botões de formatação escondidos em "Aa", e o botão redondo de enviar.
-export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null, recuoAuto = false, historico = false, travessaoAuto = false }) {
+export default function Compositor({ valor, setValor, onEnviar, desabilitado, placeholder, enterEnvia = false, esquerda = null, vazio = null, maxLinhas = 8, onImagem = null, emojis = true, mencionaveis = null, onMencionar = null, recuoAuto = false, historico = false, travessaoAuto = false, anexos = null, setAnexos = null }) {
   const [auto, setAuto] = useState(false);
   useEffect(() => { if (recuoAuto) setAuto(lerRecuoAuto()); }, [recuoAuto]);
   const [travAuto, setTravAuto] = useState(false);
@@ -36,6 +37,12 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
   const podeRefazer = historico && hist.current.i < hist.current.pilha.length - 1 && hist.current.pilha[hist.current.i] === valor;
   const [sug, setSug] = useState(null); // lista do @: { ini, fim, itens, i }
   const arquivo = useRef(null);
+  const arquivosAnexo = useRef(null);
+  const anexar = (lista) => {
+    if (!setAnexos) return;
+    const imgs = [...(lista || [])].filter((f) => f.type?.startsWith('image/')).slice(0, Math.max(0, MAX_IMAGENS - anexos.length));
+    if (imgs.length) setAnexos([...anexos, ...imgs.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+  };
   const [subindo, setSubindo] = useState(false);
   const mandarImagem = async (f) => { if (!f || !onImagem) return; setSubindo(true); try { await onImagem(f); } finally { setSubindo(false); if (arquivo.current) arquivo.current.value = ''; } };
   const ref = useRef(null);
@@ -92,7 +99,11 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
     cursor.current = [a + e.length, a + e.length];
     requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(a + e.length, a + e.length); } });
   };
-  const colar = (e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/')); if (f && onImagem) { e.preventDefault(); mandarImagem(f); } };
+  const colar = (e) => {
+    const fs = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/'));
+    if (fs.length && setAnexos) { e.preventDefault(); anexar(fs); return; }
+    if (fs[0] && onImagem) { e.preventDefault(); mandarImagem(fs[0]); }
+  };
   return (
     <div className="compositor">
       {formatar && (
@@ -111,6 +122,7 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
           {sug.itens.map((x, i) => <button key={x.id} type="button" role="option" aria-selected={i === sug.i} onMouseDown={(e) => { e.preventDefault(); escolher(x); }}>@{x.nome}{x.sub && <span className="small muted"> · {x.sub}</span>}</button>)}
         </div>
       )}
+      {setAnexos && anexos.length > 0 && <FaixaAnexos arquivos={anexos} setArquivos={setAnexos} desabilitado={desabilitado} />}
       <div className="comp-linha">
         <button type="button" className="comp-ico" aria-pressed={formatar} onClick={() => setFormatar(!formatar)} title="Formatação" aria-label="Mostrar formatação">Aa</button>
         {esquerda}
@@ -118,6 +130,10 @@ export default function Compositor({ valor, setValor, onEnviar, desabilitado, pl
         {onImagem && <>
           <button type="button" className="comp-ico" disabled={desabilitado || subindo} onClick={() => arquivo.current?.click()} title="Enviar imagem" aria-label="Enviar imagem">{subindo ? '⏳' : '🖼'}</button>
           <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => mandarImagem(e.target.files?.[0])} />
+        </>}
+        {setAnexos && <>
+          <button type="button" className="comp-ico" disabled={desabilitado || anexos.length >= MAX_IMAGENS} onClick={() => arquivosAnexo.current?.click()} title={`Anexar imagens (até ${MAX_IMAGENS})`} aria-label="Anexar imagens">📎{anexos.length > 0 && <small>{anexos.length}</small>}</button>
+          <input ref={arquivosAnexo} type="file" accept="image/*" multiple hidden onChange={(e) => { anexar(e.target.files); e.target.value = ''; }} />
         </>}
         {historico && <>
           <button type="button" className="comp-ico" disabled={desabilitado || !podeDesfazer} onClick={() => passo(-1)} title="Desfazer digitação" aria-label="Desfazer digitação">↶</button>

@@ -33,6 +33,8 @@ import { useDispensadas } from '../../lib/dispensadas';
 import { ultimoVisivel, pertoDoFim, salvarPosicao, restaurarPosicao } from '../../lib/rolagem';
 import BotaoFim from '../BotaoFim';
 import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
+import { IconeImagens, FaixaAnexos, BotaoCopiar, MAX_IMAGENS } from './ImagensMensagem';
+import { marcarLidasDoLink } from '../../app/acoes/avisos';
 
 const TZ = 'America/Sao_Paulo';
 const hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
@@ -56,6 +58,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [chat, setChat] = useState('sc');
   const [pagina, setPagina] = useState(null);
   const [texto, setTexto] = useState('');
+  const [anexos, setAnexos] = useState([]); // imagens escolhidas para a próxima A.N./A.P. (até 5)
   const [textoChat, setTextoChat] = useState('');
   const [personagem, setPersonagem] = useState('');
   const [erro, setErro] = useState('');
@@ -152,10 +155,13 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     setLargDir((w) => { const n = Math.min(900, Math.max(260, w + d)); gravarLocal('dk-larg-dir', n); return n; });
   };
   const souJogador = !!viewer && jogadores.includes(viewer.id);
+  // jogador de qualquer sessão (cargo Jogador ou com protagonista): pode ver e escrever no SP
+  const ehJogadorDe = (m) => !!m && (m.cargo === 'jogador' || (m.protagonistas?.length > 0));
+  const souJogadorGeral = !!viewer && ehJogadorDe(viewer);
   const grupo = jogadores.length > 1;
   const meusPers = (cap.protagonistas || []).filter((p) => p.perfil === viewer?.id).map((p) => p.nome);
   const encerrado = cap.estado === 'encerrado';
-  const podeVerSP = encerrado || souEquipe || souJogador;
+  const podeVerSP = encerrado || souEquipe || souJogador || souJogadorGeral;
   const objecao = objecoes.find((o) => o.id === cap.objecao_ativa) || null;
   const naObjecao = !!objecao && !!viewer && objecao.participantes?.includes(viewer.id);
   const nome = (id) => membros[id]?.nome || 'Membro';
@@ -257,7 +263,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     const out = [];
     for (const [perfil, lst] of Object.entries(primeiraVez)) {
       if (perfil === msg.autor) continue;
-      if (msg.canal === 'sp' && !(jogadores.includes(perfil) || ['narrador', 'editor'].includes(membros[perfil]?.cargo))) continue;
+      if (msg.canal === 'sp' && !(jogadores.includes(perfil) || ehJogadorDe(membros[perfil]) || ['narrador', 'editor'].includes(membros[perfil]?.cargo))) continue;
       if (msg.canal === 'privada' && !(perfil === msg.conversa_com || membros[perfil]?.cargo === 'narrador')) continue;
       const chave = chaveDe(msg);
       const v = lst.find((x) => x.ate >= msg.id && (!x.canal || x.canal === chave) && !x.local);
@@ -311,6 +317,36 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     ? { passou: Math.max(0, (agora - new Date(cap.ausencia_desde)) / 1000), limite: cap.ausencia_min * 60 } : null;
   const podeObjecao = !!viewer && !encerrado && !objecao && (souNarrador || souJogador);
   const citadasPendentes = (cap.ocultas_citadas || []).filter((s) => ocultasSet.has(s));
+  const edicoesPend = souNarrador ? msgs.filter((m) => m.edicao_pendente && !m.apagada).length : 0;
+  // abriu as Edições: os avisos de edição desta sessão contam como vistos
+  useEffect(() => { if (painel === 'edicoes' && souNarrador) marcarLidasDoLink(`/sessoes/${cap.id}`, '?edicoes=1'); }, [painel, souNarrador, cap.id]);
+
+  // ---------- lembrete de encerrar a ação (2 min depois da última A.N./A.P. sem "-") ----------
+  const minhaPendente = useMemo(() => {
+    if (!viewer || cap.estado !== 'ao_vivo' || cap.objecao_ativa) return null;
+    if (souNarrador ? cap.turno !== 'narrador' : !(souJogador && cap.turno === 'jogadores')) return null;
+    const tipo = souNarrador ? 'an' : 'ap';
+    let ult = null;
+    for (const m of msgs) if (m.canal === 'cena' && m.autor === viewer.id && m.tipo === tipo && !m.apagada) ult = m;
+    if (!ult) return null;
+    const fechou = msgs.some((m) => m.canal === 'cena' && m.tipo === 'marca' && !m.desfeita && m.id > ult.id && (m.autor === viewer.id || m.muda_turno));
+    return fechou ? null : ult;
+  }, [msgs, viewer, cap.estado, cap.objecao_ativa, cap.turno, souNarrador, souJogador]);
+  const [adiado, setAdiado] = useState({}); // mensagem → até quando o lembrete espera
+  useEffect(() => { setAdiado(lerLocal('dk-lembrete-adiado', {})); }, []);
+  const pendenteDesde = useRef({ id: null, em: 0, primeira: true });
+  useEffect(() => {
+    const pd = pendenteDesde.current;
+    if (!minhaPendente) { if (pd.id) marcarLidasDoLink(`/sessoes/${cap.id}`, '?lembrete=1'); pd.id = null; pd.primeira = false; return; }
+    if (pd.id !== minhaPendente.id) { pd.em = pd.primeira ? 0 : Date.now(); pd.id = minhaPendente.id; pd.primeira = false; }
+  }, [minhaPendente?.id]); // eslint-disable-line
+  const lembreteEm = minhaPendente ? Math.max(new Date(minhaPendente.criada_em).getTime() + 120000, pendenteDesde.current.id === minhaPendente.id && pendenteDesde.current.em ? pendenteDesde.current.em + 60000 : 0, adiado[minhaPendente.id] || 0) : 0;
+  const mostrarLembrete = !!minhaPendente && agora >= lembreteEm && !enviando;
+  const adiarLembrete = () => {
+    const ate = Date.now() + 10 * 60000;
+    setAdiado((a) => { const n = { ...Object.fromEntries(Object.entries(a).filter(([, v]) => v > Date.now())), [minhaPendente.id]: ate }; gravarLocal('dk-lembrete-adiado', n); return n; });
+    sb.rpc('adiar_lembrete', { p_capitulo: cap.id }).then(() => marcarLidasDoLink(`/sessoes/${cap.id}`, '?lembrete=1'));
+  };
 
   const rpc = async (fn, args) => {
     setErro('');
@@ -339,11 +375,24 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     buscar();
   };
 
+  const subirImagensCena = (lista) => Promise.all(lista.map((a) => enviarImagem(a.file, `sessao/${cap.id}/cena/${viewer.id}`)));
+  const erroImagens = (e) => (/definir_imagens|imagens/.test(e?.message || '') && /function|column|schema/.test(e?.message || '') ? 'Falta rodar o sessoes-imagens-lembretes.sql no Supabase.' : e?.message || String(e));
   const enviarCena = async (t) => {
     if (!t.trim() || enviando) return;
     setEnviando(true);
+    const marca = ['-', '--'].includes(t.trim());
+    const lista = marca ? [] : anexos;
+    let caminhos = [];
+    if (lista.length) {
+      try { caminhos = await subirImagensCena(lista); } catch (e) { setErro('Não consegui enviar as imagens: ' + erroImagens(e)); setEnviando(false); return; }
+    }
     const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: prepararRecuo(lerTravessaoAuto() ? converterTravessoes(t) : t, lerRecuoAuto()), p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
-    if (ok && t === texto) { setTexto(''); if (!['-', '--'].includes(t.trim())) conferirOcultas(t); }
+    if (caminhos.length) {
+      const r = ok ? await sb.rpc('definir_imagens', { p_mensagem: ok, p_imagens: caminhos }) : { error: null };
+      if (!ok || r.error) { sb.storage.from('chat').remove(caminhos); if (r.error) setErro('A mensagem foi, mas as imagens não: ' + erroImagens(r.error)); }
+      else { lista.forEach((a) => URL.revokeObjectURL(a.url)); setAnexos([]); buscar(); }
+    }
+    if (ok && t === texto) { setTexto(''); if (!marca) conferirOcultas(t); }
     setEnviando(false);
     colado.current = true; irFim(lista.current, true);
   };
@@ -386,10 +435,26 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     } catch (e) { setErro(e.message); }
   };
   const salvarEdicao = async () => {
-    const r = await rpc('editar_mensagem', { p_mensagem: editando.id, p_texto: prepararRecuo(editando.texto, false), p_motivo: editando.motivo || null });
+    const ed = editando;
+    if (ed.comImagens) {
+      const m = msgs.find((x) => x.id === ed.id);
+      const antes = m?.imagens || [];
+      const mudou = ed.novas.length || antes.length !== ed.imagens.length;
+      if (mudou) {
+        let novos = [];
+        try { novos = await subirImagensCena(ed.novas); } catch (e) { setErro('Não consegui enviar as imagens: ' + erroImagens(e)); return; }
+        const { data: saiu, error } = await sb.rpc('definir_imagens', { p_mensagem: ed.id, p_imagens: [...ed.imagens, ...novos] });
+        if (error) { if (novos.length) sb.storage.from('chat').remove(novos); setErro(erroImagens(error)); return; }
+        if (saiu?.length) sb.storage.from('chat').remove(saiu);
+        ed.novas.forEach((a) => URL.revokeObjectURL(a.url));
+        setMsgs((l) => l.map((x) => (x.id === ed.id ? { ...x, imagens: [...ed.imagens, ...novos].length ? [...ed.imagens, ...novos] : null } : x)));
+      }
+      if (ed.texto.trim() === (m?.texto || '').trim()) { setEditando(null); buscar(); return; }
+    }
+    const r = await rpc('editar_mensagem', { p_mensagem: ed.id, p_texto: prepararRecuo(ed.texto, false), p_motivo: ed.motivo || null });
     if (!r) return;
     setEditando(null);
-    if (r === 'pendente') setAviso('Edição enviada. Todos continuam vendo a versão atual até o Narrador aprovar.');
+    if (r === 'pendente') setAviso(ed.comImagens ? 'As imagens já foram trocadas. A edição do texto foi enviada: todos continuam vendo a versão atual até o Narrador aprovar.' : 'Edição enviada. Todos continuam vendo a versão atual até o Narrador aprovar.');
   };
   // Ir até uma mensagem (busca, ou ?m=ID no endereço): abre o chat certo e pisca a mensagem
   const irParaMensagem = (m) => {
@@ -494,8 +559,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     if (!confirm(m.canal === 'cena' ? 'Apagar esta mensagem da cena? Ela some para todos (e da Biblioteca).' : 'Apagar esta mensagem? Ela some para todos.')) return;
     const { data, error } = await sb.rpc('apagar_mensagem', { p_id: m.id });
     if (error) { setErro(/apagar_mensagem/.test(error.message) ? 'Falta rodar o apagar-e-contagens.sql no Supabase.' : error.message); return; }
-    if (data) sb.storage.from('chat').remove([data]);
-    setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, apagada: true, apagada_por: viewer.id, apagada_em: new Date().toISOString(), texto: '', imagem: null } : x)));
+    const arquivos = [data, ...(m.imagens || [])].filter(Boolean);
+    if (arquivos.length) sb.storage.from('chat').remove(arquivos);
+    setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, apagada: true, apagada_por: viewer.id, apagada_em: new Date().toISOString(), texto: '', imagem: null, imagens: null } : x)));
   };
   const avisoApagada = (m, lista) => {
     const todas = lista.filter((x) => x.apagada).map((x) => x.id);
@@ -503,7 +569,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   };
   const acoesDe = (m) => (
     <span className="m-acoes">
-      {podeEditar(m) && <button className="link-btn" onClick={() => setEditando({ id: m.id, texto: m.texto })}>Editar</button>}
+      {!['marca', 'sistema', 'dado'].includes(m.tipo) && m.texto && !(m.imagem && m.texto === '🖼') && <BotaoCopiar texto={m.texto} />}
+      {podeEditar(m) && <button className="link-btn" onClick={() => setEditando({ id: m.id, texto: m.texto, comImagens: m.canal === 'cena', imagens: m.imagens || [], novas: [] })}>Editar</button>}
       {podeObjecao && m.canal === 'cena' && <button className="link-btn" title="Levantar Objeção sobre esta mensagem" onClick={() => { setMarcada(m.id); setPainel('objecao'); }}>⚑ Objeção</button>}
       {viewer && m.canal !== 'cena' && m.autor !== viewer.id && <BotaoDenunciar tipo="sessao" alvo={m.id} />}
       {podeApagar(m) && <button className="link-btn apagar" onClick={() => apagar(m)} title="Apagar mensagem">Apagar</button>}
@@ -512,8 +579,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const corpoDe = (m) => editando?.id === m.id ? (
     <div style={{ display: 'grid', gap: 6 }}>
       <Editor valor={editando.texto} setValor={(t) => setEditando((e) => ({ ...e, texto: t }))} onEnviar={salvarEdicao} autoFocus />
+      {editando.comImagens && <FaixaAnexos caminhos={editando.imagens} setCaminhos={(l) => setEditando((e) => ({ ...e, imagens: l }))} arquivos={editando.novas} setArquivos={(l) => setEditando((e) => ({ ...e, novas: l }))} />}
       <CampoMotivo valor={editando.motivo} setValor={(t) => setEditando((e) => ({ ...e, motivo: t }))} onEnter={salvarEdicao} />
-      <div className="row"><button className="btn primary" onClick={salvarEdicao}>Salvar edição</button><button className="btn" onClick={() => setEditando(null)}>Cancelar</button>{!souNarrador && <span className="small muted">O Narrador precisa aprovar.</span>}</div>
+      <div className="row"><button className="btn primary" onClick={salvarEdicao}>Salvar edição</button><button className="btn" onClick={() => setEditando(null)}>Cancelar</button>{!souNarrador && <span className="small muted">{editando.comImagens ? 'O texto precisa da aprovação do Narrador; as imagens mudam na hora.' : 'O Narrador precisa aprovar.'}</span>}</div>
     </div>
   ) : <>{!(m.imagem && m.texto === '🖼') && <Texto texto={m.texto} linker={linker} ocultas={ocultasSet} onLink={abrirWiki} semLinks={semLinks} />}{m.imagem && <ImagemChat caminho={m.imagem} />}</>;
   const selosDe = (m) => <>{m.editada && <SeloEditada em={m.editada_em} motivo={m.edit_motivo} />}{m.edicao_pendente && <span className="tag oculta">edição pendente</span>}</>;
@@ -555,7 +623,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
             <span className="small muted" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rotuloRpg(cap)} · Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</span>
             <Contador itens={daSessao} />
-            <button className="btn" onClick={() => trocarCab(false)} aria-label="Mostrar cabeçalho">▾ Mostrar cabeçalho</button>
+            <span className="com-contador">
+              <button className="btn" onClick={() => trocarCab(false)} aria-label="Mostrar cabeçalho">▾ Mostrar cabeçalho</button>
+              {edicoesPend > 0 && <BalaoEdicoes n={edicoesPend} onClick={() => setPainel('edicoes')} />}
+            </span>
           </div>
         )}
         <header className="sessao-cab" hidden={semCab}>
@@ -584,7 +655,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>
             <button className="btn" aria-pressed={painel === 'cores'} onClick={() => setPainel(painel === 'cores' ? null : 'cores')}>Cores</button>
             {podeObjecao && <button className="btn" onClick={() => { setMarcada(null); setPainel('objecao'); }}>Objeção</button>}
-            {souNarrador && <BotaoEdicoes ativo={painel === 'edicoes'} onClick={() => setPainel(painel === 'edicoes' ? null : 'edicoes')} pendentes={msgs.filter((m) => m.edicao_pendente).length} />}
+            {souNarrador && <BotaoEdicoes ativo={painel === 'edicoes'} onClick={() => setPainel(painel === 'edicoes' ? null : 'edicoes')} pendentes={edicoesPend} />}
             {souNarrador && !encerrado && (
               <>
                 <button className="btn" onClick={() => (cap.estado === 'pausado' ? rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: false }) : pausarOuEncerrar('pausar'))}>{cap.estado === 'pausado' ? 'Retomar' : 'Pausar'}</button>
@@ -666,6 +737,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 <div className="m-cab">
                   <b style={{ color: cor }}>{an ? 'Narrador' : m.personagem}</b>
                   {!an && <span className="muted small"> · {nome(m.autor)}</span>}
+                  {m.imagens?.length > 0 && <IconeImagens caminhos={m.imagens} />}
                   {selosDe(m)}
                   <span className="muted small" style={{ marginLeft: 'auto' }}>{hora(m.criada_em)}</span>
                 </div>
@@ -679,6 +751,16 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         <BotaoFim visivel={longeCena} n={cenaNovas} onClick={() => irFim(lista.current)} />
         </div>
 
+        {mostrarLembrete && (
+          <div className="lembrete-acao" role="alertdialog" aria-label="Lembrete de encerrar a ação">
+            <span className="lembrete-ico" aria-hidden="true">⏳</span>
+            <span style={{ flex: 1, minWidth: 0 }}><b>Você ainda não encerrou sua ação.</b><br /><span className="small">Ainda vai enviar algo?</span></span>
+            <span className="row" style={{ gap: 6 }}>
+              <button className="btn primary" onClick={adiarLembrete}>Sim, mais 10 min</button>
+              <button className="btn" onClick={() => enviarCena('-')}>Não, encerrar minha ação</button>
+            </span>
+          </div>
+        )}
         {(podeDesfazer || ausente || aviso) && (
           <div className="sessao-aviso row">
             {aviso && <span className="small" style={{ flex: '1 1 100%' }}>{aviso} <button className="link-btn" onClick={() => setAviso('')}>ok</button></span>}
@@ -703,7 +785,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souJogador && meusPers.length > 1 && (
               <label className="small">Como <select value={personagem || meusPers[0]} onChange={(e) => setPersonagem(e.target.value)}>{meusPers.map((n) => <option key={n}>{n}</option>)}</select></label>
             )}
-            <Compositor recuoAuto historico travessaoAuto valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
+            <Compositor recuoAuto historico travessaoAuto anexos={anexos} setAnexos={setAnexos} valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
               placeholder={podeCena ? (souNarrador ? 'A.N. do Narrador…' : 'Sua ação…') : motivo}
               esquerda={cap.estado === 'ao_vivo' ? <Dados liberado={cap.dados_liberados} souNarrador={souNarrador} pers={meusPers} rolar={rolar} compacto /> : null}
               vazio={<span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
@@ -761,7 +843,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               <div className="small muted" style={{ marginBottom: 8 }}>
                 {chat === 'objecao' && 'Chat da Objeção: só os participantes veem. Não entra no capítulo nem na Biblioteca.'}
                 {chat === 'sc' && 'Chat do Capítulo: aberto a todos.'}
-                {chat === 'sp' && 'Só os protagonistas presentes, o Narrador e os editores escrevem aqui. Fica visível a todos depois do capítulo.'}
+                {chat === 'sp' && 'Os jogadores, o Narrador e os editores escrevem aqui. Fica visível a todos depois do capítulo.'}
                 {chat === 'privada' && (souNarrador ? 'Conversas privadas com os membros.' : 'Só você e o Narrador veem.')}
               </div>
               {chat === 'privada' && souNarrador && (
@@ -786,14 +868,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               </div>
               <BotaoFim visivel={longeChat} n={chatNovas} onClick={() => irFim(chatLista.current)} />
               </div>
-              {viewer && (chat === 'objecao' ? naObjecao : chat === 'sc' ? !(encerrado && cap.sc_fecha_em && new Date(cap.sc_fecha_em) < new Date(agora)) : chat === 'sp' ? !encerrado && (souJogador || souEquipe) : !encerrado && (!souNarrador || conversa)) ? (
+              {viewer && (chat === 'objecao' ? naObjecao : chat === 'sc' ? !(encerrado && cap.sc_fecha_em && new Date(cap.sc_fecha_em) < new Date(agora)) : chat === 'sp' ? !encerrado && podeVerSP : !encerrado && (!souNarrador || conversa)) ? (
                 <>
                 {chat === 'sc' && <div className="digitando" style={{ padding: '0 0 4px' }} aria-live="polite">{frase(quemDigita('sc'))}</div>}
                 <div className="chat-envio">
                   <Compositor valor={textoChat} setValor={(v) => { setTextoChat(v); if (v && chat === 'sc') avisarDigitando('sc'); }} onEnviar={enviarChat} enterEnvia maxLinhas={5} placeholder="Mensagem…" onImagem={enviarImagemChat} />
                 </div>
                 </>
-              ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só protagonistas, Narrador e editores escrevem aqui.') : 'Escolha a conversa.'}</p>}
+              ) : <p className="small muted">{!viewer ? 'Entre na sua conta para comentar.' : chat === 'sc' ? 'O SC deste capítulo foi fechado.' : chat === 'sp' ? (encerrado ? 'O SP fechou com o capítulo.' : 'Só os jogadores, o Narrador e os editores escrevem aqui.') : 'Escolha a conversa.'}</p>}
             </>
           )}
         </aside>
@@ -803,7 +885,17 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
 }
 
 function BotaoEdicoes({ ativo, onClick, pendentes }) {
-  return <button className="btn" aria-pressed={ativo} onClick={onClick}>Edições{pendentes ? <span className="tag oculta">{pendentes}</span> : ''}</button>;
+  return <span className="com-contador"><button className="btn" aria-pressed={ativo} onClick={onClick}>Edições</button>{pendentes > 0 && <BalaoEdicoes n={pendentes} onClick={onClick} />}</span>;
+}
+// Bolinha vermelha com as edições que esperam o Narrador; clicar abre a lista
+function BalaoEdicoes({ n, onClick }) {
+  const txt = `${n} ${n === 1 ? 'edição' : 'edições'} para aprovar`;
+  return (
+    <button type="button" className="contador contador-btn" onClick={onClick} aria-label={txt + '. Abrir as edições'}>
+      {n > 99 ? '+99' : n}
+      <span className="contador-tip" role="tooltip"><span>{txt}</span><span>Clique para ver</span></span>
+    </button>
+  );
 }
 
 function PainelAusencia({ atual, onCancelar, onSalvar }) {

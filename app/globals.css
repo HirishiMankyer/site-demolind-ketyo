@@ -713,3 +713,37 @@ body.puxando iframe { pointer-events: none; }
   .pub-lado .chat-item { white-space: nowrap; width: auto; }
   .pub-lado > div[style] { display: none; }
 }
+
+/* ---------- Imagens anexadas nas mensagens da cena ---------- */
+.imgs-msg { position: relative; display: inline-flex; align-self: center; margin-left: 4px; }
+.imgs-ico { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border-radius: 11px; border: 1px solid var(--border); background: var(--surf); color: var(--fg2); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.imgs-ico:hover, .imgs-ico[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.imgs-pop { position: fixed; z-index: 95; padding-top: 6px; }
+.imgs-pop.cima { padding-top: 0; padding-bottom: 6px; }
+.imgs-pop.cima::before { inset: 0 0 6px; }
+
+.imgs-pop::before { content: ''; position: absolute; inset: 6px 0 0; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: 0 12px 34px rgba(0,0,0,.22); z-index: -1; }
+.imgs-grande { margin: 8px 8px 0; border-radius: 8px; overflow: hidden; background: var(--surf2); display: flex; justify-content: center; min-height: 120px; }
+.imgs-grande img { display: block; max-width: 100%; max-height: min(52vh, calc(var(--alt, 60vh) - 130px)); object-fit: contain; }
+.imgs-lista { display: flex; gap: 6px; padding: 8px 8px 0; overflow-x: auto; }
+.imgs-mini { flex: 0 0 auto; width: 54px; height: 54px; padding: 0; border-radius: 6px; border: 2px solid transparent; overflow: hidden; background: var(--surf2); cursor: pointer; }
+.imgs-mini.on { border-color: var(--accent); }
+.imgs-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.imgs-botoes { gap: 6px; padding: 8px; border-radius: 0 0 12px 12px; font-family: var(--sans); }
+.imgs-botoes .btn { padding: 4px 10px; font-size: 12.5px; }
+.anexos-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 4px 8px; }
+.anexo-chip { position: relative; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--surf2); border: 1px solid var(--border); }
+.anexo-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.anexo-chip .img-chat { width: 100%; height: 100%; margin: 0; }
+.anexo-chip button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; line-height: 20px; padding: 0; cursor: pointer; }
+.anexo-mais { height: 56px; font-size: 12.5px; }
+.comp-ico small { font-size: 10px; margin-left: 1px; }
+
+/* ---------- Lembrete de encerrar a ação ---------- */
+.lembrete-acao { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 18px; padding: 10px 14px; border-radius: 14px; border: 1px solid #f59e0b; background: #fffbeb; color: #78350f; box-shadow: 0 6px 18px rgba(0,0,0,.08); animation: lembrete-entra .25s ease-out; }
+[data-theme="dark"] .lembrete-acao { background: #3a2a06; color: #fde68a; border-color: #b45309; }
+.lembrete-ico { font-size: 20px; }
+@keyframes lembrete-entra { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Bolinha das edições para aprovar ---------- */
+.contador-btn { border: 0; cursor: pointer; font-family: inherit; }
