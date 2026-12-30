@@ -347,7 +347,7 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .zoom-cena .zoom-val { min-width: 46px; color: var(--mute); font-weight: 500; }
 .m-dado { font-size: calc(14px * var(--zoom, 1)); }
 
-.campo-grupo { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: grid; gap: 6px; margin-top: 6px; }
+.campo-grupo { min-width: 0; max-width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: grid; gap: 6px; margin-top: 6px; }
 .campo-grupo legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
 
 .membros { transition: transform .2s ease; }
@@ -747,3 +747,35 @@ body.puxando iframe { pointer-events: none; }
 
 /* ---------- Bolinha das edições para aprovar ---------- */
 .contador-btn { border: 0; cursor: pointer; font-family: inherit; }
+
+/* ---------- Preferências de notificação no celular ---------- */
+.aviso-sala { gap: 8px; margin-bottom: 6px; }
+.aviso-sala > span { min-width: 150px; }
+@media (max-width: 600px) {
+  .campo-grupo { padding: 8px 10px; }
+  .aviso-sala { flex-wrap: wrap; gap: 4px; }
+  .aviso-sala > span { min-width: 0; flex: 1 1 100%; }
+  .aviso-sala select { max-width: 100% !important; width: 100% !important; }
+}
+
+/* ---------- Sessão no celular ---------- */
+.so-cel-hist { display: none; }
+.compositor, .comp-linha { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) {
+  .comp-linha { gap: 0; padding-left: 2px; }
+  .comp-linha .comp-ico { width: 32px; height: 34px; font-size: 14px; }
+  .comp-linha .comp-hist { display: none; }
+  .so-cel-hist { display: inline-flex; }
+  .comp-formatos { flex-wrap: wrap; }
+  .sessao-cab { gap: 8px; }
+  .sessao-cab .row { gap: 4px !important; }
+  .sessao-cab .btn { padding: 5px 9px; font-size: 12.5px; }
+  .sessao-cab h1 { font-size: 19px; }
+  .zoom-cena { opacity: .7; }
+  .zoom-cena .btn { height: 26px; min-width: 28px; padding: 0 6px; font-size: 12px; }
+  .zoom-cena .zoom-val { min-width: 40px; }
+  .lembrete-acao { margin: 6px 10px; padding: 8px 10px; gap: 8px; }
+  .lembrete-acao .row { width: 100%; }
+  .lembrete-acao .btn { flex: 1; justify-content: center; }
+  .m-rodape { flex-wrap: wrap; row-gap: 2px; }
+}
