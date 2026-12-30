@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import NovidadesWiki from '../components/NovidadesWiki';
 import { loadWiki, pageFolder } from '../lib/wiki';
 import { ultimaAtualizacao } from '../lib/datas';
 import WikiSearch from '../components/WikiSearch';
@@ -41,7 +42,7 @@ export default async function Home() {
           {sec('WIKIS ATUALIZADAS', '#669900', '#334d00')}
           <div className="list" style={{ marginBottom: 24 }}>
             {recentes.map((p) => (
-              <Link key={p.slug} href={`/wiki/${p.slug}`}><span style={{ color: 'var(--accent)' }}>{p.name}</span><span className="small muted">{p.quando.texto ? `${p.quando.tipo} ${p.quando.texto}` : ''}</span></Link>
+              <Link key={p.slug} href={`/wiki/${p.slug}`}><span style={{ color: 'var(--accent)' }}>{p.name}{p.quando.tipo === 'atualizada' && <NovidadesWiki slug={p.slug} nome={p.name} notas={p.notas} quando={p.quando.texto} compacto />}</span><span className="small muted">{p.quando.texto ? `${p.quando.tipo} ${p.quando.texto}` : ''}</span></Link>
             ))}
           </div>
           {novos.length > 0 && <>

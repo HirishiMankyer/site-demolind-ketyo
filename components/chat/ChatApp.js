@@ -162,8 +162,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const espera = Math.max(0, Math.ceil(((liberaEm[k] || 0) - agora) / 1000));
   const quemDigita = Object.entries(digitando[k] || {}).filter(([, t]) => agora - t < 5000).map(([id]) => membros[id]?.nome || 'Alguém');
   const atual = msgs[k] || [];
-  const [dispChat, dispensarChat] = useDispensadas('chat', equipe);
-  const visiveis = useMemo(() => atual.filter((m) => !m.apagada || (equipe && !dispChat.has(m.id))), [atual, equipe, dispChat]);
+  const [dispChat, dispensarChat, ocultoChat] = useDispensadas('chat', equipe);
+  const visiveis = useMemo(() => atual.filter((m) => !m.apagada || (equipe && !ocultoChat(m.id))), [atual, equipe, dispChat, ocultoChat]);
   const porId = useMemo(() => Object.fromEntries(atual.map((m) => [m.id, m])), [atual]);
   useEffect(() => { setFixadas(atual.filter((m) => m.fixada_em && !m.apagada).sort((a, b) => new Date(b.fixada_em) - new Date(a.fixada_em))); }, [atual]);
   useEffect(() => { setRespondendo(null); setEditando(null); }, [k]);

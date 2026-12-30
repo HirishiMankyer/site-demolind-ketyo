@@ -65,13 +65,13 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
     return m;
   }, [lista, ordem]);
   const total = (lista || []).filter((c) => !c.apagado).length;
-  const [disp, dispensar] = useDispensadas('comentario', equipe);
-  const apagadosVis = (lista || []).filter((c) => c.apagado && equipe && !disp.has(c.id)).map((c) => c.id);
+  const [disp, dispensar, ocultoCom] = useDispensadas('comentario', equipe);
+  const apagadosVis = (lista || []).filter((c) => c.apagado && equipe && !ocultoCom(c.id)).map((c) => c.id);
 
   const um = (c, nivel) => c.apagado ? (
     // apagado: some para todos; a equipe vê um aviso. As respostas continuam no lugar.
     <div key={c.id} id={`comentario-${c.id}`} className={nivel ? 'com resp' : ''}>
-      {equipe && !disp.has(c.id) && <AvisoApagada oque="Comentário" de={c.perfil?.nome} por={c.apagador?.nome || (c.apagado_por ? 'equipe' : null)} em={c.apagado_em} onOcultar={() => dispensar(c.id)} onOcultarTodos={() => dispensar(apagadosVis)} total={apagadosVis.length} />}
+      {equipe && !ocultoCom(c.id) && <AvisoApagada oque="Comentário" de={c.perfil?.nome} por={c.apagador?.nome || (c.apagado_por ? 'equipe' : null)} em={c.apagado_em} onOcultar={() => dispensar(c.id)} onOcultarTodos={() => dispensar(apagadosVis)} total={apagadosVis.length} />}
       {filhos[c.id]?.length > 0 && <div style={{ display: 'grid', gap: 14 }}>{filhos[c.id].map((f) => um(f, nivel))}</div>}
     </div>
   ) : (

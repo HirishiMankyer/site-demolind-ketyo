@@ -15,6 +15,7 @@ export default function EnviarDocx({ slug, narrador }) {
   const [rascunho, setRascunho] = useState(false);
   const [estado, setEstado] = useState(narrador ? 'publicada' : 'rascunho');
   const [msg, setMsg] = useState(null);
+  const [notas, setNotas] = useState('');
   const [busy, setBusy] = useState(false);
   const nova = !slug;
 
@@ -30,9 +31,9 @@ export default function EnviarDocx({ slug, narrador }) {
       const sb = clienteNavegador();
       const { error } = await sb.storage.from('wiki').upload(caminho, arquivo, { contentType: DOCX });
       if (error) throw new Error(error.message);
-      const r = await registrarVersao({ slug: alvo, caminho, nomeArquivo: arquivo.name.normalize('NFC'), rascunho: !nova && rascunho, novaPagina: nova, estado });
+      const r = await registrarVersao({ slug: alvo, caminho, nomeArquivo: arquivo.name.normalize('NFC'), rascunho: !nova && rascunho, novaPagina: nova, estado, notas: nova ? '' : notas });
       if (r?.erro) throw new Error(r.erro);
-      setArquivo(null); if (input.current) input.current.value = '';
+      setArquivo(null); setNotas(''); if (input.current) input.current.value = '';
       if (nova) { router.push(`/wiki/${alvo}`); return; }
       setMsg({ ok: rascunho ? `Versão ${r.numero} enviada como rascunho. Ela aparece no histórico para conferir antes de publicar.` : `Versão ${r.numero} publicada.` });
       router.refresh();
@@ -51,6 +52,11 @@ export default function EnviarDocx({ slug, narrador }) {
           <select value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="publicada">Publicada</option><option value="oculta">Oculta (anti-spoiler)</option><option value="rascunho">Rascunho</option>
           </select>
+        </label>
+      )}
+      {!nova && (
+        <label>O que mudou nesta versão <span className="muted small">(opcional · aparece para todos no ícone 🆕 ao lado de "atualizada em", e pode ser baixado em .docx)</span>
+          <textarea className="input" rows={4} maxLength={6000} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder={'Ex.:\n- Nova seção "Classes de Rankagi"\n- Corrigido o nome da Kantouryuu'} />
         </label>
       )}
       {nova && !narrador && <p className="small muted" style={{ margin: 0 }}>Páginas novas enviadas por editores entram como rascunho; o Narrador publica.</p>}

@@ -1,3 +1,4 @@
+import EscolherDigitando from '../../../components/EscolherDigitando';
 import Link from 'next/link';
 import { loadWiki } from '../../../lib/wiki';
 import { secoesDe } from '../../../lib/secoes';
@@ -39,19 +40,13 @@ export default async function EquipeLeitura({ searchParams }) {
       <section className="card">
         <form className="row" action="/equipe/leitura">
           <label className="small" style={{ display: 'grid', gap: 4, flex: '1 1 240px' }}>Ver quem leu uma página
-            <select className="input" name="pagina" defaultValue={pagina?.slug || ''}>
-              <option value="">Escolha a página…</option>
-              {w.pages.map((p) => <option key={p.slug} value={p.slug}>{p.name}{p.estado !== 'publicada' ? ` (${p.estado})` : ''}</option>)}
-            </select>
+            <EscolherDigitando name="pagina" inicial={pagina?.slug || ''} placeholder="Escreva ou escolha a página…" opcoes={w.pages.map((p) => ({ valor: p.slug, rotulo: p.name + (p.estado !== 'publicada' ? ` (${p.estado})` : ''), busca: p.name }))} />
           </label>
           <button className="btn" type="submit" style={{ alignSelf: 'flex-end' }}>Ver</button>
         </form>
         <form className="row" action="/equipe/leitura" style={{ marginTop: 10 }}>
           <label className="small" style={{ display: 'grid', gap: 4, flex: '1 1 240px' }}>Ver o que um membro leu
-            <select className="input" name="membro" defaultValue={membro?.id || ''}>
-              <option value="">Escolha o membro…</option>
-              {membros.map((m) => <option key={m.id} value={m.id}>{m.nome} ({CARGOS[m.cargo]})</option>)}
-            </select>
+            <EscolherDigitando name="membro" inicial={membro?.id || ''} placeholder="Escreva ou escolha o membro…" opcoes={membros.map((m) => ({ valor: m.id, rotulo: `${m.nome} (${CARGOS[m.cargo]})`, busca: m.nome }))} />
           </label>
           <button className="btn" type="submit" style={{ alignSelf: 'flex-end' }}>Ver</button>
         </form>
