@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { enviarImagem } from '../../lib/imagens';
@@ -18,6 +18,11 @@ import SeloEditada, { CampoMotivo } from '../SeloEditada';
 import Editor from '../sessao/Editor';
 import { prepararRecuo } from '../../lib/campoTexto';
 import { useDispensadas } from '../../lib/dispensadas';
+import { ultimoVisivel, pertoDoFim, salvarPosicao, restaurarPosicao } from '../../lib/rolagem';
+import BotaoFim from '../BotaoFim';
+import { marcarLidasDoLink } from '../../app/acoes/avisos';
+import { Marcado } from '../BuscaTextos';
+import { trechoBusca, padraoIlike, contem } from '../../lib/textoBusca';
 
 const SALAS = { publico: ['🌐', 'Público', 'Aberto a todos os membros.'], protagonistas: ['⚔️', 'Protagonistas', 'Só protagonistas, editores e o Narrador.'], editores: ['🛡', 'Editores', 'Só os editores e o Narrador.'] };
 const PREFS = [['todas', 'Todas as mensagens'], ['mencoes', 'Só quando me citam'], ['nada', 'Nada']];
@@ -59,6 +64,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const lista = useRef(null); const colado = useRef(true); const alvoRef = useRef(alvo); alvoRef.current = alvo;
   const conversasRef = useRef([]); conversasRef.current = conversas;
   const msgsRef = useRef({}); msgsRef.current = msgs; const ultMarcado = useRef({});
+  const [posLida, setPosLida] = useState({});
   const [verVistos, setVerVistos] = useState(null);
   const painelRef = useRef(null), ladoRef = useRef(null), botaoLado = useRef(null);
   useFora(!!painel, () => setPainel(null), painelRef, { blur: false });
@@ -115,7 +121,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   }, [sb, contar]);
   useEffect(() => { carregarConversas(); }, [carregarConversas]);
   useEffect(() => { contarServidor([...salas.map((s) => ({ sala: s })), ...conversas.map((c) => ({ conversa: c.id }))]); }, [conversas.length]); // eslint-disable-line
-  useEffect(() => { if (!msgs[k]) carregar(alvo); colado.current = true; setNaoLidas((n) => ({ ...n, [k]: 0 })); setCitados([]); setVerLado(false); }, [k]); // eslint-disable-line
+  useEffect(() => { if (!msgs[k]) carregar(alvo); setCitados([]); setVerLado(false); marcarLidasDoLink('/chat', alvo.conversa ? `?conversa=${alvo.conversa}` : `?sala=${alvo.sala}`); }, [k]); // eslint-disable-line
   useEffect(() => {
     if (!sb) return;
     const c = sb.channel('chat-app')
@@ -167,18 +173,34 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const porId = useMemo(() => Object.fromEntries(atual.map((m) => [m.id, m])), [atual]);
   useEffect(() => { setFixadas(atual.filter((m) => m.fixada_em && !m.apagada).sort((a, b) => new Date(b.fixada_em) - new Date(a.fixada_em))); }, [atual]);
   useEffect(() => { setRespondendo(null); setEditando(null); }, [k]);
-  useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; if (atual.length) { gravarVisto(k, atual[atual.length - 1].id); marcarLido(); } }, [atual.length, k]); // eslint-disable-line
+  // volta para onde parou em cada sala/conversa; mensagens novas só descem a tela se estava no fim
+  const restaurado = useRef(null);
+  const [longe, setLonge] = useState(false);
+  useLayoutEffect(() => {
+    const el = lista.current; if (!el || !msgs[k]) return;
+    if (restaurado.current !== k) { restaurado.current = k; colado.current = !restaurarPosicao('chat:' + k, el); setLonge(!colado.current); }
+    else if (colado.current) el.scrollTop = el.scrollHeight;
+    marcarLido();
+  }, [atual.length, k, !!msgs[k]]); // eslint-disable-line
+  const tRol = useRef(null);
+  const rolou = () => {
+    const el = lista.current; if (!el) return;
+    colado.current = pertoDoFim(el); setLonge(!colado.current);
+    clearTimeout(tRol.current); tRol.current = setTimeout(() => { salvarPosicao('chat:' + k, el); marcarLido(); }, 300);
+  };
   // "Visto por": avisa o banco até onde li (só com a aba visível)
   const marcaTimer = useRef(null);
   const marcarLido = () => {
     clearTimeout(marcaTimer.current);
     marcaTimer.current = setTimeout(async () => {
       if (!sb || document.visibilityState !== 'visible') return;
-      const a = alvoRef.current; const l = msgsRef.current[chaveDe(a)] || [];
-      const ult = [...l].reverse().find((m) => m.id); if (!ult) return;
-      if (ultMarcado.current[chaveDe(a)] >= ult.id) return;
-      const { error } = await sb.rpc('marcar_chat_lido', { p_sala: a.conversa ? 'privado' : a.sala, p_conversa: a.conversa || null, p_ate: ult.id });
-      if (!error) { ultMarcado.current[chaveDe(a)] = ult.id; window.dispatchEvent(new Event('dk-chat-lido')); }
+      // só conta como lido o que apareceu na tela
+      const a = alvoRef.current; const ka = chaveDe(a);
+      const ate = ultimoVisivel(lista.current); if (!ate) return;
+      if ((ultMarcado.current[ka] || 0) >= ate) return;
+      gravarVisto(ka, ate);
+      const { error } = await sb.rpc('marcar_chat_lido', { p_sala: a.conversa ? 'privado' : a.sala, p_conversa: a.conversa || null, p_ate: ate });
+      if (!error) { ultMarcado.current[ka] = ate; setPosLida((p) => ({ ...p, [ka]: ate })); window.dispatchEvent(new Event('dk-chat-lido')); }
     }, 800);
   };
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible') marcarLido(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []); // eslint-disable-line
@@ -191,6 +213,9 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
     q.then(({ data, error }) => { if (!error) setVistos((v) => ({ ...v, [k]: data || [] })); });
   }, [k]); // eslint-disable-line
   const vistosAqui = vistos[k] || [];
+  // mensagens de outros abaixo do que já foi visto (para o botão ⌄)
+  const minhaPos = Math.max(posLida[k] || 0, ...(vistos[k] || []).filter((v) => v.perfil === eu).map((v) => v.ate), 0);
+  const novasAbaixo = visiveis.filter((m) => !m.apagada && m.autor !== eu && m.id > minhaPos).length;
   const quemViu = (m) => { // [{perfil, em}] de quem viu a mensagem m (menos o autor)
     const por = {};
     vistosAqui.forEach((v) => { if (v.ate >= m.id && v.perfil !== m.autor && (!por[v.perfil] || new Date(v.em) < new Date(por[v.perfil]))) por[v.perfil] = v.em; });
@@ -264,6 +289,19 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
     if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('cg-destaque'); void el.offsetWidth; el.classList.add('cg-destaque'); }
     else setErro('Essa mensagem é antiga demais para aparecer aqui.');
   };
+  // resultado de busca: se a mensagem é antiga e não está carregada, carrega a partir dela
+  const irParaBusca = async (id) => {
+    setPainel(null);
+    if (!document.getElementById('m-' + id)) {
+      let q = sb.from('chat_mensagens').select('*').gte('id', id).order('id').limit(400);
+      q = alvo.conversa ? q.eq('conversa', alvo.conversa) : q.eq('sala', alvo.sala);
+      const { data } = await q;
+      if (data?.length) setMsgs((mm) => { const mapa = new Map([...(mm[k] || []), ...data].map((x) => [x.id, x])); return { ...mm, [k]: [...mapa.values()].sort((a, b) => a.id - b.id) }; });
+    }
+    colado.current = false;
+    let n = 0; const tentar = () => { const el = document.getElementById('m-' + id); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('cg-destaque'); void el.offsetWidth; el.classList.add('cg-destaque'); } else if (n++ < 10) setTimeout(tentar, 120); };
+    setTimeout(tentar, 80);
+  };
   const trechoDe = (m) => (m ? (m.apagada ? 'mensagem apagada' : (m.texto || '').replace(/[*_]/g, '').slice(0, 120) || '🖼 imagem') : 'mensagem anterior');
   const podeFixar = alvo.conversa ? true : equipe;
   const abrirConversa = async (ids, titulo) => {
@@ -324,6 +362,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             <div className="small muted chat-sub">{alvo.conversa ? `${conv?.membros.length || 0} pessoas · só elas veem esta conversa` : SALAS[alvo.sala]?.[2]}</div>
           </div>
           {(lento[alvo.sala] > 0 && !alvo.conversa && !equipe) && <span className="tag lento-tag" title="Modo lento: cada pessoa espera entre uma mensagem e outra (a equipe não espera)">🐢 {LENTOS.find(([v]) => v === lento[alvo.sala])?.[1] || lento[alvo.sala] + ' s'}</span>}
+          <button className="btn" onClick={() => setPainel('busca')} title="Buscar nesta conversa" aria-label="Buscar nesta conversa">🔍</button>
           <button className="btn" onClick={abrirFixadas} title="Mensagens fixadas" aria-label="Mensagens fixadas">📌{fixadas.length > 0 && <span className="small"> {fixadas.length}</span>}</button>
           {equipe && !alvo.conversa && <select className="lento-sel" value={lento[alvo.sala] || 0} title="Modo lento" aria-label="Modo lento" onChange={async (e) => { const v = Number(e.target.value); const { error } = await sb.rpc('definir_lento', { p_sala: alvo.sala, p_segundos: v }); if (error) setErro(error.message); else setLento((l) => ({ ...l, [alvo.sala]: v })); }}>
             {LENTOS.map(([v, t]) => <option key={v} value={v}>🐢 {v ? t : 'Modo lento: não'}</option>)}
@@ -334,7 +373,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             <button className="btn" onClick={sair}>Sair</button>
           </>}
         </header>
-        <div className="chat-lista" ref={lista} onScroll={() => { const el = lista.current; colado.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }}>
+        <div className="lista-com-fim">
+        <div className="chat-lista" ref={lista} onScroll={rolou}>
           {!msgs[k] && !erro && <p className="small muted">Carregando…</p>}
           {msgs[k] && !visiveis.length && <p className="small muted" style={{ textAlign: 'center', marginTop: 30 }}>Nenhuma mensagem ainda. Diga oi! 👋</p>}
           {visiveis.map((m, i) => {
@@ -343,7 +383,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             const junto = ant && ant.autor === m.autor && !ant.apagada && new Date(m.criada_em) - new Date(ant.criada_em) < 5 * 60e3;
             const pramim = m.todos || (m.mencoes || []).includes(eu);
             return (
-              <div key={m.id} id={`m-${m.id}`} className={`cg-msg ${junto ? 'junto' : ''} ${pramim ? 'pra-mim' : ''} ${tocada === m.id ? 'tocada' : ''}`}
+              <div key={m.id} id={`m-${m.id}`} data-mid={m.id} className={`cg-msg ${junto ? 'junto' : ''} ${pramim ? 'pra-mim' : ''} ${tocada === m.id ? 'tocada' : ''}`}
                 onClick={(e) => { if (matchMedia('(hover: none)').matches && !e.target.closest('button, a, textarea, img')) setTocada(tocada === m.id ? null : m.id); }}>
                 {!junto ? <Avatar perfil={p || { nome: '?' }} /> : <span className="cg-esp" title={hora(m.criada_em)} />}
                 <div style={{ minWidth: 0, flex: 1 }}>
@@ -397,6 +437,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             );
           })}
         </div>
+        <BotaoFim visivel={longe} n={novasAbaixo} onClick={() => { const el = lista.current; el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }} />
+        </div>
         {erro && <div className="msg erro" style={{ margin: '0 12px 6px' }}>{erro} <button className="link-btn" onClick={() => setErro('')}>ok</button></div>}
         <div className="chat-envio-geral">
           {!alvo.conversa && !regrasOk ? (
@@ -417,7 +459,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             </>
           )}
           <div className="chat-rodape small muted">
-            {quemDigita.length > 0 ? <span className="digitando"><i /><i /><i /> {quemDigita.length > 3 ? 'Várias pessoas estão digitando…' : quemDigita.join(', ') + (quemDigita.length > 1 ? ' estão digitando…' : ' está digitando…')}</span> : <span />}
+            {quemDigita.length > 0 ? <span className="digitando-pill"><span className="pontos" aria-hidden="true"><i /><i /><i /></span>{quemDigita.length > 3 ? 'Várias pessoas estão digitando…' : <><b>{quemDigita.join(', ')}</b>&nbsp;{quemDigita.length > 1 ? 'estão digitando…' : 'está digitando…'}</>}</span> : <span />}
             {espera > 0 && <span>🐢 Modo lento: você pode mandar de novo em {espera} s</span>}
           </div>
         </div>
@@ -441,6 +483,7 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
             )}
             {painel === 'nova' && <EscolherMembros titulo="Nova conversa privada" membros={membros} eu={eu} comTitulo onConfirmar={abrirConversa} onCancelar={() => setPainel(null)} />}
             {painel === 'convidar' && conv && <EscolherMembros titulo="Chamar para a conversa" membros={membros} eu={eu} excluir={conv.membros} onConfirmar={(ids) => convidar(ids)} onCancelar={() => setPainel(null)} />}
+            {painel === 'busca' && <BuscaChat sb={sb} alvo={alvo} membros={membros} onIr={irParaBusca} onFechar={() => setPainel(null)} />}
             {painel === 'fixadas' && (
               <div style={{ display: 'grid', gap: 8 }}>
                 <b>📌 Mensagens fixadas</b>
@@ -516,6 +559,40 @@ function VistosModal({ m, lista, membros, onFechar }) {
         <p className="small muted" style={{ margin: 0 }}>Quem marcou "Ocultar quando visualizei" na conta não aparece aqui, exceto para os editores e o Narrador.</p>
         <button className="btn" onClick={onFechar}>Fechar</button>
       </div>
+    </div>
+  );
+}
+
+// Busca de palavras na sala/conversa aberta (só o que a pessoa pode ver)
+function BuscaChat({ sb, alvo, membros, onIr, onFechar }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState(null);
+  const t = useRef(null);
+  useEffect(() => {
+    clearTimeout(t.current);
+    if (q.trim().length < 2 || !sb) { setRes(null); return; }
+    t.current = setTimeout(async () => {
+      let qy = sb.from('chat_mensagens').select('id, autor, texto, criada_em').eq('apagada', false).ilike('texto', padraoIlike(q)).order('id', { ascending: false }).limit(200);
+      qy = alvo.conversa ? qy.eq('conversa', alvo.conversa) : qy.eq('sala', alvo.sala);
+      const { data } = await qy;
+      setRes((data || []).filter((m) => contem(m.texto, q)).slice(0, 60));
+    }, 350);
+    return () => clearTimeout(t.current);
+  }, [q, alvo.sala, alvo.conversa]); // eslint-disable-line
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <b>🔍 Buscar nesta conversa</b>
+      <input className="input" type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Escreva uma palavra…" />
+      {res && <div className="small muted">{res.length ? `${res.length} resultado${res.length > 1 ? 's' : ''}` : 'Nada encontrado.'}</div>}
+      <div className="busca-res" style={{ marginTop: 0 }}>
+        {(res || []).map((m) => (
+          <button key={m.id} className="busca-item" onClick={() => onIr(m.id)}>
+            <div className="small"><b>{membros[m.autor]?.nome || 'Membro'}</b> <span className="muted">· {new Date(m.criada_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
+            <div className="busca-trecho"><Marcado texto={trechoBusca(m.texto, q)} q={q} /></div>
+          </button>
+        ))}
+      </div>
+      <button className="btn" onClick={onFechar}>Fechar</button>
     </div>
   );
 }

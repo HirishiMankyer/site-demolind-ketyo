@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { montarLinker, comLinks } from '../../lib/fmt';
@@ -30,6 +30,8 @@ import { Marcado } from '../BuscaTextos';
 import AvisoApagada from '../AvisoApagada';
 import SeloEditada, { CampoMotivo } from '../SeloEditada';
 import { useDispensadas } from '../../lib/dispensadas';
+import { ultimoVisivel, pertoDoFim, salvarPosicao, restaurarPosicao } from '../../lib/rolagem';
+import BotaoFim from '../BotaoFim';
 import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
 
 const TZ = 'America/Sao_Paulo';
@@ -210,7 +212,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     if (!sb || !viewer) return;
     const t = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      for (const [chave, ate] of olhando.current) {
+      for (const [chave, fn] of olhando.current) {
+        const ate = typeof fn === 'function' ? fn() : fn;
         if (!ate || ate <= (vistoEnviado.current[chave] || 0)) continue;
         vistoEnviado.current[chave] = ate;
         setVistos((v) => [...v, { perfil: viewer.id, ate, em: new Date().toISOString(), canal: chave, local: true }]);
@@ -244,8 +247,31 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
 
   // rolagem
   const cena = useMemo(() => msgs.filter((m) => m.canal === 'cena' && !(m.tipo === 'marca' && m.desfeita) && mostrar(m)), [msgs, souEquipe, dispensadas, ocultoAviso]); // eslint-disable-line
-  useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; }, [cena.length]);
-  const rolou = () => { const el = lista.current; if (el) colado.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; };
+  // volta para onde parou (por sessão e por chat); mensagens novas só descem a tela se estava no fim
+  const chatLista = useRef(null);
+  const coladoChat = useRef(true);
+  const [longeCena, setLongeCena] = useState(false);
+  const [longeChat, setLongeChat] = useState(false);
+  const restaurado = useRef({});
+  const chaveRolagem = (k) => `cap${cap.id}:${k}`;
+  useLayoutEffect(() => {
+    const el = lista.current; if (!el || !cena.length) return;
+    if (!restaurado.current.cena) { restaurado.current.cena = true; colado.current = !restaurarPosicao(chaveRolagem('cena'), el); setLongeCena(!colado.current); return; }
+    if (colado.current) el.scrollTop = el.scrollHeight;
+  }, [cena.length]); // eslint-disable-line
+  const tRol = useRef(null);
+  const rolou = () => {
+    const el = lista.current; if (!el) return;
+    colado.current = pertoDoFim(el); setLongeCena(!colado.current);
+    clearTimeout(tRol.current); tRol.current = setTimeout(() => salvarPosicao(chaveRolagem('cena'), el), 250);
+  };
+  const tRolChat = useRef(null);
+  const rolouChat = () => {
+    const el = chatLista.current; if (!el) return;
+    coladoChat.current = pertoDoFim(el); setLongeChat(!coladoChat.current);
+    clearTimeout(tRolChat.current); tRolChat.current = setTimeout(() => salvarPosicao(chaveRolagem(chaveChatRef.current), el), 250);
+  };
+  const irFim = (el, rapido) => el && el.scrollTo({ top: el.scrollHeight, behavior: rapido ? 'auto' : 'smooth' });
 
   // ---------- regras visíveis (as de verdade ficam no banco) ----------
   let podeCena = false, motivo = '';
@@ -298,7 +324,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: prepararRecuo(t, lerRecuoAuto()), p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
     if (ok && t === texto) { setTexto(''); if (!['-', '--'].includes(t.trim())) conferirOcultas(t); }
     setEnviando(false);
-    colado.current = true;
+    colado.current = true; irFim(lista.current, true);
   };
   const canalChat = lado === 'chats' ? chat : 'sc';
   const localCap = `na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`;
@@ -316,7 +342,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     canalRef.current.send({ type: 'broadcast', event: 'digitando', payload: { id: viewer.id, nome: nomeAqui, onde } });
   };
   const quemDigita = (onde) => Object.values(digitando).filter((d) => d.onde === onde && d.id !== viewer?.id && agora - d.em < 4000).map((d) => d.nome);
-  const frase = (l) => (l.length ? `✍️ ${l.length === 1 ? l[0] + ' está digitando…' : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] + ' estão digitando…'}` : '');
+  const frase = (l) => (l.length ? <span className="digitando-pill"><span className="pontos" aria-hidden="true"><i /><i /><i /></span>{l.length === 1 ? <><b>{l[0]}</b>&nbsp;está digitando…</> : <><b>{l.slice(0, -1).join(', ')}</b>&nbsp;e&nbsp;<b>{l[l.length - 1]}</b>&nbsp;estão digitando…</>}</span> : null);
   const rolar = async (expr, quem, motivo) => rpc('rolar_dados', { p_capitulo: cap.id, p_expr: expr, p_personagem: quem, p_motivo: motivo || null });
   const ehProt = (id) => cap.protagonistas.some((p) => p.perfil === id);
   const enviarChat = async () => {
@@ -383,25 +409,36 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
 
   // o que está na tela (para marcar como visto) e o que ainda não foi visto em cada conversa
   const chaveChat = chat === 'privada' ? (souNarrador ? (conversa ? 'privada:' + conversa : null) : viewer ? 'privada:' + viewer.id : null) : chat;
+  const chaveChatRef = useRef(chaveChat); chaveChatRef.current = chaveChat;
   const cenaNaTela = !celular || aba === 'cena';
   const chatNaTela = lado === 'chats' && (celular ? aba === 'lado' : !dirFechada);
   const ultimoDa = (lista) => lista.reduce((a, m) => Math.max(a, m.id), 0);
+  // conta como visto só o que apareceu na tela (como no Telegram)
   olhando.current = [
-    ...(cenaNaTela ? [['cena', ultimoDa(msgs.filter((m) => m.canal === 'cena'))]] : []),
-    ...(chatNaTela && chaveChat ? [[chaveChat, ultimoDa(msgsChat)]] : [])
+    ...(cenaNaTela ? [['cena', () => ultimoVisivel(lista.current)]] : []),
+    ...(chatNaTela && chaveChat ? [[chaveChat, () => ultimoVisivel(chatLista.current)]] : [])
   ];
+  const meuAte = (chave) => vistos.reduce((a, v) => (v.perfil === viewer?.id && (!v.canal || v.canal === chave) ? Math.max(a, v.ate) : a), 0);
+  const cenaNovas = viewer ? cena.filter((m) => (m.tipo === 'an' || m.tipo === 'ap') && !m.apagada && m.autor !== viewer.id && m.id > meuAte('cena')).length : 0;
+  const chatNovas = viewer && chaveChat ? msgsChat.filter((m) => !m.apagada && m.autor !== viewer.id && m.id > meuAte(chaveChat)).length : 0;
   const naoVistas = useMemo(() => {
     if (!viewer) return [];
     const meuAte = (chave) => vistos.reduce((a, v) => (v.perfil === viewer.id && (!v.canal || v.canal === chave) ? Math.max(a, v.ate) : a), 0);
     const chaves = [['sc', 'Chat S.C.'], ...(podeVerSP ? [['sp', 'Chat S.P.']] : []), ...(naObjecao ? [['objecao', 'Chat da Objeção']] : []),
       ...(souNarrador ? conversas.map((id) => ['privada:' + id, 'Privada · ' + nome(id)]) : [['privada:' + viewer.id, 'Privada · Narrador']])];
     return chaves.map(([chave, rotulo]) => {
-      if (chatNaTela && chave === chaveChat) return { chave, rotulo, n: 0 };
       const ate = meuAte(chave);
       const n = msgs.filter((m) => m.canal !== 'cena' && chaveDe(m) === chave && m.autor !== viewer.id && m.id > ate && !m.desfeita && !m.apagada && (chave !== 'objecao' || m.objecao === cap.objecao_ativa)).length;
       return { chave, rotulo, n };
     });
   }, [msgs, vistos, viewer, podeVerSP, naObjecao, souNarrador, conversas.join(), chatNaTela, chaveChat, cap.objecao_ativa]); // eslint-disable-line
+  useLayoutEffect(() => {
+    const el = chatLista.current; if (!el || !chaveChat) return;
+    if (restaurado.current.chat !== chaveChat) { restaurado.current.chat = chaveChat; coladoChat.current = !restaurarPosicao(chaveRolagem(chaveChat), el); setLongeChat(!coladoChat.current); return; }
+    if (coladoChat.current) el.scrollTop = el.scrollHeight;
+  }, [chaveChat, msgsChat.length, chatNaTela]); // eslint-disable-line
+  // tudo o que falta ver nesta sessão (cena + chats), para os balões do título e da lista
+  const daSessao = [{ chave: 'cena', rotulo: 'A.N./A.P.', n: cenaNovas }, ...naoVistas];
   const naoVistasDe = (pref) => naoVistas.filter((i) => i.chave === pref || (pref === 'privada' && i.chave.startsWith('privada:')));
   useEffect(() => { if (souNarrador && !conversa && conversas.length) setConversa(conversas[conversas.length - 1]); }, [souNarrador, conversa, conversas.length]);
   useEffect(() => { if (naObjecao) { setChat('objecao'); setLado('chats'); } else if (chat === 'objecao') setChat('sc'); }, [naObjecao]); // eslint-disable-line
@@ -481,7 +518,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                   <span>Cap. {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</span>
                   <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
                     {c.estado !== 'encerrado' && <span className={`tag ${c.estado === 'pausado' ? 'tag-pausado' : 'tag-vivo'}`}>{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span>}
-                    {c.id !== cap.id && <Contador itens={(naoLidasCaps[c.id] || []).map((i) => ({ ...i, rotulo: i.chave.startsWith('privada:') ? rotuloCanal(i.chave, nome(i.chave.slice(8))) : i.rotulo }))} />}
+                    {c.id === cap.id ? <Contador itens={daSessao} /> : <Contador itens={(naoLidasCaps[c.id] || []).map((i) => ({ ...i, rotulo: i.chave.startsWith('privada:') ? rotuloCanal(i.chave, nome(i.chave.slice(8))) : i.rotulo }))} />}
                   </span>
                 </Link>
               ))}
@@ -496,13 +533,14 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           <div className="sessao-cab-mini">
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
             <span className="small muted" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rotuloRpg(cap)} · Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</span>
+            <Contador itens={daSessao} />
             <button className="btn" onClick={() => trocarCab(false)} aria-label="Mostrar cabeçalho">▾ Mostrar cabeçalho</button>
           </div>
         )}
         <header className="sessao-cab" hidden={semCab}>
           <div style={{ minWidth: 0 }}>
             <div className="small muted">{rotuloRpg(cap)}</div>
-            <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
+            <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}<Contador itens={daSessao} className="contador-titulo" /></h1>
             <div className="small muted">Protagonistas: {cap.protagonistas.map((p, i) => {
               const on = online?.has(p.perfil);
               return <span key={p.perfil + p.nome}>{i > 0 && ', '}<span className={`prot-status ${online ? (on ? 'on' : 'off') : ''}`} title={online ? (on ? 'On-line' : 'Off-line') : undefined} aria-label={online ? (on ? 'on-line' : 'off-line') : undefined} />{p.nome}</span>;
@@ -588,6 +626,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
         )}
 
+        <div className="lista-com-fim">
         <div className="cena" ref={lista} onScroll={rolou} aria-live="polite" style={{ '--zoom': zoom }}>
           <div className="zoom-cena" role="group" aria-label="Tamanho do texto">
             <button className="btn" onClick={() => mudarZoom(-0.1)} disabled={zoom <= 0.7} aria-label="Diminuir o texto" title="Diminuir">A−</button>
@@ -596,13 +635,13 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
           {cena.map((m) => {
             if (m.apagada) return avisoApagada(m, cena);
-            if (m.tipo === 'sistema') return <div key={m.id} className="m-sistema">{m.texto}</div>;
-            if (m.tipo === 'dado') return <div key={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks />{souEquipe && <button className="link-btn apagar" style={{ marginLeft: 8 }} onClick={() => apagar(m)}>Apagar</button>}</div>;
-            if (m.tipo === 'marca') return <div key={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)} <time className="m-marca-hora" dateTime={m.criada_em} title={dataHora(m.criada_em)}>· {diaHora(m.criada_em)}</time></span></div>;
+            if (m.tipo === 'sistema') return <div key={m.id} data-mid={m.id} className="m-sistema">{m.texto}</div>;
+            if (m.tipo === 'dado') return <div key={m.id} data-mid={m.id} className="m-dado"><span aria-hidden="true">🎲</span> <Texto texto={m.texto} semLinks />{souEquipe && <button className="link-btn apagar" style={{ marginLeft: 8 }} onClick={() => apagar(m)}>Apagar</button>}</div>;
+            if (m.tipo === 'marca') return <div key={m.id} data-mid={m.id} className={`m-marca ${m.marca}`}><span>{rotuloMarca(m)} <time className="m-marca-hora" dateTime={m.criada_em} title={dataHora(m.criada_em)}>· {diaHora(m.criada_em)}</time></span></div>;
             const an = m.tipo === 'an';
             const cor = corDe(m);
             return (
-              <article key={m.id} id={`m-${m.id}`} className={`m ${an ? 'an' : 'ap'} ${objecao?.mensagem === m.id ? 'marcada' : ''}`} style={{ borderLeftColor: cor }}>
+              <article key={m.id} id={`m-${m.id}`} data-mid={m.id} className={`m ${an ? 'an' : 'ap'} ${objecao?.mensagem === m.id ? 'marcada' : ''}`} style={{ borderLeftColor: cor }}>
                 <div className="m-cab">
                   <b style={{ color: cor }}>{an ? 'Narrador' : m.personagem}</b>
                   {!an && <span className="muted small"> · {nome(m.autor)}</span>}
@@ -615,6 +654,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             );
           })}
           {!cena.length && <p className="muted small">Nada na cena ainda.</p>}
+        </div>
+        <BotaoFim visivel={longeCena} n={cenaNovas} onClick={() => irFim(lista.current)} />
         </div>
 
         {(podeDesfazer || ausente || aviso) && (
@@ -667,7 +708,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           {!celular && <div className="sessao-alca" role="separator" aria-orientation="vertical" aria-label="Arraste para mudar a largura do painel" title="Arraste para aumentar ou diminuir (dois cliques voltam ao normal)" tabIndex={0}
             onPointerDown={puxarDivisoria} onKeyDown={ajustarComTeclado} onDoubleClick={() => { setLargDir(360); gravarLocal('dk-larg-dir', 360); }} />}
           <div className="row" style={{ gap: 6, marginBottom: 8 }}>
-            <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats{lado !== 'chats' && <Contador itens={naoVistas} />}</button>
+            <button className="btn" aria-pressed={lado === 'chats'} onClick={() => setLado('chats')}>Chats<Contador itens={naoVistas} /></button>
             <button className="btn" aria-pressed={lado === 'wiki'} onClick={() => setLado('wiki')}>Wiki{fichas.length ? ' e ficha' : ''}</button>
             <button className="btn" aria-pressed={lado === 'espectadores'} onClick={() => setLado('espectadores')} title="Quem está acompanhando agora">👥 {espectadores.length}</button>
             <span style={{ flex: 1 }} />
@@ -708,9 +749,10 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                   {[...new Set([...conversas, ...jogadores])].map((id) => { const n = naoVistas.find((i) => i.chave === 'privada:' + id)?.n; return <option key={id} value={id}>{nome(id)}{n ? ` (${n} nova${n > 1 ? 's' : ''})` : ''}</option>; })}
                 </select>
               )}
-              <div className="chat-lista">
+              <div className="lista-com-fim">
+              <div className="chat-lista" ref={chatLista} onScroll={rolouChat}>
                 {msgsChat.map((m) => m.apagada ? avisoApagada(m, msgsChat) : (
-                  <div key={m.id} id={`cm-${m.id}`} className="chat-m">
+                  <div key={m.id} id={`cm-${m.id}`} data-mid={m.id} className="chat-m">
                     <Avatar perfil={membros[m.autor]} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="small"><b>{nome(m.autor)}</b> <span className="muted">{hora(m.criada_em)}</span> {selosDe(m)}</div>
@@ -720,6 +762,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                   </div>
                 ))}
                 {!msgsChat.length && <p className="small muted">Nenhuma mensagem.</p>}
+              </div>
+              <BotaoFim visivel={longeChat} n={chatNovas} onClick={() => irFim(chatLista.current)} />
               </div>
               {viewer && (chat === 'objecao' ? naObjecao : chat === 'sc' ? !(encerrado && cap.sc_fecha_em && new Date(cap.sc_fecha_em) < new Date(agora)) : chat === 'sp' ? !encerrado && (souJogador || souEquipe) : !encerrado && (!souNarrador || conversa)) ? (
                 <>
