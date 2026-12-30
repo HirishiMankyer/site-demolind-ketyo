@@ -56,7 +56,7 @@ export async function salvarTema(tema) {
 
 export async function salvarFoto(url) {
   const { v, sb } = await base();
-  if (url && !url.includes(`/fotos/${v.id}/`)) return { erro: 'Foto inválida.' };
+  if (url && !url.startsWith(`/api/avatar/${v.id}/`)) return { erro: 'Foto inválida.' };
   const { error } = await sb.from('perfis').update({ foto_url: url || null }).eq('id', v.id);
   if (error) return { erro: error.message };
   revalidatePath('/', 'layout');

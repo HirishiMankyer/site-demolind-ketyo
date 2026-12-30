@@ -3,7 +3,8 @@ import Topbar from '../components/Topbar';
 import Presenca from '../components/Presenca';
 import RegistrarSW from '../components/RegistrarSW';
 import { clienteServidor } from '../lib/supabase/server';
-import { getViewer } from '../lib/viewer';
+import { getViewer, bloqueio } from '../lib/viewer';
+import TelaBloqueio from '../components/TelaBloqueio';
 import { supabaseLigado } from '../lib/supabase/env';
 
 export const metadata = {
@@ -18,8 +19,9 @@ export default async function RootLayout({ children }) {
   const temaConta = v?.perfil?.tema || '';
   // O tema salvo na conta vale em qualquer aparelho; sem conta, vale o do navegador.
   const themeScript = `try{var c=${JSON.stringify(temaConta)};var t=c||localStorage.getItem('dk-tema');if(c)localStorage.setItem('dk-tema',c);document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){}`;
+  const b = bloqueio(v);
   let naoLidas = 0;
-  if (v) {
+  if (v && !b) {
     const { count } = await (await clienteServidor()).from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste,chat_msg)');
     naoLidas = count || 0;
   }
@@ -33,10 +35,12 @@ export default async function RootLayout({ children }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" />
       </head>
       <body>
-        <Topbar viewer={viewer} loginLigado={supabaseLigado} naoLidas={naoLidas} />
-        <RegistrarSW />
-        {viewer && <Presenca />}
-        {children}
+        {b ? <TelaBloqueio b={b} nome={v.perfil.nome} /> : <>
+          <Topbar viewer={viewer} loginLigado={supabaseLigado} naoLidas={naoLidas} />
+          <RegistrarSW />
+          {viewer && <Presenca />}
+          {children}
+        </>}
       </body>
     </html>
   );

@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getViewer, ehNarrador } from '../../../lib/viewer';
 import { listarBackups } from '../../../lib/backup';
-import CopiaAgora from '../../../components/CopiaAgora';
+import CopiaAgora, { ConferirCopia } from '../../../components/CopiaAgora';
 
 export const metadata = { title: 'Cópias de segurança · Equipe' };
 export const maxDuration = 60;
@@ -18,13 +18,13 @@ export default async function Copias() {
         <h2 style={{ fontSize: 16, margin: 0 }}>Cópias de segurança</h2>
         <CopiaAgora />
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Uma cópia é feita sozinha todo dia às 4h, com o banco (membros, wikis, capítulos, mensagens, agenda…) e os arquivos (.docx das wikis e capítulos, fotos). As {10} mais recentes ficam guardadas. Baixe de vez em quando para ter uma cópia no seu computador.</p>
+      <p className="small muted" style={{ margin: 0 }}>Uma cópia é feita sozinha todo dia às 4h, com o banco inteiro (membros, wikis, capítulos, mensagens, Chat, comentários, notícias…) e os arquivos (.docx das wikis e capítulos, fotos, imagens do Chat, SBS). Cada cópia é conferida antes de ser guardada; o botão Conferir abre uma cópia antiga e confere de novo. As {10} mais recentes ficam guardadas. Baixe de vez em quando para ter uma cópia no seu computador.</p>
       {!lista.length && <p className="small muted">Nenhuma cópia ainda.</p>}
       <div style={{ display: 'grid', gap: 6 }}>
         {lista.map((b) => (
           <div key={b.nome} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 6 }}>
             <span><b>{quando(b.em)}</b> <span className="small muted">· {tam(b.tamanho)}</span></span>
-            <a className="btn" href={`/api/backup/baixar?nome=${encodeURIComponent(b.nome)}`}>Baixar .zip</a>
+            <span className="row" style={{ gap: 6 }}><ConferirCopia nome={b.nome} /><a className="btn" href={`/api/backup/baixar?nome=${encodeURIComponent(b.nome)}`}>Baixar .zip</a></span>
           </div>
         ))}
       </div>
