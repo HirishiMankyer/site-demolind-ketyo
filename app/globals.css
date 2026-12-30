@@ -644,3 +644,19 @@ body.puxando iframe { pointer-events: none; }
 .novidades-pop { position: absolute; z-index: 60; top: 26px; left: 0; width: min(380px, 86vw); display: block; padding: 12px 14px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.2); text-align: left; font-size: 14px; white-space: normal; }
 .list .novidades-pop { left: auto; right: 0; }
 .novidades-texto { display: block; margin-top: 8px; white-space: pre-wrap; line-height: 1.5; max-height: 50vh; overflow: auto; }
+
+/* Botão "ir para o fim" dos chats */
+.lista-com-fim { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.botao-fim { position: absolute; right: 14px; bottom: 14px; z-index: 15; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); color: var(--text); box-shadow: 0 4px 14px rgba(0,0,0,.22); display: grid; place-items: center; cursor: pointer; animation: surgir .15s ease-out; }
+.botao-fim:hover { background: var(--surf2); }
+.botao-fim-n { position: absolute; top: -7px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+@keyframes surgir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* "Fulano está digitando…" mais visível */
+.digitando-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 999px; background: var(--accentBg); color: var(--accent); font-size: 12.5px; font-weight: 600; font-style: normal; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: 0 2px 8px rgba(0,0,0,.06); animation: surgir .15s ease-out; }
+.digitando-pill .pontos { display: inline-flex; gap: 3px; }
+.digitando-pill .pontos i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: dig 1.2s infinite; }
+.digitando-pill .pontos i:nth-child(2) { animation-delay: .2s; } .digitando-pill .pontos i:nth-child(3) { animation-delay: .4s; }
+.digitando:empty { min-height: 0; padding: 0; }
+.digitando { min-height: 0; padding: 4px 18px; font-style: normal; }
+.contador-titulo { margin-left: 10px; vertical-align: middle; font-size: 12px; }
