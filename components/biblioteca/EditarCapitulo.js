@@ -29,7 +29,7 @@ export default function EditarCapitulo({ cap, proximos, protagonistas = [] }) {
       <details>
         <summary className="small" style={{ cursor: 'pointer', color: '#b91c1c' }}>Excluir este capítulo</summary>
         <div className="form" style={{ marginTop: 10 }}>
-          <p className="small" style={{ margin: 0 }}>Isso apaga o capítulo, as mensagens da sessão, os chats SP e SC e todas as versões revisadas. <b>Não dá para desfazer.</b> Para confirmar, digite o número do capítulo ({cap.numero}).</p>
+          <p className="small" style={{ margin: 0 }}>O capítulo some do site e vai para a <b>Lixeira</b> (Equipe → Lixeira), com as mensagens, os chats, os comentários e as versões revisadas. De lá dá para restaurar tudo ou apagar de vez. Para confirmar, digite o número do capítulo ({cap.numero}).</p>
           <div className="row">
             <input className="input" style={{ width: 120 }} value={confirmar} onChange={(e) => setConfirmar(e.target.value)} inputMode="numeric" aria-label="Número do capítulo para confirmar" />
             <button className="btn danger" disabled={pend || confirmar.trim() !== String(cap.numero)} onClick={() => start(async () => { const r = await excluirCapitulo(cap.id); if (r?.erro) setErro(r.erro); else router.push('/biblioteca'); })}>Excluir capítulo</button>
