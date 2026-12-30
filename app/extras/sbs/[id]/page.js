@@ -12,7 +12,7 @@ export default async function LerSbs({ params }) {
   const sb = await clienteServidor();
   const { data: p } = await sb.from('publicacoes').select('*').eq('id', Number(id)).eq('canal', 'sbs').eq('apagada', false).maybeSingle();
   if (!p?.arquivo) notFound();
-  const w = await wikiDoViewer();
+  const { w } = await wikiDoViewer();
   let secoes = null, erro = '';
   try { secoes = await lerSbs(p.arquivo, w.linker); } catch (e) { erro = e.message; }
   const linked = new Set();
