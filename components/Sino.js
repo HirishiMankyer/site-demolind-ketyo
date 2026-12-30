@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
+import { emSilencio } from '../lib/avisos';
 import { marcarLidas, apagarNotificacao, apagarNotificacoes, marcarLidasDoLink } from '../app/acoes/avisos';
 import { somDe, tocar } from '../lib/sons';
 import { useFora, marcarNavegacao } from '../lib/useFora';
@@ -46,19 +47,19 @@ export default function Sino({ inicial }) {
     const t = setInterval(contar, 45000);
     document.addEventListener('visibilitychange', contar);
     // aviso novo em tempo real: conta e toca o som escolhido para o tipo
-    let canal = null, sons = {};
+    let canal = null, sons = {}, silencio = null;
     (async () => {
       const { data: { session } } = await sb.auth.getSession();
       const uid = session?.user?.id; if (!uid) return;
       const { data: p } = await sb.from('perfis').select('avisos').eq('id', uid).maybeSingle();
-      sons = p?.avisos?.sons || {};
+      sons = p?.avisos?.sons || {}; silencio = p?.avisos?.silencio || null;
       canal = sb.channel('avisos-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificacoes', filter: `perfil=eq.${uid}` }, ({ new: n }) => {
         if (n.tipo === 'teste') return;
-        if (n.tipo === 'acao_sessao' || n.tipo === 'chat_msg') { if (location.pathname !== n.link.split('?')[0]) tocar(somDe(sons, n.tipo)); return; }
+        if (n.tipo === 'acao_sessao' || n.tipo === 'chat_msg') { if (location.pathname !== n.link.split('?')[0] && !emSilencio(silencio)) tocar(somDe(sons, n.tipo)); return; }
         // já está na página do aviso: conta como visto na hora
         if (document.visibilityState === 'visible' && n.link && location.pathname === n.link.split('?')[0] && !avisoEspecifico(n.link)) { marcarLidasDoLink(location.pathname, location.search); return; }
         setQtd((q) => q + 1);
-        if (document.visibilityState === 'visible') tocar(somDe(sons, n.tipo));
+        if (document.visibilityState === 'visible' && !emSilencio(silencio)) tocar(somDe(sons, n.tipo));
       }).subscribe();
     })();
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', contar); if (canal) sb.removeChannel(canal); };
