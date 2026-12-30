@@ -78,13 +78,13 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
           {narrador ? (
             <div className="row">
               <select className="input" style={{ width: 300 }} value={pasta} onChange={(e) => setPasta(e.target.value)}>
-                <option value="">Automática (a do .docx): {pastaForcada ? '' : pastaAtual.replace('/', ' › ')}</option>
-                {pastas.map((p) => <option key={p} value={p}>{p.replace('/', ' › ')}</option>)}
+                <option value="">Automática (a do .docx): {pastaForcada ? '' : pastaAtual.split('/').join(' › ')}</option>
+                {pastas.map((p) => <option key={p} value={p}>{p.split('/').join(' › ')}</option>)}
               </select>
               <button className="btn" disabled={pend || pasta === pastaForcada} onClick={() => rodar(() => moverPagina(nomePagina, pasta), 'Página movida.')}>Mover</button>
               <Link className="btn" href="/equipe/categorias">Gerenciar categorias</Link>
             </div>
-          ) : <p className="small" style={{ margin: 0 }}>{pastaAtual.replace('/', ' › ')} <span className="muted">· só o Narrador muda a categoria</span></p>}
+          ) : <p className="small" style={{ margin: 0 }}>{pastaAtual.split('/').join(' › ')} <span className="muted">· só o Narrador muda a categoria</span></p>}
           <p className="small muted" style={{ marginBottom: 0 }}>Os apelidos agora ficam logo acima, junto do "Citado em".</p>
         </section>
         {msg?.erro && <div className="msg erro">{msg.erro}</div>}

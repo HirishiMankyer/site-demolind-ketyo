@@ -24,7 +24,7 @@ import { useFixados } from '../../lib/fixados';
 import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
-import { prepararRecuo, lerRecuoAuto } from '../../lib/campoTexto';
+import { prepararRecuo, lerRecuoAuto, converterTravessoes, lerTravessaoAuto } from '../../lib/campoTexto';
 import { contem, trechoBusca } from '../../lib/textoBusca';
 import { Marcado } from '../BuscaTextos';
 import AvisoApagada from '../AvisoApagada';
@@ -81,8 +81,8 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [celular, setCelular] = useState(false);
   const [digitando, setDigitando] = useState({});
   const [zoom, setZoom] = useState(1);
-  useEffect(() => { const z = Number(lerLocal('dk-zoom-cena', 1)); if (z >= 0.7 && z <= 1.8) setZoom(z); }, []);
-  const mudarZoom = (d) => setZoom((z) => { const n = d === 0 ? 1 : Math.min(1.8, Math.max(0.7, Math.round((z + d) * 10) / 10)); gravarLocal('dk-zoom-cena', n); return n; });
+  useEffect(() => { const z = Number(lerLocal('dk-zoom-cena', 1)); if (z >= 0.5 && z <= 1.8) setZoom(z); }, []);
+  const mudarZoom = (d) => setZoom((z) => { const n = d === 0 ? 1 : Math.min(1.8, Math.max(0.5, Math.round((z + d) * 10) / 10)); gravarLocal('dk-zoom-cena', n); return n; });
   const canalRef = useRef(null);
   const ultimoAviso = useRef({});
   useEffect(() => { const mq = window.matchMedia('(max-width: 1000px)'); const f = () => setCelular(mq.matches); f(); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
@@ -110,6 +110,27 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [largDir, setLargDir] = useState(360);
   useEffect(() => { const v = Number(lerLocal('dk-larg-dir', 360)); if (v) setLargDir(v); }, []);
   const telaRef = useRef(null);
+  // celular: arrastar para o lado troca de aba (Cena → Chats → Wiki → On-line)
+  const toque = useRef(null);
+  const SEQ = [['cena'], ['lado', 'chats'], ['lado', 'wiki'], ['lado', 'espectadores']];
+  const iniToque = (e) => {
+    if (!celular || e.touches.length !== 1) return;
+    const alvo = e.target;
+    if (alvo.closest('textarea, input, select, .zoom-cena, .sessao-abas, [data-sem-gesto]')) return;
+    // não atrapalha quem está rolando algo para o lado
+    for (let el = alvo; el && el !== e.currentTarget; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 4 && getComputedStyle(el).overflowX !== 'visible') return;
+    toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  };
+  const fimToque = (e) => {
+    const t0 = toque.current; toque.current = null;
+    if (!t0 || !celular) return;
+    const dx = e.changedTouches[0].clientX - t0.x, dy = e.changedTouches[0].clientY - t0.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0.t > 700) return;
+    const atual = aba === 'cena' ? 0 : aba === 'lado' ? Math.max(1, SEQ.findIndex(([a, l]) => a === 'lado' && l === lado)) : -1;
+    if (atual < 0) return;
+    const prox = SEQ[Math.max(0, Math.min(SEQ.length - 1, atual + (dx < 0 ? 1 : -1)))];
+    setAba(prox[0]); if (prox[1]) { setLado(prox[1]); setDirFechada(false); }
+  };
   const puxarDivisoria = (e) => {
     e.preventDefault();
     const tela = telaRef.current; if (!tela) return;
@@ -321,7 +342,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const enviarCena = async (t) => {
     if (!t.trim() || enviando) return;
     setEnviando(true);
-    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: prepararRecuo(t, lerRecuoAuto()), p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
+    const ok = await rpc('enviar_mensagem', { p_capitulo: cap.id, p_canal: 'cena', p_texto: prepararRecuo(lerTravessaoAuto() ? converterTravessoes(t) : t, lerRecuoAuto()), p_personagem: personagem || meusPers[0] || null, p_conversa_com: null });
     if (ok && t === texto) { setTexto(''); if (!['-', '--'].includes(t.trim())) conferirOcultas(t); }
     setEnviando(false);
     colado.current = true; irFim(lista.current, true);
@@ -500,7 +521,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const cols = celular ? undefined : `${esqFechada ? '44px' : '220px'} minmax(0, 1fr) ${dirFechada ? '44px' : largDir + 'px'}`;
 
   return (
-    <div className="sessao-tela" ref={telaRef} style={{ gridTemplateColumns: cols }}>
+    <div className="sessao-tela" ref={telaRef} style={{ gridTemplateColumns: cols }} onTouchStart={iniToque} onTouchEnd={fimToque}>
       <nav className="sessao-abas" aria-label="Seções da sessão">
         {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}{k === 'lado' && <Contador itens={naoVistas} />}{k === 'capitulos' && <Contador itens={Object.entries(naoLidasCaps).filter(([id]) => Number(id) !== cap.id).flatMap(([, l]) => l).map((i, n) => ({ ...i, chave: i.grupo + i.chave + n }))} />}</button>)}
       </nav>
@@ -629,7 +650,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         <div className="lista-com-fim">
         <div className="cena" ref={lista} onScroll={rolou} aria-live="polite" style={{ '--zoom': zoom }}>
           <div className="zoom-cena" role="group" aria-label="Tamanho do texto">
-            <button className="btn" onClick={() => mudarZoom(-0.1)} disabled={zoom <= 0.7} aria-label="Diminuir o texto" title="Diminuir">A−</button>
+            <button className="btn" onClick={() => mudarZoom(-0.1)} disabled={zoom <= 0.5} aria-label="Diminuir o texto" title="Diminuir">A−</button>
             <button className="btn zoom-val" onClick={() => mudarZoom(0)} title="Voltar ao normal">{Math.round(zoom * 100)}%</button>
             <button className="btn" onClick={() => mudarZoom(0.1)} disabled={zoom >= 1.8} aria-label="Aumentar o texto" title="Aumentar">A+</button>
           </div>
@@ -682,7 +703,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souJogador && meusPers.length > 1 && (
               <label className="small">Como <select value={personagem || meusPers[0]} onChange={(e) => setPersonagem(e.target.value)}>{meusPers.map((n) => <option key={n}>{n}</option>)}</select></label>
             )}
-            <Compositor recuoAuto valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
+            <Compositor recuoAuto historico travessaoAuto valor={texto} setValor={(v) => { setTexto(v); if (v) avisarDigitando('cena'); }} onEnviar={() => enviarCena(texto)} desabilitado={!podeCena || enviando}
               placeholder={podeCena ? (souNarrador ? 'A.N. do Narrador…' : 'Sua ação…') : motivo}
               esquerda={cap.estado === 'ao_vivo' ? <Dados liberado={cap.dados_liberados} souNarrador={souNarrador} pers={meusPers} rolar={rolar} compacto /> : null}
               vazio={<span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
@@ -750,7 +771,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
                 </select>
               )}
               <div className="lista-com-fim">
-              <div className="chat-lista" ref={chatLista} onScroll={rolouChat}>
+              <div className="chat-lista" ref={chatLista} onScroll={rolouChat} style={{ '--zoom': zoom }}>
                 {msgsChat.map((m) => m.apagada ? avisoApagada(m, msgsChat) : (
                   <div key={m.id} id={`cm-${m.id}`} data-mid={m.id} className="chat-m">
                     <Avatar perfil={membros[m.autor]} />

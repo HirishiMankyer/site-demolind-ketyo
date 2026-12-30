@@ -660,3 +660,24 @@ body.puxando iframe { pointer-events: none; }
 .digitando:empty { min-height: 0; padding: 0; }
 .digitando { min-height: 0; padding: 4px 18px; font-style: normal; }
 .contador-titulo { margin-left: 10px; vertical-align: middle; font-size: 12px; }
+
+.cat-subbloco { display: grid; gap: 4px; }
+.cat-subbloco > .cat-subs { padding-left: 14px; border-left: 2px dashed var(--border); margin-top: 0; }
+.cat-subs { display: grid; gap: 6px; justify-items: start; }
+.cat-nova-sub { width: 190px; padding: 3px 10px; font-size: 12.5px; border-radius: 999px; }
+
+/* zoom também nos chats */
+.chat-m { font-size: calc(14px * var(--zoom, 1)); }
+.chat-m .m-corpo { font-size: calc(14.5px * var(--zoom, 1)); }
+.chat-main .cg-texto { font-size: calc(15px * var(--zoom, 1)); }
+.chat-main .cg-cab, .chat-main .cg-nome { font-size: calc(14px * var(--zoom, 1)); }
+.zoom-chat { display: inline-flex; gap: 2px; }
+.zoom-chat .btn { padding: 4px 8px; font-size: 12px; }
+@media (max-width: 760px) { .zoom-chat .btn:nth-child(2) { display: none; } }
+
+.busca-geral-chat { padding: 10px 10px 4px; }
+.busca-geral-chat .input { width: 100%; padding: 7px 12px; border-radius: 999px; font-size: 13.5px; }
+.busca-geral-res { display: grid; gap: 4px; margin-top: 8px; max-height: 60vh; overflow: auto; }
+.busca-geral-res .busca-item { padding: 6px 8px; }
+.busca-geral-res .busca-trecho { font-size: 13px; }
+.cat-nova-sub { height: 28px; min-height: 0; }

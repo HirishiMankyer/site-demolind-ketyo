@@ -76,10 +76,10 @@ export default async function Sessoes() {
           </div>
         </>
       )}
-      {passadas.length > 0 && (
+      {passadas.some((x) => x.capitulo && capitulos[x.capitulo]) && (
         <>
           <h2 className="dk-h1" style={{ background: '#4d4d4d', borderLeftColor: '#262626' }}>AGENDA: SESSÕES ANTERIORES</h2>
-          <ListaSessoes lista={passadas} narrador={false} capitulos={capitulos} vazio="" />
+          <ListaSessoes lista={passadas.filter((x) => x.capitulo && capitulos[x.capitulo])} narrador={false} capitulos={capitulos} vazio="" />
         </>
       )}
     </div>

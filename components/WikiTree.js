@@ -3,8 +3,10 @@ import Link from 'next/link';
 const SIMBOLO = { inteira: ['✓', 'Lida inteira'], parcial: ['◐', 'Leitura em andamento'], atualizada: ['↻', 'Atualizada desde sua leitura'] };
 
 function Folder({ node, current, depth = 0, marcas }) {
-  const total = node.pages.length + node.children.reduce((n, c) => n + c.pages.length, 0);
-  const open = node.pages.some((p) => p.slug === current) || node.children.some((c) => c.pages.some((p) => p.slug === current)) || (depth === 0 && !current && total > 0);
+  const contar = (n) => n.pages.length + n.children.reduce((a, c) => a + contar(c), 0);
+  const tem = (n) => n.pages.some((p) => p.slug === current) || n.children.some(tem);
+  const total = contar(node);
+  const open = tem(node) || (depth === 0 && !current && total > 0);
   return (
     <details open={open} style={{ marginLeft: depth * 12 }}>
       <summary>{node.name} <span className="muted" style={{ fontWeight: 400 }}>({total})</span></summary>

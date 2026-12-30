@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { moverPaginas } from '../app/acoes/categorias';
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const bonito = (p) => p.replace('/', ' › ');
+const bonito = (p) => p.split('/').join(' › ');
 
 // Escolher várias páginas e mandar todas para uma pasta
 export default function MoverVarias({ paginas, pastas }) {
