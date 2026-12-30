@@ -6,7 +6,7 @@ import MarcarTodas from '../../components/MarcarTodas';
 import { salvarAvisos } from '../acoes/avisos';
 import { getViewer } from '../../lib/viewer';
 import { clienteServidor } from '../../lib/supabase/server';
-import { TIPOS_AVISO } from '../../lib/avisos';
+import { GRUPOS_AVISO, tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE } from '../../lib/avisos';
 import { RPGS } from '../../lib/rpgs';
 import SonsAvisos from '../../components/SonsAvisos';
 
@@ -19,6 +19,9 @@ export default async function Notificacoes() {
   const sb = await clienteServidor();
   const { data: lista } = await sb.from('notificacoes').select('*').not('tipo', 'in', '(acao_sessao,teste,chat_msg)').order('criada_em', { ascending: false }).limit(100);
   const prefs = v.perfil.avisos || {};
+  const narrador = v.perfil.cargo === 'narrador';
+  const tipos = tiposDoMembro(v.perfil);
+  const liga = (x) => (x.k in prefs ? prefs[x.k] !== false : x.k === 'edicao_pedido' && 'edicao' in prefs ? prefs.edicao !== false : x.padrao !== false);
   const novas = (lista || []).filter((n) => !n.lida).length;
   return (
     <div className="wrap" style={{ maxWidth: 820 }}>
@@ -31,7 +34,56 @@ export default async function Notificacoes() {
       <section className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Quais avisos receber</h2>
         <FormAcao acao={salvarAvisos} botao="Salvar preferências">
-          {TIPOS_AVISO.map(([k, t, padrao]) => <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={k in prefs ? prefs[k] !== false : padrao !== false} /> {t}</label>)}
+          {GRUPOS_AVISO.map(([g, titulo]) => {
+            const itens = tipos.filter((x) => x.grupo === g);
+            if (!itens.length) return null;
+            return (
+              <fieldset key={g} className="campo-grupo">
+                <legend>{titulo}</legend>
+                {itens.map((x) => (
+                  <div key={x.k}>
+                    <label className="check"><input type="checkbox" name={x.k} defaultChecked={liga(x)} /> {narrador && x.tNarrador ? x.tNarrador : x.t}</label>
+                    {x.canais && (
+                      <div className="row" style={{ gap: 12, paddingLeft: 26, marginBottom: 4 }}>
+                        <span className="small muted">Canais:</span>
+                        {CANAIS_AVISO[x.canais].map(([c, n]) => <label key={c} className="check small"><input type="checkbox" name={'canal_' + c} defaultChecked={(prefs.canais || {})[c] !== false} /> {n}</label>)}
+                      </div>
+                    )}
+                    {x.k === 'lembrete_acao' && (
+                      <div className="row" style={{ gap: 8, paddingLeft: 26, marginBottom: 4 }}>
+                        <span className="small muted">Avisar depois de</span>
+                        {MINUTOS_LEMBRETE.map((m) => <label key={m} className="check small"><input type="radio" name="lembrete_min" value={m} defaultChecked={String(prefs.lembrete_min || '2') === String(m)} /> {m} min</label>)}
+                        <span className="small muted">(desligado, o balão na cena também não aparece)</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </fieldset>
+            );
+          })}
+          <fieldset className="campo-grupo">
+            <legend>Chat</legend>
+            <p className="small muted" style={{ margin: '0 0 6px' }}>O mesmo ajuste do ⚙ dentro do Chat.</p>
+            {salasDoMembro(v.perfil).map((x) => (
+              <div key={x.k} className="row small" style={{ gap: 8, marginBottom: 6, flexWrap: 'nowrap' }}>
+                <span style={{ minWidth: 150 }}>{x.t}</span>
+                <select className="input" name={'chat_' + x.k} defaultValue={(prefs.chat || {})[x.k] || x.padrao} aria-label={x.t} style={{ width: 'auto', maxWidth: 240 }}>
+                  <option value="todas">Todas as mensagens</option>
+                  <option value="mencoes">Só quando me citam</option>
+                  <option value="nada">Nada</option>
+                </select>
+              </div>
+            ))}
+          </fieldset>
+          <fieldset className="campo-grupo">
+            <legend>Horário silencioso</legend>
+            <label className="check"><input type="checkbox" name="silencio_ativo" defaultChecked={!!prefs.silencio?.ativo} /> Não tocar nem vibrar neste horário (os avisos continuam chegando no sino)</label>
+            <div className="row small" style={{ gap: 8, paddingLeft: 26 }}>
+              das <input className="input" type="time" name="silencio_de" defaultValue={prefs.silencio?.de || '23:00'} style={{ width: 'auto' }} />
+              às <input className="input" type="time" name="silencio_ate" defaultValue={prefs.silencio?.ate || '07:00'} style={{ width: 'auto' }} />
+              <span className="muted">(horário de Brasília)</span>
+            </div>
+          </fieldset>
           <fieldset className="campo-grupo">
             <legend>De quais sessões avisar</legend>
             <p className="small muted" style={{ margin: '0 0 6px' }}>Vale para sessões marcadas, lembretes, "sessão ao vivo" e as ações ao vivo.</p>

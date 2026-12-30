@@ -323,7 +323,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
 
   // ---------- lembrete de encerrar a ação (2 min depois da última A.N./A.P. sem "-") ----------
   const minhaPendente = useMemo(() => {
-    if (!viewer || cap.estado !== 'ao_vivo' || cap.objecao_ativa) return null;
+    if (!viewer || viewer.lembrete === 0 || cap.estado !== 'ao_vivo' || cap.objecao_ativa) return null;
     if (souNarrador ? cap.turno !== 'narrador' : !(souJogador && cap.turno === 'jogadores')) return null;
     const tipo = souNarrador ? 'an' : 'ap';
     let ult = null;
@@ -340,7 +340,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     if (!minhaPendente) { if (pd.id) marcarLidasDoLink(`/sessoes/${cap.id}`, '?lembrete=1'); pd.id = null; pd.primeira = false; return; }
     if (pd.id !== minhaPendente.id) { pd.em = pd.primeira ? 0 : Date.now(); pd.id = minhaPendente.id; pd.primeira = false; }
   }, [minhaPendente?.id]); // eslint-disable-line
-  const lembreteEm = minhaPendente ? Math.max(new Date(minhaPendente.criada_em).getTime() + 120000, pendenteDesde.current.id === minhaPendente.id && pendenteDesde.current.em ? pendenteDesde.current.em + 60000 : 0, adiado[minhaPendente.id] || 0) : 0;
+  const lembreteEm = minhaPendente ? Math.max(new Date(minhaPendente.criada_em).getTime() + (viewer?.lembrete || 2) * 60000, pendenteDesde.current.id === minhaPendente.id && pendenteDesde.current.em ? pendenteDesde.current.em + 60000 : 0, adiado[minhaPendente.id] || 0) : 0;
   const mostrarLembrete = !!minhaPendente && agora >= lembreteEm && !enviando;
   const adiarLembrete = () => {
     const ate = Date.now() + 10 * 60000;

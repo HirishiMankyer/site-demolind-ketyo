@@ -32,7 +32,7 @@ export default async function Capitulo({ params }) {
   const coresPadrao = Object.fromEntries((protCores || []).filter((p) => p.cor).map((p) => [p.nome, p.cor]));
   const paginas = w.pages.map((p) => ({ slug: p.slug, name: p.name }));
   const { termos, ocultas } = termosDaWiki(w);
-  const viewer = v ? { id: v.id, nome: v.perfil.nome, cargo: v.perfil.cargo, protagonistas: v.perfil.protagonistas || [], cores: v.perfil.cores || {} } : null;
+  const viewer = v ? { id: v.id, nome: v.perfil.nome, cargo: v.perfil.cargo, protagonistas: v.perfil.protagonistas || [], cores: v.perfil.cores || {}, lembrete: v.perfil.avisos?.lembrete_acao === false ? 0 : (Number(v.perfil.avisos?.lembrete_min) || 2) } : null;
   return (
     <>
       <DefinirLocal texto={`na sessão · ${rotuloRpg(cap)} cap. ${cap.numero}`} />
