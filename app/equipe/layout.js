@@ -20,6 +20,7 @@ export default async function EquipeLayout({ children }) {
         <Link className="btn" href="/equipe/estatisticas">Estatísticas</Link>
         <Link className="btn" href="/equipe/drive">Google Drive</Link>
         <Link className="btn" href="/equipe/apagadas">🗑 Apagadas</Link>
+        {ehNarrador(v) && <Link className="btn" href="/equipe/lixeira">♻ Lixeira</Link>}
         <Link className="btn" href="/equipe/denuncias">🚩 Denúncias</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/copias">Cópias de segurança</Link>}
       </div>
