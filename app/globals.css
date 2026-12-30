@@ -635,3 +635,12 @@ body.puxando iframe { pointer-events: none; }
 .tag.tag-vivo { background: rgba(220, 38, 38, .1); color: #dc2626; border-color: rgba(220, 38, 38, .4); }
 .tag.tag-pausado { background: rgba(234, 88, 12, .1); color: #ea580c; border-color: rgba(234, 88, 12, .4); }
 .contador-lista { margin-left: 6px; vertical-align: 1px; }
+
+/* Novidades da wiki */
+.novidades { position: relative; display: inline-block; }
+.novidades-btn { border: 1px solid #f59e0b; background: rgba(245, 158, 11, .12); color: #b45309; border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 20px; cursor: pointer; font-weight: 600; margin-left: 4px; }
+[data-theme='dark'] .novidades-btn { color: #fbbf24; }
+.novidades-btn.compacto { padding: 0 5px; }
+.novidades-pop { position: absolute; z-index: 60; top: 26px; left: 0; width: min(380px, 86vw); display: block; padding: 12px 14px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.2); text-align: left; font-size: 14px; white-space: normal; }
+.list .novidades-pop { left: auto; right: 0; }
+.novidades-texto { display: block; margin-top: 8px; white-space: pre-wrap; line-height: 1.5; max-height: 50vh; overflow: auto; }

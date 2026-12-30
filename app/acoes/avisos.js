@@ -121,3 +121,29 @@ export async function salvarAvisosChat(prefs) {
     return error ? { erro: error.message } : { ok: 'Avisos do chat salvos.' };
   } catch (e) { return { erro: e.message }; }
 }
+
+// Ao abrir uma página, os avisos que levam a ela contam como vistos (mesmo sem clicar no aviso)
+export async function marcarLidasDoLink(caminho, busca = '') {
+  try {
+    const { v, sb } = await base();
+    const c = String(caminho || '').split('#')[0];
+    if (!c.startsWith('/')) return { ok: true };
+    const { data } = await sb.from('notificacoes').select('id, link').eq('perfil', v.id).eq('lida', false).like('link', c + '%').limit(200);
+    const atual = new URLSearchParams(busca || '');
+    const ids = (data || []).filter((n) => {
+      const [base, q] = String(n.link || '').split('#')[0].split('?');
+      if (base !== c) return false;
+      // se o aviso aponta para uma sala/conversa específica, só conta quando ela está aberta
+      const pedido = new URLSearchParams(q || '');
+      for (const k of ['sala', 'conversa']) {
+        const pv = pedido.get(k);
+        if (!pv || pv === atual.get(k)) continue;
+        const publicoPadrao = k === 'sala' && pv === 'publico' && !atual.get('sala') && !atual.get('conversa');
+        if (!publicoPadrao) return false;
+      }
+      return true;
+    }).map((n) => n.id);
+    if (ids.length) await sb.from('notificacoes').update({ lida: true }).in('id', ids);
+    return { ok: true, n: ids.length };
+  } catch (e) { return { erro: e.message }; }
+}

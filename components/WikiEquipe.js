@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import EnviarDocx from './EnviarDocx';
-import { tornarAtual, mudarEstado } from '../app/acoes/wiki';
+import { tornarAtual, mudarEstado, salvarNotas } from '../app/acoes/wiki';
 import { moverPagina } from '../app/acoes/categorias';
 
 const ESTADOS = { publicada: 'Publicada', oculta: 'Oculta (anti-spoiler)', rascunho: 'Rascunho' };
@@ -15,6 +15,8 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
   const [msg, setMsg] = useState(null);
   const [novoEstado, setNovoEstado] = useState(estado);
   const [pasta, setPasta] = useState(pastaForcada);
+  const [verNotas, setVerNotas] = useState(versaoAtual);
+  const [notas, setNotas] = useState(versoes.find((v) => v.numero === versaoAtual)?.notas || '');
   const rodar = (fn, ok) => start(async () => {
     setMsg(null);
     const r = await fn();
@@ -57,6 +59,18 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
               </tr>
             ))}</tbody>
           </table>
+        </section>
+
+        <section>
+          <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>O que mudou (notas da atualização)</h3>
+          <div className="row" style={{ gap: 6, marginBottom: 6 }}>
+            <span className="small">Versão</span>
+            <select className="input" style={{ width: 120 }} value={verNotas} onChange={(e) => { const n = Number(e.target.value); setVerNotas(n); setNotas(versoes.find((v) => v.numero === n)?.notas || ''); }}>
+              {[...versoes].reverse().map((v) => <option key={v.numero} value={v.numero}>{v.numero}{v.numero === versaoAtual ? ' (atual)' : ''}</option>)}
+            </select>
+          </div>
+          <textarea className="input" rows={4} maxLength={6000} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Escreva o que mudou nesta versão. Aparece no ícone 🆕 quando a versão for a atual e a página tiver sido atualizada." style={{ width: '100%' }} />
+          <div style={{ marginTop: 6 }}><button className="btn" disabled={pend} onClick={() => rodar(() => salvarNotas(slug, verNotas, notas), 'Notas salvas.')}>Salvar notas</button></div>
         </section>
 
         <section>

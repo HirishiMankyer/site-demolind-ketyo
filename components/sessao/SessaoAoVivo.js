@@ -100,9 +100,9 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const jogadores = useMemo(() => [...new Set((cap.protagonistas || []).map((p) => p.perfil))], [cap.protagonistas]);
   const souNarrador = viewer?.cargo === 'narrador';
   const souEquipe = souNarrador || viewer?.cargo === 'editor';
-  const [dispensadas, dispensar] = useDispensadas('sessao', souEquipe);
-  // apagadas: somem para todos; a equipe vê um aviso (até ocultar)
-  const mostrar = (m) => !m.apagada || (souEquipe && !dispensadas.has(m.id));
+  const [dispensadas, dispensar, ocultoAviso] = useDispensadas('sessao', souEquipe);
+  // apagadas: somem para todos; a equipe vê um aviso (até ocultar — e não volta mais)
+  const mostrar = (m) => !m.apagada || (souEquipe && !ocultoAviso(m.id));
   const naoLidasCaps = useSessoesNaoLidas(!!viewer);
   // largura do painel da direita (cada membro regula a sua)
   const [largDir, setLargDir] = useState(360);
@@ -243,7 +243,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   }, [primeiraVez, jogadores, membros]);
 
   // rolagem
-  const cena = useMemo(() => msgs.filter((m) => m.canal === 'cena' && !(m.tipo === 'marca' && m.desfeita) && mostrar(m)), [msgs, souEquipe, dispensadas]); // eslint-disable-line
+  const cena = useMemo(() => msgs.filter((m) => m.canal === 'cena' && !(m.tipo === 'marca' && m.desfeita) && mostrar(m)), [msgs, souEquipe, dispensadas, ocultoAviso]); // eslint-disable-line
   useEffect(() => { const el = lista.current; if (el && colado.current) el.scrollTop = el.scrollHeight; }, [cena.length]);
   const rolou = () => { const el = lista.current; if (el) colado.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; };
 

@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { clienteNavegador } from '../lib/supabase/browser';
-import { marcarLidas, apagarNotificacao, apagarNotificacoes } from '../app/acoes/avisos';
+import { marcarLidas, apagarNotificacao, apagarNotificacoes, marcarLidasDoLink } from '../app/acoes/avisos';
 import { somDe, tocar } from '../lib/sons';
 import { useFora, marcarNavegacao } from '../lib/useFora';
 
@@ -21,6 +21,17 @@ export default function Sino({ inicial }) {
   const [lista, setLista] = useState(null);
   const caixa = useRef(null);
   const router = useRouter();
+  const caminho = usePathname();
+  // abriu a página (por qualquer caminho): os avisos dela contam como vistos
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const r = await marcarLidasDoLink(caminho, window.location.search);
+      if (r?.n) { setQtd((q) => Math.max(0, q - r.n)); setLista((l) => l && l.map((x) => (String(x.link || '').split('?')[0] === caminho ? { ...x, lida: true } : x))); }
+    }, 1200);
+    const voltou = () => { if (document.visibilityState === 'visible') marcarLidasDoLink(location.pathname, location.search).then((r) => { if (r?.n) setQtd((q) => Math.max(0, q - r.n)); }); };
+    document.addEventListener('visibilitychange', voltou);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', voltou); };
+  }, [caminho]);
   useEffect(() => {
     const sb = clienteNavegador();
     if (!sb) return;
@@ -41,6 +52,8 @@ export default function Sino({ inicial }) {
       canal = sb.channel('avisos-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificacoes', filter: `perfil=eq.${uid}` }, ({ new: n }) => {
         if (n.tipo === 'teste') return;
         if (n.tipo === 'acao_sessao' || n.tipo === 'chat_msg') { if (location.pathname !== n.link.split('?')[0]) tocar(somDe(sons, n.tipo)); return; }
+        // já está na página do aviso: conta como visto na hora
+        if (document.visibilityState === 'visible' && n.link && location.pathname === n.link.split('?')[0]) { marcarLidasDoLink(location.pathname, location.search); return; }
         setQtd((q) => q + 1);
         if (document.visibilityState === 'visible') tocar(somDe(sons, n.tipo));
       }).subscribe();

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buildTree, pageFolder, lerVersao } from '../../../lib/wiki';
 import { wikiDoViewer } from '../../../lib/publico';
+import NovidadesWiki from '../../../components/NovidadesWiki';
 import ApelidosWiki from '../../../components/ApelidosWiki';
 import Comentarios from '../../../components/Comentarios';
 import WikiReader from '../../../components/WikiReader';
@@ -10,6 +11,7 @@ import WikiEquipe from '../../../components/WikiEquipe';
 import DefinirLocal from '../../../components/DefinirLocal';
 import ContarVisita from '../../../components/ContarVisita';
 import { leituraDaPagina, minhasLeituras, marcasDeLeitura } from '../../../lib/leituras';
+import { dataPorExtenso } from '../../../lib/datas';
 
 const dataCurta = (d) => d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : null;
 
@@ -40,7 +42,9 @@ export default async function WikiPage({ params, searchParams }) {
   const previews = Object.fromEntries([...linked].filter((s) => w.bySlug[s]).map((s) => [s, { name: w.bySlug[s].name, summary: w.bySlug[s].summary }]));
   const citedBy = w.citedBy[page.slug] || [];
   const folder = pageFolder(page, w.conf);
-  const atualizada = info.atualizada || dataCurta(info.enviadoEm);
+  // datas do site (quando ficou pública / quando a versão pública mudou); páginas antigas usam as do .docx
+  const postada = vista ? info.postada : page.publicadaEm ? dataPorExtenso(page.publicadaEm) : info.postada;
+  const atualizada = vista ? (info.atualizada || dataCurta(info.enviadoEm)) : page.publicadaEm ? (page.atualizadaEm ? dataPorExtenso(page.atualizadaEm) : '') : info.atualizada;
   const leitura = vista ? { ativo: false } : await leituraDaPagina(w, page, blocks);
   const marcas = marcasDeLeitura(await minhasLeituras(), w.pages);
 
@@ -69,7 +73,7 @@ export default async function WikiPage({ params, searchParams }) {
           <div className="small muted">Wiki › {folder.replace('/', ' › ')}</div>
           <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{info.title}</h1>
           <div className="small muted" style={{ marginBottom: 16 }}>
-            {info.file} · versão {info.versao} {info.postada && <>· postada em {info.postada}</>} {atualizada && <>· atualizada em {atualizada}</>}
+            {info.file} · versão {info.versao} {postada && <>· postada em {postada}</>} {atualizada && <>· atualizada em {atualizada}</>}{!vista && <NovidadesWiki slug={page.slug} nome={page.name} notas={page.notas} quando={atualizada} />}
           </div>
           <WikiReader key={`${page.slug}-${info.versao}`} slug={page.slug} blocks={blocks} previews={previews} leitura={leitura} />
           <div className="card small" style={{ marginTop: 28 }}>

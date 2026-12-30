@@ -25,7 +25,7 @@ async function adotar(sb, slug) {
 
 // Depois que o navegador envia o .docx ao Storage, registra a versão.
 // novaPagina: cria a página (o nome vem do nome do arquivo).
-export async function registrarVersao({ slug, caminho, nomeArquivo, rascunho, novaPagina, estado }) {
+export async function registrarVersao({ slug, caminho, nomeArquivo, rascunho, novaPagina, estado, notas = '' }) {
   try {
     const { v, sb } = await equipe();
     const admin = clienteAdmin();
@@ -53,7 +53,9 @@ export async function registrarVersao({ slug, caminho, nomeArquivo, rascunho, no
     if (!(await adotar(sb, slug))) return { erro: 'Página não encontrada.' };
     const { data: ult } = await sb.from('wiki_versoes').select('numero').eq('slug', slug).order('numero', { ascending: false }).limit(1);
     const numero = (ult?.[0]?.numero || 0) + 1;
-    const { error } = await sb.from('wiki_versoes').insert({ slug, numero, arquivo: caminho, nome_arquivo: nomeArquivo, rascunho: !!rascunho, enviado_por: v.id });
+    const nt = String(notas || '').trim().slice(0, 6000) || null;
+    let { error } = await sb.from('wiki_versoes').insert({ slug, numero, arquivo: caminho, nome_arquivo: nomeArquivo, rascunho: !!rascunho, enviado_por: v.id, ...(nt ? { notas: nt } : {}) });
+    if (error && nt && /notas/.test(error.message)) ({ error } = await sb.from('wiki_versoes').insert({ slug, numero, arquivo: caminho, nome_arquivo: nomeArquivo, rascunho: !!rascunho, enviado_por: v.id }));
     if (error) return { erro: error.message };
     if (!rascunho) {
       const { error: e3 } = await sb.from('wiki_paginas').update({ versao_atual: numero }).eq('slug', slug);
@@ -99,6 +101,17 @@ export async function salvarApelidos(slug, texto) {
     const apelidos = [...new Set(String(texto || '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 30);
     const { error } = await sb.from('wiki_paginas').update({ apelidos }).eq('slug', slug);
     if (error) return { erro: error.message };
+    atualizar();
+    return { ok: true };
+  } catch (err) { return { erro: err.message }; }
+}
+
+// Notas "o que mudou" de uma versão
+export async function salvarNotas(slug, numero, notas) {
+  try {
+    const { sb } = await equipe();
+    const { error } = await sb.rpc('salvar_notas_wiki', { p_slug: slug, p_numero: Number(numero), p_notas: String(notas || '') });
+    if (error) return { erro: /salvar_notas_wiki/.test(error.message) ? 'Falta rodar o wiki-datas-e-apagadas.sql no Supabase.' : error.message };
     atualizar();
     return { ok: true };
   } catch (err) { return { erro: err.message }; }
