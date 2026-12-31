@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { clienteServidor } from '../../lib/supabase/server';
 import { getViewer } from '../../lib/viewer';
-import { tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE } from '../../lib/avisos';
+import { tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE, EVENTOS_PAUSA } from '../../lib/avisos';
 import { clienteAdmin } from '../../lib/supabase/server';
 import { enviarPendentes } from '../../lib/push';
 
@@ -24,7 +24,8 @@ export async function salvarAvisos(_, form) {
     const ok = ['todas', 'mencoes', 'nada'];
     const chat = { ...(atual.chat || {}), ...Object.fromEntries(salasDoMembro(v.perfil).filter((x) => ok.includes(form.get('chat_' + x.k))).map((x) => [x.k, form.get('chat_' + x.k)])) };
     const min = Number(form.get('lembrete_min'));
-    const avisos = { ...atual, ...tipos, canais, chat,
+    const pausa = Object.fromEntries(EVENTOS_PAUSA.map(([k]) => [k, form.get('pausa_' + k) === 'on']));
+    const avisos = { ...atual, ...tipos, canais, chat, pausa,
       lembrete_min: MINUTOS_LEMBRETE.includes(min) ? String(min) : atual.lembrete_min || '2',
       silencio: { ativo: form.get('silencio_ativo') === 'on', de: hora(form.get('silencio_de')) || '23:00', ate: hora(form.get('silencio_ate')) || '07:00' },
       sessoes_modo: modo, sessoes_rpgs: form.getAll('sessoes_rpgs').map(String).slice(0, 10) };
