@@ -9,7 +9,7 @@ export async function alterarMembro(_, form) {
   if (!ehEquipe(v)) return { erro: 'Apenas a equipe.' };
   const sb = await clienteServidor();
   const id = String(form.get('id'));
-  const { data: atual } = await sb.from('perfis').select('*').eq('id', id).single();
+  const { data: atual } = await sb.from('perfis').select('id, nome, nome_travado, cargo, protagonistas, no_rpg_desde').eq('id', id).single();
   if (!atual) return { erro: 'Membro não encontrado.' };
   const campos = {};
   const nome = String(form.get('nome') || '').trim();

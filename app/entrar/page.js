@@ -11,6 +11,7 @@ export const metadata = { title: 'Entrar' };
 const AVISOS = {
   confirmado: 'Seu e-mail foi confirmado. Agora entre com seu e-mail e senha.',
   'link-expirado': 'O link expirou ou foi aberto em outro navegador. Peça um novo em "Esqueci a senha".',
+  'conta-apagada': 'Sua conta foi apagada. Obrigado por ter participado!',
   'saiu-de-todos': 'Você saiu da conta em todos os aparelhos. Entre de novo aqui.',
   'precisa-entrar': 'Para ver as wikis, as sessões e a Biblioteca, entre na sua conta ou cadastre-se.'
 };

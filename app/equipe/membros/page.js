@@ -4,6 +4,7 @@ import Avatar from '../../../components/Avatar';
 import MembroForm from '../../../components/MembroForm';
 import ModeracaoConta, { Pendente } from '../../../components/ModeracaoConta';
 import { situacaoDe } from '../../../lib/contas';
+import { COLUNAS_PUBLICAS } from '../../../lib/perfis';
 import BuscaMembros from '../../../components/BuscaMembros';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { getViewer, ehNarrador, CARGOS } from '../../../lib/viewer';
@@ -17,7 +18,7 @@ export default async function EquipeMembros({ searchParams }) {
   const sb = await clienteServidor();
   if (!sb || !v) return null;
   const [{ data: perfis }, { data: pres }, { data: hist }, { data: prots }, { data: listaContas }] = await Promise.all([
-    sb.from('perfis').select('*'),
+    sb.from('perfis').select(COLUNAS_PUBLICAS),
     sb.from('presenca').select('*'),
     sb.from('nomes_alterados').select('*').order('em', { ascending: false }).limit(200),
     sb.from('protagonistas').select('id, nome, rpg, jogador').eq('ativo', true).order('nome'),

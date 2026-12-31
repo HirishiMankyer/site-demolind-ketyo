@@ -73,8 +73,14 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
   useEffect(() => {
     const ids = [...(on || []), ...off].map((m) => m.id).filter((id) => !fichas[id]);
     if (!ids.length) return;
-    clienteNavegador().from('perfis').select('id, nome, cargo, foto_url, apelidos, idade, descricao, protagonistas, no_rpg_desde').in('id', ids)
-      .then(({ data }) => data && setFichas((f) => ({ ...f, ...Object.fromEntries(data.map((p) => [p.id, p])) })));
+    const sb = clienteNavegador();
+    // a idade vem à parte: só de quem deixou mostrar
+    Promise.all([sb.from('perfis').select('id, nome, cargo, foto_url, apelidos, descricao, protagonistas, no_rpg_desde').in('id', ids), sb.rpc('idades_de', { p: ids })])
+      .then(([{ data }, { data: idades }]) => {
+        if (!data) return;
+        const idade = Object.fromEntries((idades || []).map((x) => [x.id, x.idade]));
+        setFichas((f) => ({ ...f, ...Object.fromEntries(data.map((p) => [p.id, { ...p, idade: idade[p.id] ?? null }])) }));
+      });
   }, [on, off]); // eslint-disable-line
   const mostrar = (m, e, extra) => { if (menu) return; const r = e.currentTarget.getBoundingClientRect(); setFicha((f) => (f?.id === m.id ? f : { id: m.id, top: Math.min(r.top, window.innerHeight - 300), extra })); };
   const item = (m, extra, apagado) => (

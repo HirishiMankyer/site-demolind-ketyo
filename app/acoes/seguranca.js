@@ -111,3 +111,22 @@ export async function sairDeTodos() {
   if (sb) await sb.auth.signOut({ scope: 'global' });
   redirect('/entrar?aviso=saiu-de-todos');
 }
+
+// Apagar a própria conta: some o perfil, o e-mail e as conversas privadas; o que a pessoa escreveu
+// nas sessões e no Chat fica, sem o nome (para não quebrar a história). O Narrador não pode.
+export async function apagarMinhaConta(_, form) {
+  try {
+    const v = await getViewer();
+    if (!v) return { erro: 'Entre na sua conta.' };
+    if (v.perfil.cargo === 'narrador') return { erro: 'A conta do Narrador não pode ser apagada pelo site.' };
+    if (String(form.get('confirma') || '').trim().toUpperCase() !== 'APAGAR') return { erro: 'Digite APAGAR para confirmar.' };
+    const admin = clienteAdmin();
+    if (!admin) return { erro: 'Falta a chave secreta do Supabase no Vercel.' };
+    await admin.from('registro_equipe').insert({ quem: null, tabela: 'contas', op: 'APAGOU_A_PROPRIA', alvo: v.id, dono: null, mudou: { nome: [v.perfil.nome, null] } });
+    const sb = await clienteServidor();
+    await sb.auth.signOut({ scope: 'global' });
+    const { error } = await admin.auth.admin.deleteUser(v.id);
+    if (error) return { erro: error.message };
+  } catch (e) { return { erro: e.message }; }
+  redirect('/entrar?aviso=conta-apagada');
+}

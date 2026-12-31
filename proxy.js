@@ -32,7 +32,7 @@ export async function proxy(request) {
 }
 
 // O que dá para abrir sem estar logado: entrar, cadastro, senha, o guia do app e os arquivos técnicos.
-const LIVRES = ['/entrar', '/cadastrar', '/esqueci-senha', '/redefinir-senha', '/auth/', '/app',
+const LIVRES = ['/entrar', '/cadastrar', '/privacidade', '/esqueci-senha', '/redefinir-senha', '/auth/', '/app',
   '/api/backup', '/api/drive/sincronizar', '/api/push/enviar', '/api/push/chave', '/api/offline',
   '/manifest.webmanifest', '/sw.js', '/offline.html', '/.well-known/', '/robots.txt'];
 function livre(caminho) {
