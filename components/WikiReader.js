@@ -1,31 +1,49 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Blocks, anchor } from './Blocks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Blocks, Block, Runs, anchor } from './Blocks';
 import { secoesDe } from '../lib/secoes';
 import { alvoDaBusca, normCmp, rolarAteTrecho } from '../lib/textoBusca';
 
 
-function weight(b) {
-  if (b.kind === 'h1') return 260;
-  if (b.kind === 'h2' || b.kind === 'h3') return 180;
-  if (b.kind === 'table') return 120 + b.rows.length * 90;
-  if (b.kind === 'li') return 70 + b.text.length;
-  return 40 + b.text.length;
-}
+// ---------- modo livro: folhas medidas, como nos capítulos da Biblioteca ----------
+// Cada bloco vira uma "unidade" (itens de lista separados, para poderem cair em folhas diferentes).
+// As alturas são medidas de verdade numa cópia escondida; parágrafos longos são divididos entre folhas.
+const FOLHA = { w: 620, h: Math.round(620 * 1.414), m: { top: 56, right: 58, bottom: 60, left: 58 } };
 
-function paginate(blocks, BUDGET) {
-  const sheets = [[]]; let used = 0;
-  blocks.forEach((b, i) => {
-    const w = weight(b);
-    const isHead = /^h\d$/.test(b.kind);
-    const nextW = isHead && blocks[i + 1] ? Math.min(weight(blocks[i + 1]), 400) : 0;
-    if (sheets[sheets.length - 1].length && used + w + nextW > BUDGET) { sheets.push([]); used = 0; }
-    sheets[sheets.length - 1].push(b); used += w;
-  });
-  return sheets;
+function unidades(blocks) {
+  const out = []; let num = 0, ultimoOrd = false;
+  for (const b of blocks) {
+    if (b.kind === 'li') {
+      num = ultimoOrd && b.ordered ? num + 1 : 1; ultimoOrd = !!b.ordered;
+      out.push({ tipo: 'li', b, orig: b, start: num });
+    } else { ultimoOrd = false; num = 0; out.push({ tipo: 'bloco', b, orig: b }); }
+  }
+  return out;
 }
+const textoU = (u) => (u.runs || u.b.runs || []).map((r) => r.t || '').join('') || u.b.text || '';
+const sheetText = (s) => s.map((u) => (u.b.kind === 'table' ? JSON.stringify(u.b.rows) : textoU(u))).join(' ').toLowerCase();
 
-const sheetText = (s) => s.map((b) => b.text || '').join(' ').toLowerCase();
+function cortarRuns(runs, n) {
+  const a = [], b = []; let c = 0;
+  for (const r of runs) {
+    const t = r.t || '';
+    if (c + t.length <= n) a.push(r); else if (c >= n) b.push(r);
+    else { a.push({ ...r, t: t.slice(0, n - c) }); b.push({ ...r, t: t.slice(n - c) }); }
+    c += t.length;
+  }
+  return [a, b];
+}
+const escHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const htmlRuns = (runs) => runs.map((r) => { let h = escHtml(r.t || ''); if (r.b) h = `<strong>${h}</strong>`; if (r.i) h = `<em>${h}</em>`; return r.link ? `<a class="wl">${h}</a>` : `<span>${h}</span>`; }).join('');
+
+function Unidade({ u, q }) {
+  if (u.tipo === 'li') {
+    const Tag = u.b.ordered ? 'ol' : 'ul';
+    return <Tag className="dk-ul" start={u.b.ordered ? u.start : undefined}><li style={{ marginLeft: (u.b.level || 0) * 22 }}><Runs runs={u.b.runs} q={q} /></li></Tag>;
+  }
+  if (u.runs) return <p className={`dk-p ${u.cont ? 'parte-b' : ''} ${u.segue ? 'parte-a' : ''}`} style={u.b.align === 'center' ? { textAlign: 'center' } : undefined}><Runs runs={u.runs} q={q} /></p>;
+  return <Block b={u.b} q={q} />;
+}
 
 export default function WikiReader({ slug, blocks, previews, leitura, chaveModo = 'dk-modo', modoPadrao = 'pagina' }) {
   const [mode, setMode] = useState(modoPadrao);
@@ -41,9 +59,78 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
     return () => { document.removeEventListener('pointerdown', fora, true); window.removeEventListener('scroll', fim, true); document.removeEventListener('keydown', esc); };
   }, [pv]);
   const box = useRef(null);
-  const sheets = useMemo(() => paginate(blocks, two ? 1150 : 1700), [blocks, two]); // caracteres aproximados por página
-  const toc = useMemo(() => blocks.filter((b) => b.kind === 'h1').map((b) => ({ text: b.text, id: anchor(b.text), sheet: sheets.findIndex((s) => s.includes(b)) })), [blocks, sheets]);
-  const step = two ? 2 : 1;
+  const medidor = useRef(null), copia = useRef(null);
+  const [largura, setLargura] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setLargura(el.clientWidth)); ro.observe(el); setLargura(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const celular = largura > 0 && largura < 700;
+  const step = two && !celular ? 2 : 1;
+  const slot = step === 2 ? Math.floor((largura - 24) / 2) : Math.min(largura, 760);
+  // no PC a folha tem tamanho fixo e é reduzida para caber; no celular ela ocupa a largura e o texto fica no tamanho normal
+  const geo = useMemo(() => {
+    if (!celular) return { ...FOLHA, escala: Math.min(1, slot / FOLHA.w) };
+    const w = Math.max(280, slot), f = w / FOLHA.w;
+    return { w, h: Math.round(w * 1.414), m: { top: 30, right: 20, bottom: 36, left: 20 }, escala: 1, f };
+  }, [celular, slot]);
+  const units = useMemo(() => unidades(blocks), [blocks]);
+  const [sheets, setSheets] = useState(null);
+  useLayoutEffect(() => {
+    if (mode !== 'livro' || !largura) return;
+    let cancelado = false;
+    const paginar = () => {
+      const cop = copia.current, med = medidor.current; if (!cop || !med || cancelado) return;
+      const cw = geo.w - geo.m.left - geo.m.right, ch = geo.h - geo.m.top - geo.m.bottom;
+      cop.style.width = cw + 'px'; med.style.width = cw + 'px';
+      const alturas = [...cop.children].map((el) => el.getBoundingClientRect().height);
+      const medirP = (u, runs, cls) => {
+        med.innerHTML = `<div style="display:flow-root"><p class="dk-p ${cls}" style="${u.b.align === 'center' ? 'text-align:center' : ''}">${htmlRuns(runs)}</p></div>`;
+        return med.firstChild.getBoundingClientRect().height;
+      };
+      const folhas = []; let atual = [], usado = 0;
+      const nova = () => { if (atual.length) folhas.push(atual); atual = []; usado = 0; };
+      units.forEach((u, i) => {
+        let h = alturas[i] || 0;
+        const titulo = /^h\d$/.test(u.b.kind);
+        // título não fica sozinho no pé da folha: precisa caber junto com um pedaço do que vem depois
+        const junto = titulo && units[i + 1] ? Math.min(alturas[i + 1] || 0, 90) : 0;
+        if (usado + h + junto <= ch + 0.5) { atual.push(u); usado += h; return; }
+        const divisivel = u.tipo === 'bloco' && u.b.kind === 'p' && (u.b.runs || []).length && textoU(u).length > 80;
+        let resto = u, cont = false;
+        for (let guarda = 0; guarda < 100; guarda++) {
+          const sobra = ch - usado;
+          if (divisivel && sobra > 60) {
+            const runs = resto.runs || resto.b.runs;
+            const txt = runs.map((r) => r.t || '').join('');
+            const espacos = [...txt.matchAll(/\s+/g)].map((m) => m.index).filter((x) => x > 0);
+            let lo = 0, hi = espacos.length - 1, melhor = -1;
+            while (lo <= hi) { const mid = (lo + hi) >> 1; const [pa] = cortarRuns(runs, espacos[mid]); if (medirP(u, pa, `parte-a ${cont ? 'parte-b' : ''}`) <= sobra) { melhor = mid; lo = mid + 1; } else hi = mid - 1; }
+            if (melhor >= 0) {
+              const [pa, pb] = cortarRuns(runs, espacos[melhor]);
+              atual.push({ ...u, runs: pa, cont, segue: true }); nova();
+              const rb = pb.map((r, k) => (k === 0 ? { ...r, t: (r.t || '').replace(/^\s+/, '') } : r));
+              resto = { ...u, runs: rb, cont: true }; cont = true;
+              const hr = medirP(u, rb, 'parte-b');
+              if (hr <= ch + 0.5) { atual.push(resto); usado = hr; return; }
+              continue;
+            }
+          }
+          if (atual.length) { nova(); if ((cont ? medirP(u, resto.runs, 'parte-b') : h) <= ch + 0.5) { atual.push(resto); usado = cont ? medirP(u, resto.runs, 'parte-b') : h; return; } continue; }
+          atual.push(resto); usado += h; return; // maior que uma folha inteira
+        }
+      });
+      nova();
+      med.innerHTML = '';
+      if (!cancelado) setSheets(folhas.length ? folhas : [[]]);
+    };
+    setSheets(null);
+    const t = setTimeout(() => (document.fonts?.ready ? document.fonts.ready.then(paginar) : paginar()), 30);
+    return () => { cancelado = true; clearTimeout(t); };
+  }, [mode, largura, step, geo, units]);
+  const nSheets = sheets?.length || 0;
+  const toc = useMemo(() => !sheets ? [] : units.filter((u) => u.b.kind === 'h1').map((u) => ({ text: u.b.text, id: anchor(u.b.text), sheet: sheets.findIndex((s) => s.some((x) => x.orig === u.orig)) })), [units, sheets]);
 
   // ---------- progresso de leitura (só para quem entrou na conta) ----------
   const art = useRef(null);
@@ -54,7 +141,7 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
   vis.current = () => {
     if (mode === 'livro') {
       const ids = new Set();
-      for (const sh of sheets.slice(start, start + step)) for (const b of sh) { const id = blocoSec.get(b); if (id) ids.add(id); }
+      for (const sh of (sheets || []).slice(start, start + step)) for (const u of sh) { const id = blocoSec.get(u.orig); if (id) ids.add(id); }
       return [...ids];
     }
     const el = art.current; if (!el) return [];
@@ -70,10 +157,10 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
   const medir = useRef(() => null);
   medir.current = () => {
     if (mode === 'livro') {
-      if (!sheets.length) return null;
+      if (!sheets?.length) return null;
       const fim = Math.min(start + step, sheets.length);
       const vistas = new Set();
-      for (const sh of sheets.slice(0, fim)) for (const b of sh) { const id = blocoSec.get(b); if (id) vistas.add(id); }
+      for (const sh of sheets.slice(0, fim)) for (const u of sh) { const id = blocoSec.get(u.orig); if (id) vistas.add(id); }
       return { p: fim >= sheets.length ? 100 : Math.floor((fim / sheets.length) * 100), secoes: [...vistas] };
     }
     const el = art.current; if (!el) return null;
@@ -118,7 +205,7 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
     };
   }, [leitura?.ativo, leitura?.versao, slug, secs]); // eslint-disable-line
   const continuar = () => {
-    if (mode === 'livro') { go(Math.min(sheets.length - 1, Math.floor((pct / 100) * sheets.length))); return; }
+    if (mode === 'livro') { if (nSheets) go(Math.min(nSheets - 1, Math.floor((pct / 100) * nSheets))); return; }
     const el = art.current; if (!el) return;
     const box = el.getBoundingClientRect();
     window.scrollTo({ top: window.scrollY + box.top + (pct / 100) * box.height - window.innerHeight * 0.9, behavior: 'smooth' });
@@ -135,22 +222,38 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
   useEffect(() => { try { localStorage.setItem(chaveModo, mode); localStorage.setItem('dk-duas', two ? '1' : '0'); } catch {} }, [mode, two]);
   useEffect(() => { try { localStorage.setItem('dk-marca-' + slug, String(idx)); } catch {} }, [idx, slug]);
 
-  const start = two ? Math.floor(idx / 2) * 2 : idx;
-  const go = (i) => setIdx(Math.max(0, Math.min(sheets.length - 1, i)));
+  const start = step === 2 ? Math.floor(idx / 2) * 2 : idx;
+  const go = (i) => setIdx(Math.max(0, Math.min(Math.max(0, nSheets - 1), i)));
+  useEffect(() => { if (nSheets && idx > nSheets - 1) setIdx(nSheets - 1); }, [nSheets, idx]);
+  // setas do teclado viram a página (como nos capítulos)
+  useEffect(() => {
+    if (mode !== 'livro') return;
+    const tecla = (e) => { if (e.target.closest?.('input, textarea, select')) return; if (e.key === 'ArrowRight') go(start + step); if (e.key === 'ArrowLeft') go(start - step); };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  });
+  // no celular, arrastar para o lado também vira a página
+  const toque = useRef(null);
+  const tocou = (e) => { const t = e.touches[0]; toque.current = { x: t.clientX, y: t.clientY }; };
+  const soltou = (e) => {
+    const a = toque.current; toque.current = null; if (!a) return;
+    const t = e.changedTouches[0], dx = t.clientX - a.x, dy = t.clientY - a.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? start + step : start - step);
+  };
   // no modo livro, virar a página também conta
-  useEffect(() => { if (leitura?.ativo) { const m = medir.current(); if (m && m.p > pct) setPct(m.p); } }, [start, mode]); // eslint-disable-line
+  useEffect(() => { if (leitura?.ativo) { const m = medir.current(); if (m && m.p > pct) setPct(m.p); } }, [start, mode, nSheets]); // eslint-disable-line
   useEffect(() => { // envia o avanço do modo livro (o efeito acima só escuta a rolagem)
-    if (!leitura?.ativo || mode !== 'livro') return;
+    if (!leitura?.ativo || mode !== 'livro' || !nSheets) return;
     const m = medir.current(); if (!m) return;
     fetch('/api/leitura', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, versao: leitura.versao, progresso: m.p, secoes: m.secoes, total: secs.length || 1, ultima: null, segundos: 0 }) }).catch(() => {});
-  }, [start, mode]); // eslint-disable-line
+  }, [start, mode, nSheets]); // eslint-disable-line
   // veio de uma busca (?t=…&q=…): abre na página do trecho e marca a palavra
   const alvo = useRef(undefined);
   useEffect(() => { alvo.current = alvoDaBusca(); if (alvo.current) setQ(alvo.current.q); }, []);
   useEffect(() => {
     const a = alvo.current; if (!a) return;
     if (mode === 'livro') {
-      if (!sheets.length) return;
+      if (!sheets?.length) return;
       const nt = normCmp(a.t), nq = normCmp(a.q);
       let i = sheets.findIndex((s) => normCmp(sheetText(s)).includes(nt)); if (i < 0) i = sheets.findIndex((s) => normCmp(sheetText(s)).includes(nq));
       if (i >= 0) { go(i); setTimeout(() => rolarAteTrecho(box.current, a), 250); }
@@ -160,7 +263,7 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
   const findQ = () => {
     if (!q) return;
     const ql = q.toLowerCase();
-    if (mode === 'livro') {
+    if (mode === 'livro' && sheets) {
       const from = sheets.findIndex((s, i) => i > start + step - 1 && sheetText(s).includes(ql));
       const any = from >= 0 ? from : sheets.findIndex((s) => sheetText(s).includes(ql));
       if (any >= 0) go(any);
@@ -198,38 +301,48 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
         </div>
       )}
 
+      {/* cópia escondida de cada bloco, usada só para medir na paginação do modo livro */}
+      {mode === 'livro' && (
+        <div aria-hidden="true" className="fiel-folha wiki-folha" style={{ position: 'absolute', left: -99999, top: 0, visibility: 'hidden', pointerEvents: 'none', height: 'auto', padding: 0, transform: 'none' }}>
+          <div ref={copia}>{units.map((u, i) => <div key={i} style={{ display: 'flow-root' }}><Unidade u={u} q="" /></div>)}</div>
+          <div ref={medidor} />
+        </div>
+      )}
       {mode === 'pagina' ? (
         <article ref={art}><Blocks blocks={blocks} q={q} /></article>
       ) : (
-        <div className="layout">
-          <nav className="side tree small" aria-label="Sumário">
-            {toc.length > 0 && <div className="muted">Sumário</div>}
-            {toc.map((t) => (
-              <a key={t.id} href="#" className={t.sheet >= start && t.sheet < start + step ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(t.sheet); }}>{t.text}</a>
-            ))}
-            <p className="muted" style={{ marginTop: 12, lineHeight: 1.5 }}>Marcador: página {start + 1}</p>
-          </nav>
-          <div className="main book">
-            <div className="sheets" style={{ maxWidth: two ? 1000 : 560 }}>
-              {sheets.slice(start, start + step).map((s, i) => (
-                <div key={start + i} className="sheet" style={two && i === 1 ? { borderLeft: 0 } : undefined}>
-                  <Blocks blocks={s} q={q} />
-                  <div className="num">{start + i + 1}</div>
-                </div>
-              ))}
-            </div>
-            <div className="bookbar">
-              <span className="small" style={{ fontWeight: 600 }}>
-                {two ? `Páginas ${start + 1}–${Math.min(start + 2, sheets.length)} / ${sheets.length}` : `Página ${start + 1} / ${sheets.length}`}
-              </span>
-              <div className="spacer" />
-              <button className="btn" aria-pressed={!two} onClick={() => setTwo(false)}>Uma página</button>
-              <button className="btn" aria-pressed={two} onClick={() => setTwo(true)}>Duas páginas</button>
-              <button className="btn" aria-label="Voltar" onClick={() => go(start - step)}>‹</button>
-              <button className="btn" aria-label="Avançar" onClick={() => go(start + step)}>›</button>
-            </div>
+        <>
+          {toc.length > 0 && (
+            <details className="small" style={{ marginBottom: 10 }}>
+              <summary style={{ cursor: 'pointer' }}>Sumário</summary>
+              <div className="row" style={{ gap: 6, marginTop: 6 }}>{toc.map((t) => <button key={t.id} className={`btn ${t.sheet >= start && t.sheet < start + step ? 'on' : ''}`} onClick={() => go(t.sheet)}>{t.text}</button>)}</div>
+            </details>
+          )}
+          <div className="fiel-livro" onTouchStart={tocou} onTouchEnd={soltou}>
+            {!sheets && <p className="small muted" style={{ padding: 20 }}>Montando as páginas…</p>}
+            {sheets && (
+              <div className="fiel-dupla" style={{ gap: step === 2 ? 24 : 0 }}>
+                {sheets.slice(start, start + step).map((sh, k) => (
+                  <div key={start + k} className="fiel-moldura" style={{ width: geo.w * geo.escala, height: geo.h * geo.escala }}>
+                    <div className="fiel-folha wiki-folha" style={{ width: geo.w, height: geo.h, padding: `${geo.m.top}px ${geo.m.right}px ${geo.m.bottom}px ${geo.m.left}px`, transform: geo.escala !== 1 ? `scale(${geo.escala})` : undefined }}>
+                      {sh.map((u, i) => <div key={i} style={{ display: 'flow-root' }}><Unidade u={u} q={q} /></div>)}
+                    </div>
+                    <div className="fiel-num">{start + k + 1}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {sheets && (
+              <div className="bookbar">
+                <span className="small" style={{ fontWeight: 600 }}>{step === 2 ? `Páginas ${start + 1}–${Math.min(start + 2, nSheets)} / ${nSheets}` : `Página ${start + 1} / ${nSheets}`}</span>
+                <div className="spacer" />
+                {!celular && <><button className="btn" aria-pressed={!two} onClick={() => setTwo(false)}>Uma página</button><button className="btn" aria-pressed={two} onClick={() => setTwo(true)}>Duas páginas</button></>}
+                <button className="btn" aria-label="Voltar" onClick={() => go(start - step)}>‹</button>
+                <button className="btn" aria-label="Avançar" onClick={() => go(start + step)}>›</button>
+              </div>
+            )}
           </div>
-        </div>
+        </>
       )}
 
       {pv && (

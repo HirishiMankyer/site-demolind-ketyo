@@ -1,22 +1,34 @@
 import { buildTree, rotuloPastas } from '../../lib/wiki';
 import { wikiDoViewer } from '../../lib/publico';
-import { minhasLeituras, marcasDeLeitura } from '../../lib/leituras';
+import { minhasLeituras, marcasDeLeitura, progressoDe } from '../../lib/leituras';
 import WikiTree from '../../components/WikiTree';
 import WikiSearch from '../../components/WikiSearch';
 import Link from 'next/link';
-import NovidadesWiki from '../../components/NovidadesWiki';
-import { ultimaAtualizacao } from '../../lib/datas';
+import SeletorWiki from '../../components/SeletorWiki';
+import { dataPostada, dataAtualizada } from '../../lib/datas';
 
 export const metadata = { title: 'Wiki' };
 
 export default async function WikiIndex() {
   const { w, equipe } = await wikiDoViewer();
   const tree = buildTree(w.pages, w.conf);
-  const marcas = marcasDeLeitura(await minhasLeituras(), w.pages);
+  const leituras = await minhasLeituras();
+  const marcas = marcasDeLeitura(leituras, w.pages);
   const lidas = marcas ? Object.values(marcas).filter((m) => m === 'inteira').length : 0;
   const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, estado: p.estado, folder: rotuloPastas(p, w.conf) }));
-  // as 10 postadas ou atualizadas mais recentemente (mudar de categoria não conta)
-  const recentes = w.pages.map((p) => ({ ...p, quando: ultimaAtualizacao(p) })).sort((a, b) => b.quando.valor - a.quando.valor).slice(0, 10);
+  // listas do seletor (mudar de categoria não conta como atualização)
+  const base = (p, data) => ({ name: p.name, slug: p.slug, summary: p.summary, estado: p.estado, notas: p.notas || null, data });
+  const postadas = w.pages.map((p) => ({ p, d: dataPostada(p) })).filter((x) => x.d.valor).sort((a, b) => b.d.valor - a.d.valor).map((x) => base(x.p, x.d.texto));
+  const atualizadas = w.pages.map((p) => ({ p, d: dataAtualizada(p) })).filter((x) => x.d).sort((a, b) => b.d.valor - a.d.valor).map((x) => base(x.p, x.d.texto));
+  const comLeitura = (p) => ({ ...base(p, dataPostada(p).texto), leitura: marcas?.[p.slug] || 'nunca', pct: leituras?.[p.slug] ? progressoDe(leituras[p.slug]) : 0 });
+  const ordemFalta = { parcial: 0, atualizada: 1, nunca: 2 };
+  const porNome = (a, b) => a.name.localeCompare(b.name, 'pt-BR');
+  const todas = marcas ? w.pages.map(comLeitura) : [];
+  const listas = {
+    postadas, atualizadas,
+    lidas: todas.filter((p) => p.leitura === 'inteira').sort(porNome),
+    faltam: todas.filter((p) => p.leitura !== 'inteira').sort((a, b) => ordemFalta[a.leitura] - ordemFalta[b.leitura] || (b.pct - a.pct) || porNome(a, b))
+  };
   return (
     <div className="wrap">
       <div className="layout">
@@ -26,16 +38,7 @@ export default async function WikiIndex() {
           <p className="muted" style={{ marginTop: 0 }}>{w.pages.length} páginas. Cada página é um arquivo .docx.{marcas && <> Você leu <b>{lidas}</b> de {w.pages.length} por inteiro.</>}</p>
           {equipe && <p className="small" style={{ marginTop: -6 }}><Link className="wl" href="/equipe/wikis">Criar página nova ou ver ocultas e rascunhos</Link></p>}
           <WikiSearch pages={pages} />
-          <h2 style={{ fontSize: 16, margin: '24px 0 10px' }}>Postadas e atualizadas recentemente</h2>
-          <div className="grid">
-            {recentes.map((p) => (
-              <Link key={p.slug} href={`/wiki/${p.slug}`} className="card" style={{ display: 'block' }}>
-                <div style={{ fontWeight: 600, color: 'var(--accent)' }}>{p.name}{p.estado !== 'publicada' && <span className={`tag ${p.estado}`}>{p.estado}</span>}{p.quando.tipo === 'atualizada' && <NovidadesWiki slug={p.slug} nome={p.name} notas={p.notas} quando={p.quando.texto} compacto />}</div>
-                {p.quando.texto && <div className="small muted" style={{ marginTop: 2 }}>{p.quando.tipo} {p.quando.texto}</div>}
-                <div className="small muted" style={{ marginTop: 4, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.summary}</div>
-              </Link>
-            ))}
-          </div>
+          <SeletorWiki listas={listas} logado={!!marcas} />
           <p className="small muted" style={{ marginTop: 12 }}>As outras páginas estão na lista ao lado, por categoria, ou na busca acima.</p>
         </main>
       </div>
