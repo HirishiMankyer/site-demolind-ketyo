@@ -9,5 +9,5 @@ export default async function Regras({ searchParams }) {
   const b = await baseForum();
   if (!b.v) redirect('/entrar?para=/forum/regras');
   if (b.falta) redirect('/forum');
-  return <div className="wrap" style={{ maxWidth: 760 }}><RegrasForum cfg={b.cfg} aceitou={b.aceitou} narrador={b.narrador} para={sp?.para || ''} /></div>;
+  return <div className="wrap" style={{ maxWidth: 760 }}><RegrasForum cfg={b.cfg} aceitou={b.aceitou} narrador={b.narrador} para={/^(\d+|novo)$/.test(sp?.para || '') ? sp.para : ''} /></div>;
 }

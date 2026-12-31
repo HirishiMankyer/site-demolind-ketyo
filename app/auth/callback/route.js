@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { clienteServidor } from '../../../lib/supabase/server';
+import { destinoSeguro } from '../../../lib/destino';
 
 // Link do e-mail (confirmação de cadastro ou nova senha).
 export async function GET(request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
-  const next = url.searchParams.get('next') || '/';
-  const destino = next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const destino = destinoSeguro(url.searchParams.get('next'));
   const sb = await clienteServidor();
   if (code && sb) {
     const { error } = await sb.auth.exchangeCodeForSession(code);

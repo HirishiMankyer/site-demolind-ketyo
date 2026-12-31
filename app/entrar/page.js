@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { destinoSeguro } from '../../lib/destino';
 import { redirect } from 'next/navigation';
 import FormAcao from '../../components/FormAcao';
 import AntiRobo from '../../components/AntiRobo';
@@ -26,7 +27,7 @@ export default async function Entrar({ searchParams }) {
       {sp?.aviso && AVISOS[sp.aviso] && <div className="msg ok" style={{ marginBottom: 12 }}>{AVISOS[sp.aviso]}</div>}
       {!supabaseLigado ? <div className="msg erro">O login ainda não foi configurado no site.</div> : (
         <FormAcao acao={entrar} botao="Entrar" extra={<Link className="small wl" href="/esqueci-senha">Esqueci a senha</Link>}>
-          <input type="hidden" name="para" value={sp?.para || '/'} />
+          <input type="hidden" name="para" value={destinoSeguro(sp?.para)} />
           <label>E-mail ou nome da conta<input className="input" name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
           <label>Senha<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
           <AntiRobo />
