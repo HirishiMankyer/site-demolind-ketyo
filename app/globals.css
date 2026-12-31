@@ -506,8 +506,8 @@ body.foco .membros { box-shadow: -8px 0 24px rgba(0,0,0,.18); z-index: 40; }
 .chat-cab .btn-ico { position: relative; }
 @media (max-width: 760px) {
   .chat-app { grid-template-columns: 1fr; }
-  .chat-lado { position: fixed; z-index: 66; top: var(--topo, 60px); left: 0; bottom: 0; width: 82vw; max-width: 300px; transform: translateX(-102%); transition: transform .2s; box-shadow: 10px 0 30px rgba(0,0,0,.25); }
-  .chat-lado.mostrar { transform: none; }
+  .chat-lado { position: fixed; z-index: 66; top: var(--topo, 60px); left: 0; bottom: 0; width: 82vw; max-width: 300px; transform: translateX(-102%); transition: transform .2s, box-shadow .2s; }
+  .chat-lado.mostrar { transform: none; box-shadow: 10px 0 30px rgba(0,0,0,.25); }
   .chat-cab { padding: 8px 10px; } .chat-main .chat-lista { padding: 8px 8px 12px; } .chat-envio-geral { padding: 6px 8px 10px; }
   .cg-msg { padding-right: 64px; gap: 10px; } .cg-msg .avatar, .cg-esp { width: 34px; } .cg-msg .avatar { height: 34px; }
 }
@@ -707,11 +707,21 @@ body.puxando iframe { pointer-events: none; }
 .enq-op.vence .enq-barra { background: rgba(22, 163, 74, .15); }
 .enq-txt, .enq-n { position: relative; z-index: 1; }
 .enq-n { font-size: 12.5px; color: var(--mute); white-space: nowrap; }
+.pub-lado > .chat-lado-tit:first-child { padding-top: 4px; }
+.pub-h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+.pub-cab { align-items: center; }
+.pub-menu { position: relative; flex: none; }
+.pub-menu .contador { position: absolute; top: -5px; right: -5px; margin: 0; }
+/* Celular: os canais (Notícias, Extras) e as seções (Fórum) ficam na gaveta do ☰, igual ao Chat */
 @media (max-width: 760px) {
-  .pub-app { grid-template-columns: 1fr; }
-  .pub-lado { position: static; height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
-  .pub-lado .chat-item { white-space: nowrap; width: auto; }
-  .pub-lado > div[style] { display: none; }
+  .pub-app { grid-template-columns: 1fr; min-height: 0; }
+  .pub-lado { position: fixed; z-index: 66; top: var(--topo, 60px); left: 0; bottom: 0; height: auto; width: 82vw; max-width: 300px; overflow-y: auto; transform: translateX(-102%); transition: transform .2s, box-shadow .2s; }
+  .pub-lado.mostrar { transform: none; box-shadow: 10px 0 30px rgba(0,0,0,.25); }
+  .pub-main { padding: 12px 12px 20px; }
+  .pub-cab { gap: 10px; }
+  .pub-h1 { font-size: 19px; }
+  .pub-cab .btn.primary { padding: 8px 12px; white-space: nowrap; }
+  .forum-filtros .forum-ordem { flex: 1; min-width: 0; }
 }
 
 /* ---------- Imagens anexadas nas mensagens da cena ---------- */
@@ -851,7 +861,7 @@ body.puxando iframe { pointer-events: none; }
 .reacao-painel button { border: 0; background: none; font-size: 20px; padding: 4px 5px; border-radius: 8px; cursor: pointer; }
 .reacao-painel button:hover { background: var(--surf2); transform: scale(1.15); }
 .forum-form { gap: 10px; }
-@media (max-width: 600px) { .forum-numeros { display: none; } .forum-filtros input[type=search] { width: 100% !important; order: 9; } }
+@media (max-width: 600px) { .forum-numeros { display: none; } .forum-filtros input[type=search] { width: 100% !important; order: 9; } .forum-filtros > span[style] { display: none; } .forum-item { padding: 10px 12px; gap: 10px; } }
 
 /* Envio de vários .docx */
 .zona-envio { display: grid; gap: 4px; padding: 18px; border: 2px dashed var(--border); border-radius: 10px; text-align: center; cursor: pointer; }
