@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { useFora } from '../lib/useFora';
-import { CANAIS } from '../lib/publicacoes';
+import { CANAIS, CANAIS_DOCX } from '../lib/publicacoes';
 import { montarLinker, comLinks, trechos } from '../lib/fmt';
 import { ultimoVisivel } from '../lib/rolagem';
 import { fmtContagem } from '../lib/contagem';
@@ -112,12 +112,13 @@ export default function Publicacoes({ aba, inicial, eu, equipe, narrador, membro
     if (['curiosidades', 'comentarios', 'sbs'].includes(canal) && !f.numero) return setErro('Escreva o número.');
     if (!['comentarios'].includes(canal) && !f.titulo.trim()) return setErro(canal === 'enquetes' ? 'Escreva a pergunta da enquete.' : 'Escreva o título.');
     const dados = { titulo: f.titulo, texto: prepararRecuo(f.texto || '', false), numero: f.numero || '', personagem: f.personagem, tema: f.tema.replace(/^sobre\s+/i, ''), multipla: !!f.multipla, aceita_sugestoes: !!f.aceita_sugestoes, fecha_em: deLocal(f.fecha_em) };
-    if (canal === 'sbs' && f.arquivo) {
-      const caminho = `sbs/${Date.now()}-${f.arquivo.name.replace(/[^\w.\-]+/g, '_')}`;
+    if (CANAIS_DOCX.includes(canal) && f.arquivo) {
+      const caminho = `${canal}/${Date.now()}-${f.arquivo.name.replace(/[^\w.\-]+/g, '_')}`;
       const { error } = await sb.storage.from('extras').upload(caminho, f.arquivo, { contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       if (error) return setErro('Não consegui enviar o .docx: ' + error.message);
       dados.arquivo = caminho; dados.nome_arquivo = f.arquivo.name;
-    } else if (canal === 'sbs' && !f.id) return setErro('Escolha o arquivo .docx do SBS.');
+    } else if (CANAIS_DOCX.includes(canal) && !f.id) return setErro(canal === 'sbs' ? 'Escolha o arquivo .docx do SBS.' : 'Escolha o arquivo .docx.');
+    if (canal === 'especiais') dados.texto = '';
     const ok = f.id ? await rpc('editar_publicacao', { p_id: f.id, p_dados: dados, p_motivo: f.motivo || null })
       : await rpc('publicar', { p_canal: canal, p_dados: dados, p_opcoes: canal === 'enquetes' ? f.opcoes.split('\n').map((x) => x.trim()).filter(Boolean) : [] });
     if (ok) { setForm(null); carregar(canal); }
@@ -140,7 +141,7 @@ export default function Publicacoes({ aba, inicial, eu, equipe, narrador, membro
         <header className="pub-cab">
           <button ref={botaoLado} className="btn btn-ico so-estreito pub-menu" onClick={() => setVerLado(!verLado)} aria-label="Canais">☰{Object.entries(naoLidas).some(([x, n]) => x !== canal && n > 0) && <span className="contador">{fmtContagem(Object.entries(naoLidas).filter(([x]) => x !== canal).reduce((a, [, n]) => a + n, 0))}</span>}</button>
           <div style={{ minWidth: 0, flex: 1 }}><h1 className="pub-h1">{info.ico} {info.nome}</h1><div className="small muted">{info.desc}</div></div>
-          {equipe && (canal !== 'sbs' || narrador) && !form && <button className="btn primary" onClick={novo}>＋ Publicar</button>}
+          {equipe && (!CANAIS_DOCX.includes(canal) || narrador) && !form && <button className="btn primary" onClick={novo}>＋ Publicar</button>}
         </header>
         {erro && <div className="msg erro">{erro} <button className="link-btn" onClick={() => setErro('')}>ok</button></div>}
         {form && <Formulario canal={canal} form={form} setForm={setForm} onSalvar={salvar} onCancelar={() => setForm(null)} proximoNumero={proximoNumero} termos={termos} />}
@@ -159,10 +160,11 @@ export default function Publicacoes({ aba, inicial, eu, equipe, narrador, membro
               <div className="small muted pub-meta">{membros[p.autor]?.nome || 'Equipe'} · {quando(p.criada_em)}{p.editada_em && <SeloEditada em={p.editada_em} motivo={p.edit_motivo} />}</div>
               {p.texto && <div className="pub-texto"><TextoLinks texto={p.texto} linker={linker} semLinks={semLinks} /></div>}
               {canal === 'sbs' && p.arquivo && <p style={{ margin: '8px 0 0' }}><Link className="btn primary" href={`/extras/sbs/${p.id}`}>📖 Ler o SBS nº {p.numero}</Link></p>}
+              {canal === 'especiais' && p.arquivo && <p style={{ margin: '8px 0 0' }}><Link className="btn primary" href={`/extras/especiais/${p.id}`}>🎬 Abrir</Link></p>}
               {canal === 'enquetes' && <Enquete p={p} opcoes={opcoes[p.id] || []} votos={votos[p.id] || []} eu={eu} equipe={equipe} membros={membros} rpc={rpc} recarregar={() => carregar('enquetes')} />}
               {equipe && (
                 <div className="row small pub-acoes">
-                  {(canal !== 'sbs' || narrador) && <button className="link-btn" onClick={() => editar(p)}>Editar</button>}
+                  {(!CANAIS_DOCX.includes(canal) || narrador) && <button className="link-btn" onClick={() => editar(p)}>Editar</button>}
                   {canal === 'enquetes' && <button className="link-btn" onClick={async () => { await rpc('encerrar_enquete', { p_publicacao: p.id, p_reabrir: !aberta(p) }); carregar('enquetes'); }}>{aberta(p) ? 'Encerrar votação' : 'Reabrir votação'}</button>}
                   <button className="link-btn apagar" onClick={() => apagar(p)}>Apagar</button>
                 </div>
@@ -234,8 +236,8 @@ function Formulario({ canal, form, setForm, onSalvar, onCancelar, proximoNumero,
       <datalist id="pub-nomes">{nomes.map((n) => <option key={n} value={n} />)}</datalist>
       {['curiosidades', 'sbs'].includes(canal) && <label style={{ maxWidth: 160 }}>Número<input className="input" type="number" min={1} value={f.numero} onChange={(e) => muda('numero', e.target.value)} /></label>}
       {canal !== 'comentarios' && <label>{canal === 'enquetes' ? 'Pergunta' : 'Título'}<input className="input" value={f.titulo} maxLength={200} onChange={(e) => muda('titulo', e.target.value)} placeholder={canal === 'enquetes' ? 'Ex.: Qual personagem deve ganhar ficha primeiro?' : ''} /></label>}
-      {canal === 'sbs' ? (
-        <label>Arquivo .docx do SBS{f.id && <span className="small muted"> (escolha só se quiser trocar)</span>}<input className="input" type="file" accept=".docx" onChange={(e) => muda('arquivo', e.target.files?.[0] || null)} /></label>
+      {CANAIS_DOCX.includes(canal) ? (
+        <label>{canal === 'sbs' ? 'Arquivo .docx do SBS' : 'Arquivo .docx (trailer, teaser…)'}{f.id && <span className="small muted"> (escolha só se quiser trocar)</span>}<input className="input" type="file" accept=".docx" onChange={(e) => muda('arquivo', e.target.files?.[0] || null)} /></label>
       ) : (
         <label>{canal === 'enquetes' ? 'Explicação (opcional)' : 'Texto'}<Editor valor={f.texto} setValor={(t) => muda('texto', t)} onEnviar={ir} linhas={canal === 'enquetes' ? 2 : 6} /></label>
       )}
