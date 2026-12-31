@@ -24,7 +24,7 @@ export default async function LerSbs({ params }) {
       <h1 style={{ margin: '4px 0 2px' }}>SBS nº {p.numero}{p.titulo ? ` · ${p.titulo}` : ''}</h1>
       {p.texto && <p className="muted" style={{ marginTop: 4 }}>{p.texto}</p>}
       {erro ? <div className="msg erro">Não consegui abrir o .docx: {erro}</div>
-        : <LeitorCapituloCliente key={`sbs-${p.id}`} capId={null} versao={1} chave={`sbs-${p.id}`} secoes={secoes} previews={previews} />}
+        : <LeitorCapituloCliente key={`sbs-${p.id}`} capId={null} versao={1} midiaBase={`/api/extras/${p.id}/midia`} chave={`sbs-${p.id}`} secoes={secoes} previews={previews} />}
     </div>
   );
 }
