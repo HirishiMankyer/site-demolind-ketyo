@@ -4,7 +4,7 @@ import { clienteServidor } from '../../lib/supabase/server';
 import { getViewer, ehNarrador } from '../../lib/viewer';
 import { slugify } from '../../lib/slug';
 
-import { RPGS } from '../../lib/rpgs';
+import { RPGS_PRINCIPAIS } from '../../lib/rpgs';
 const atualizar = () => { revalidatePath('/protagonistas'); revalidatePath('/equipe/membros'); revalidatePath('/membros'); };
 
 export async function salvarProtagonista(_, form) {
@@ -15,7 +15,7 @@ export async function salvarProtagonista(_, form) {
   const nome = String(form.get('nome') || '').trim();
   const rpg = String(form.get('rpg'));
   if (!nome) return { erro: 'Dê um nome ao protagonista.' };
-  if (!RPGS.includes(rpg)) return { erro: 'Escolha o RPG.' };
+  if (!RPGS_PRINCIPAIS.includes(rpg)) return { erro: 'Escolha o RPG do protagonista (W.E., P.S. ou C100). O Gaiden não é um RPG: nele entram protagonistas de qualquer RPG.' };
   const wiki = String(form.get('wiki') || '').trim();
   const campos = {
     nome, rpg,

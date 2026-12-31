@@ -1,5 +1,5 @@
 'use client';
-import { RPGS } from '../lib/rpgs';
+import { RPGS_PRINCIPAIS } from '../lib/rpgs';
 
 // RPG, "Gaiden de qual personagem" e número sugerido (o próximo livre).
 export default function EscolhaRpg({ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }) {
@@ -7,7 +7,7 @@ export default function EscolhaRpg({ proximos, rpg, setRpg, gaiden, setGaiden, n
   return (
     <>
       <label style={{ flex: '0 1 150px' }}>RPG
-        <select name="rpg" value={rpg} onChange={(e) => { setRpg(e.target.value); sugerir(e.target.value, gaiden); }}>{RPGS.map((r) => <option key={r}>{r}</option>)}</select>
+        <select name="rpg" value={rpg} onChange={(e) => { setRpg(e.target.value); sugerir(e.target.value, gaiden); }}><optgroup label="RPGs">{RPGS_PRINCIPAIS.map((r) => <option key={r}>{r}</option>)}</optgroup><optgroup label="Subcategoria"><option value="Gaiden">Gaiden (protagonistas de qualquer RPG)</option></optgroup></select>
       </label>
       {rpg === 'Gaiden' && (
         <label style={{ flex: '0 1 200px' }}>Gaiden de qual personagem
