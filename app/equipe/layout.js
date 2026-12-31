@@ -28,6 +28,7 @@ export default async function EquipeLayout({ children }) {
         {ehNarrador(v) && <Link className="btn" href="/equipe/lixeira">♻ Lixeira</Link>}
         <Link className="btn" href="/equipe/denuncias">🚩 Denúncias</Link>
         <Link className="btn" href="/equipe/avisos">⚠ Avisos{nAvisos > 0 && <span className="contador">{nAvisos}</span>}</Link>
+        <Link className="btn" href="/equipe/filtro">🛡 Filtro de palavras</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/copias">Cópias de segurança</Link>}
         <Link className="btn" href="/equipe/seguranca">🛡 Segurança</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/conexoes">🔌 Conexões</Link>}
