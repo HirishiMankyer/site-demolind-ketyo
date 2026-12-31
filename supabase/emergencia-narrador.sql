@@ -29,6 +29,10 @@ begin
   where id in (select id from public.perfis where cargo = 'narrador');
 end $$;
 
+-- 3b) Perdeu o celular do app autenticador (2FA) e não tem códigos D.K Guard: desliga o 2FA do Narrador.
+--     Depois de entrar com a senha, o site pede para ativar de novo com o celular novo.
+delete from auth.mfa_factors where user_id in (select id from public.perfis where cargo = 'narrador');
+
 -- 4) (Só se a conta antiga não tiver mais salvação) Passar o cargo de Narrador para OUTRA conta sua.
 --    Crie antes uma conta nova no site e confira o e-mail dela aqui.
 -- update public.perfis set cargo = 'leitor' where cargo = 'narrador';

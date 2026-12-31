@@ -18,10 +18,12 @@ export default async function Conexoes({ searchParams }) {
   const v = await getViewer();
   if (!ehNarrador(v)) redirect('/equipe');
   const sb = await clienteServidor();
-  const [{ data, error }, { data: eventos }] = await Promise.all([
+  const [{ data, error }, { data: eventos }, { data: com2fa }] = await Promise.all([
     sb.rpc('contas_conectadas'),
-    sb.from('eventos_conta').select('perfil, evento, dispositivo, em').order('em', { ascending: false }).limit(1500)
+    sb.from('eventos_conta').select('perfil, evento, dispositivo, em').order('em', { ascending: false }).limit(1500),
+    sb.rpc('membros_com_2fa')
   ]);
+  const tem2fa = new Set((com2fa || []).map((x) => (typeof x === 'string' ? x : x.membros_com_2fa)));
   const porPerfil = {};
   for (const e of eventos || []) (porPerfil[e.perfil] ||= []).length < 12 && porPerfil[e.perfil].push(e);
   const filtro = FILTROS.some(([k]) => k === sp?.ver) ? sp.ver : 'todos';
@@ -47,7 +49,7 @@ export default async function Conexoes({ searchParams }) {
           return (
             <details key={m.perfil} className="conexao" data-busca={m.nome}>
               <summary>
-                <span className="conexao-nome"><Link className="wl" href={`/membros/${m.perfil}`}>{m.nome}</Link> <span className="small muted">· {m.cargo}</span></span>
+                <span className="conexao-nome"><Link className="wl" href={`/membros/${m.perfil}`}>{m.nome}</Link> <span className="small muted">· {m.cargo}</span>{tem2fa.has(m.perfil) && <span className="small" title="Verificação em duas etapas ligada"> 🔐</span>}</span>
                 {m.sessoes.length > 0 ? (
                   <span className="conexao-estado on">
                     {disp.map((d) => <span key={d} className="conexao-ico"><IconeDispositivo dispositivo={d} /></span>)}
