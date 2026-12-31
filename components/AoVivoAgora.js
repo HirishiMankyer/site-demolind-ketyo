@@ -1,4 +1,5 @@
 'use client';
+import { textoRetorno } from '../lib/retorno';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -27,6 +28,7 @@ export default function AoVivoAgora({ lista }) {
               <b>{rotuloRpg(c)} · Capítulo {c.numero}{c.titulo ? ` · ${c.titulo}` : ''}</b>
               <span className={`tag ${c.estado === 'pausado' ? 'oculta' : 'cargo'}`} style={{ marginLeft: 0 }}>{c.estado === 'pausado' ? 'pausado' : c.turno === 'narrador' ? 'vez do Narrador' : 'vez dos jogadores'}</span>
             </div>
+            {c.estado === 'pausado' && <div className="small" style={{ color: 'var(--accent)' }}>⏸ {textoRetorno(c)}</div>}
             <div className="small muted">Protagonistas: {(c.protagonistas || []).map((p) => p.nome).join(', ')}</div>
             {c.ultima && <div className="small ultima">{c.ultima.tipo === 'an' ? 'Narrador' : c.ultima.personagem}: {c.ultima.texto.replace(/[*_]+/g, '').slice(0, 140)}{c.ultima.texto.length > 140 ? '…' : ''} <span className="muted">· {ha(c.ultima.criada_em)}</span></div>}
             <span className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>Assistir ›</span>

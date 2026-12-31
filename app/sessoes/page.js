@@ -1,3 +1,4 @@
+import { textoRetorno } from '../../lib/retorno';
 import ListaSessoes from '../../components/ListaSessoes';
 import { NovaSessao } from '../../components/AgendaForm';
 import { sessoes, paraInput } from '../../lib/agenda';
@@ -16,7 +17,7 @@ export default async function Sessoes() {
   const jogadores = ehNarrador(v) ? await jogadoresComProtagonistas() : [];
   const ids = [...proximas, ...passadas].map((s) => s.capitulo).filter(Boolean);
   const sb = await clienteServidor();
-  const { data: caps } = ids.length ? await sb.from('capitulos').select('id, estado, tipo').in('id', ids) : { data: [] };
+  const { data: caps } = ids.length ? await sb.from('capitulos').select('id, estado, tipo, retorno_dia, retorno_hora').in('id', ids) : { data: [] };
   const capitulos = Object.fromEntries((caps || []).map((c) => [c.id, c]));
   // sessões da agenda sem capítulo ligado: acha pelo RPG e número
   const semCap = [...proximas, ...passadas].filter((s) => !s.capitulo && s.numero);
@@ -42,7 +43,7 @@ export default async function Sessoes() {
         <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
           {aoVivo.map((c) => (
             <Link key={c.id} href={`/sessoes/${c.id}`} className="card row" style={{ justifyContent: 'space-between', borderColor: 'var(--accent)' }}>
-              <span className={c.estado === 'pausado' ? 'cap-pausado' : 'cap-vivo'}><span className={`tag ${c.estado === 'pausado' ? 'tag-pausado' : 'tag-vivo'}`} style={{ marginLeft: 0 }}>{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span> <b>{rotuloRpg(c)} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}<ContadorCapitulo capitulo={c.id} /></span>
+              <span className={c.estado === 'pausado' ? 'cap-pausado' : 'cap-vivo'}><span className={`tag ${c.estado === 'pausado' ? 'tag-pausado' : 'tag-vivo'}`} style={{ marginLeft: 0 }}>{c.estado === 'pausado' ? 'pausado' : 'ao vivo'}</span> <b>{rotuloRpg(c)} · Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}<ContadorCapitulo capitulo={c.id} />{c.estado === 'pausado' && <span className="small muted"> · {textoRetorno(c, true)}</span>}</span>
               <span className="small" style={{ color: 'var(--accent)' }}>Entrar na sessão ›</span>
             </Link>
           ))}
