@@ -933,3 +933,9 @@ body.puxando iframe { pointer-events: none; }
 .wiki-folha .dk-ul { margin-bottom: 6px; }
 .fiel-moldura .wiki-folha > div:first-child > .dk-h1, .fiel-moldura .wiki-folha > div:first-child > .dk-h2, .fiel-moldura .wiki-folha > div:first-child > .dk-h3 { margin-top: 0; }
 .wiki-folha mark { background: #ffe58a; color: inherit; }
+
+/* Apelidos: clicar no texto para corrigir */
+.chip-texto { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: text; }
+.chip-texto:hover { text-decoration: underline dotted; }
+.chip-editando { padding: 2px; }
+.chip-editando .chip-input { height: 26px; padding: 2px 8px; }
