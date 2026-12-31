@@ -8,7 +8,7 @@ const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/S
 const NOMES = {
   perfis: 'Membro', contas: 'Conta', moderacao: 'Silêncio', convites: 'Convite', emails_bloqueados: 'E-mail bloqueado', seguranca: 'Modo de emergência / cadastro',
   capitulos: 'Capítulo', capitulo_versoes: 'Versão de capítulo', mensagens: 'Mensagem de sessão', chat_mensagens: 'Mensagem do Chat', comentarios: 'Comentário',
-  publicacoes: 'Notícias/Extras', wiki_paginas: 'Wiki', protagonistas: 'Protagonista', denuncias: 'Denúncia', site_textos: 'Textos do site', dk_guard: 'Código D.K Guard'
+  publicacoes: 'Notícias/Extras', wiki_paginas: 'Wiki', protagonistas: 'Protagonista', denuncias: 'Denúncia', site_textos: 'Textos do site', dk_guard: 'Código D.K Guard', forum_topicos: 'Tópico do Fórum', forum_config: 'Regras do Fórum'
 };
 const OP = { INSERT: 'criou', UPDATE: 'mudou', DELETE: 'apagou de vez', RECUSAR: 'recusou o cadastro', GERAR: 'gerou', APAGOU_A_PROPRIA: 'apagou a própria conta' };
 const CAMPO = { apagada: 'apagada', apagado: 'apagado', apagado_em: 'na lixeira', apagada_em: 'na lixeira', situacao: 'situação', cargo: 'cargo', nome: 'nome', estado: 'estado', modo: 'modo', ativo: 'ativo', texto: 'texto', status: 'status' };
