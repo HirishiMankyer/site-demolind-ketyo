@@ -890,14 +890,6 @@ body.puxando iframe { pointer-events: none; }
 .disp-computador svg { width: 13px; height: 12px; }
 .membro.invis .disp-ico { color: #9ca3af; }
 
-/* Preferências: cada aviso com "onde avisar" ao lado */
-.aviso-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 3px 0; }
-.aviso-linha .aviso-onde { width: auto; min-width: 0; font-size: 13px; padding: 4px 8px; }
-@media (max-width: 600px) {
-  .aviso-linha { grid-template-columns: 1fr; padding: 5px 0; border-bottom: 1px solid var(--border); }
-  .aviso-linha .aviso-onde { justify-self: start; margin-left: 26px; }
-}
-
 /* Equipe › Conexões (só o Narrador) */
 .conexao { border-bottom: 1px solid var(--border); }
 .conexao:last-child { border-bottom: 0; }
@@ -910,3 +902,12 @@ body.puxando iframe { pointer-events: none; }
 .conexao-ico .disp-ico { position: static; }
 .conexao-corpo { padding: 0 14px 12px; }
 .conexao-corpo ul { margin: 4px 0 10px; padding-left: 18px; }
+
+/* Preferências: cada aviso com "onde avisar" ao lado */
+.aviso-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 3px 0; }
+.aviso-linha .aviso-onde { width: auto; min-width: 0; font-size: 13px; padding: 4px 8px; }
+@media (max-width: 600px) {
+  .aviso-linha { grid-template-columns: 1fr; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .aviso-linha .aviso-onde { justify-self: start; margin-left: 26px; }
+}
+
