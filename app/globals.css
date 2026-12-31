@@ -910,4 +910,3 @@ body.puxando iframe { pointer-events: none; }
   .aviso-linha { grid-template-columns: 1fr; padding: 5px 0; border-bottom: 1px solid var(--border); }
   .aviso-linha .aviso-onde { justify-self: start; margin-left: 26px; }
 }
-
