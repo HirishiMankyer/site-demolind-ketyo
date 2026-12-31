@@ -3,7 +3,8 @@ import Link from 'next/link';
 const SIMBOLO = { inteira: ['✓', 'Lida inteira'], parcial: ['◐', 'Leitura em andamento'], atualizada: ['↻', 'Atualizada desde sua leitura'] };
 
 function Folder({ node, current, depth = 0, marcas }) {
-  const contar = (n) => n.pages.length + n.children.reduce((a, c) => a + contar(c), 0);
+  const juntar = (n, s = new Set()) => { n.pages.forEach((p) => s.add(p.slug)); n.children.forEach((c) => juntar(c, s)); return s; };
+  const contar = (n) => juntar(n).size; // a mesma página em duas subpastas conta uma vez
   const tem = (n) => n.pages.some((p) => p.slug === current) || n.children.some(tem);
   const total = contar(node);
   const open = tem(node) || (depth === 0 && !current && total > 0);

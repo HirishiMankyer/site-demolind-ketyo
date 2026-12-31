@@ -13,7 +13,7 @@ function renomear(c, antigo, novo) {
   const subs = {};
   for (const [k, v] of Object.entries(n.subpastas || {})) subs[trocaPrefixo(k, antigo, novo)] = v;
   n.subpastas = subs;
-  for (const k of ['paginas', 'subcategorias']) for (const [a, v] of Object.entries(n[k] || {})) n[k][a] = trocaPrefixo(v, antigo, novo);
+  for (const k of ['paginas', 'subcategorias']) for (const [a, v] of Object.entries(n[k] || {})) n[k][a] = Array.isArray(v) ? v.map((x) => trocaPrefixo(x, antigo, novo)) : trocaPrefixo(v, antigo, novo);
   for (const [a, v] of Object.entries(n.renomes || {})) n.renomes[a] = trocaPrefixo(v, antigo, novo);
   n.renomes[antigo] = novo;
   return n;

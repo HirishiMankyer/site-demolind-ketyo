@@ -2,7 +2,8 @@
 import { revalidateTag } from 'next/cache';
 import { clienteAdmin } from '../../lib/supabase/server';
 import { getViewer, ehNarrador } from '../../lib/viewer';
-import { categoriasAtuais } from '../../lib/wiki';
+import { categoriasAtuais, loadWiki, pageFolders } from '../../lib/wiki';
+import { listaPastas } from '../../lib/pastas';
 
 const nomeOk = (s) => String(s || '').replace(/[\/\\]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 40);
 
@@ -15,7 +16,13 @@ function limpar(c) {
   for (const [k, v] of Object.entries(c.subpastas || {})) { const pai = caminhoOk(k); if (!pai) continue; const l = [...new Set((v || []).map(nomeOk).filter(Boolean))].slice(0, 40); if (l.length) subpastas[pai] = l; }
   const mapa = (m, chaveOk = (k) => String(k).slice(0, 120)) => Object.fromEntries(Object.entries(m || {}).map(([k, v]) => [chaveOk(k), caminhoOk(v)]).filter(([k, v]) => k && v).slice(0, 2000));
   const renomes = Object.fromEntries(Object.entries(c.renomes || {}).map(([k, v]) => [String(k).slice(0, 90), String(v).slice(0, 90)]).filter(([k, v]) => k && v && k !== v).slice(0, 500));
-  return { pastas, subpastas, subcategorias: mapa(c.subcategorias), paginas: mapa(c.paginas), renomes };
+  // páginas: uma pasta (texto) ou várias (lista), sem limite
+  const paginas = {};
+  for (const [k, v] of Object.entries(c.paginas || {}).slice(0, 2000)) {
+    const l = [...new Set(listaPastas(v).map(caminhoOk).filter(Boolean))].slice(0, 100);
+    if (k && l.length) paginas[String(k).slice(0, 120)] = l.length === 1 ? l[0] : l;
+  }
+  return { pastas, subpastas, subcategorias: mapa(c.subcategorias), paginas, renomes };
 }
 
 async function gravar(conf) {
@@ -35,24 +42,36 @@ export async function salvarCategorias(conf) {
   try { return await gravar(conf); } catch (e) { return { erro: e.message }; }
 }
 
-// Move uma página para uma pasta (vazio = volta à pasta que o .docx indica)
-export async function moverPagina(nome, pasta) {
+// Define todas as pastas de uma página (lista vazia = volta à pasta que o .docx indica)
+export async function definirPastas(nome, pastas) {
   try {
     const c = await categoriasAtuais();
     const paginas = { ...(c.paginas || {}) };
-    if (pasta) paginas[nome] = pasta; else delete paginas[nome];
+    const l = listaPastas(pastas);
+    if (l.length) paginas[nome] = l; else delete paginas[nome];
     return await gravar({ ...c, paginas });
   } catch (e) { return { erro: e.message }; }
 }
 
-// Move várias páginas de uma vez (pasta vazia = cada uma volta à pasta que o .docx indica)
-export async function moverPaginas(nomes, pasta) {
+// Compatível com o botão antigo: uma pasta só (vazio = a do .docx)
+export async function moverPagina(nome, pasta) { return definirPastas(nome, pasta ? [pasta] : []); }
+
+// Várias páginas de uma vez.
+// modo 'mover': só nesta pasta · 'adicionar': mais esta pasta · 'tirar': sai desta pasta · pasta vazia: volta à do .docx
+export async function moverPaginas(nomes, pasta, modo = 'mover') {
   try {
     const lista = [...new Set((nomes || []).map(String))].slice(0, 2000);
     if (!lista.length) return { erro: 'Escolha pelo menos uma página.' };
     const c = await categoriasAtuais();
     const paginas = { ...(c.paginas || {}) };
-    for (const n of lista) { if (pasta) paginas[n] = pasta; else delete paginas[n]; }
+    const w = modo === 'mover' || !pasta ? null : await loadWiki('equipe');
+    const atuais = (n) => { const p = w?.pages.find((x) => x.name === n); return p ? pageFolders(p, c) : listaPastas(paginas[n]); };
+    for (const n of lista) {
+      if (!pasta) { delete paginas[n]; continue; }
+      let l = modo === 'adicionar' ? [...atuais(n), pasta] : modo === 'tirar' ? atuais(n).filter((x) => x !== pasta) : [pasta];
+      l = listaPastas(l);
+      if (l.length) paginas[n] = l; else delete paginas[n];
+    }
     return await gravar({ ...c, paginas });
   } catch (e) { return { erro: e.message }; }
 }

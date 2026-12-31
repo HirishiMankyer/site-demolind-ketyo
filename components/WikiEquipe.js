@@ -4,17 +4,19 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import EnviarDocx from './EnviarDocx';
 import { tornarAtual, mudarEstado, salvarNotas } from '../app/acoes/wiki';
-import { moverPagina } from '../app/acoes/categorias';
+import { definirPastas } from '../app/acoes/categorias';
 
 const ESTADOS = { publicada: 'Publicada', oculta: 'Oculta (anti-spoiler)', rascunho: 'Rascunho' };
 const data = (d) => d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—';
 
-export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrador, pastaAtual, pastaForcada, nomePagina, pastas = [] }) {
+export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrador, pastasAtuais = [], pastasForcadas = [], nomePagina, pastas = [] }) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [msg, setMsg] = useState(null);
   const [novoEstado, setNovoEstado] = useState(estado);
-  const [pasta, setPasta] = useState(pastaForcada);
+  const [lista, setLista] = useState(pastasAtuais);
+  const [nova, setNova] = useState('');
+  const igual = lista.length === pastasAtuais.length && lista.every((x, i) => x === pastasAtuais[i]);
   const [verNotas, setVerNotas] = useState(versaoAtual);
   const [notas, setNotas] = useState(versoes.find((v) => v.numero === versaoAtual)?.notas || '');
   const rodar = (fn, ok) => start(async () => {
@@ -74,18 +76,32 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
         </section>
 
         <section>
-          <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Categoria (pasta na Wiki)</h3>
+          <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Categorias (pastas na Wiki)</h3>
           {narrador ? (
-            <div className="row">
-              <select className="input" style={{ width: 300 }} value={pasta} onChange={(e) => setPasta(e.target.value)}>
-                <option value="">Automática (a do .docx): {pastaForcada ? '' : pastaAtual.split('/').join(' › ')}</option>
-                {pastas.map((p) => <option key={p} value={p}>{p.split('/').join(' › ')}</option>)}
-              </select>
-              <button className="btn" disabled={pend || pasta === pastaForcada} onClick={() => rodar(() => moverPagina(nomePagina, pasta), 'Página movida.')}>Mover</button>
-              <Link className="btn" href="/equipe/categorias">Gerenciar categorias</Link>
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div className="row" style={{ gap: 6 }}>
+                {lista.map((p) => (
+                  <span key={p} className="chip-pasta">{p.split('/').join(' › ')}
+                    <button type="button" aria-label={`Tirar de ${p}`} onClick={() => setLista((l) => l.filter((x) => x !== p))}>✕</button>
+                  </span>
+                ))}
+                {!lista.length && <span className="small muted">Nenhuma escolhida: fica na pasta do .docx.</span>}
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <select className="input" style={{ width: 300 }} value={nova} onChange={(e) => setNova(e.target.value)} aria-label="Categoria para adicionar">
+                  <option value="">Escolha uma categoria…</option>
+                  {pastas.filter((p) => !lista.includes(p)).map((p) => <option key={p} value={p}>{p.split('/').join(' › ')}</option>)}
+                </select>
+                <button className="btn" disabled={!nova} onClick={() => { setLista((l) => [...l, nova]); setNova(''); }}>Adicionar</button>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn primary" disabled={pend || igual} onClick={() => rodar(() => definirPastas(nomePagina, lista), 'Categorias salvas.')}>Salvar categorias</button>
+                {pastasForcadas.length > 0 && <button className="btn" disabled={pend} title="Tira as categorias escolhidas à mão e volta a usar a do .docx" onClick={() => rodar(() => definirPastas(nomePagina, []), 'A página voltou à pasta do .docx.')}>Voltar à pasta do .docx</button>}
+                <Link className="btn" href="/equipe/categorias">Gerenciar categorias</Link>
+              </div>
             </div>
-          ) : <p className="small" style={{ margin: 0 }}>{pastaAtual.split('/').join(' › ')} <span className="muted">· só o Narrador muda a categoria</span></p>}
-          <p className="small muted" style={{ marginBottom: 0 }}>Os apelidos agora ficam logo acima, junto do "Citado em".</p>
+          ) : <p className="small" style={{ margin: 0 }}>{pastasAtuais.map((p) => p.split('/').join(' › ')).join(' · ')} <span className="muted">· só o Narrador muda as categorias</span></p>}
+          <p className="small muted" style={{ marginBottom: 0 }}>A página pode ficar em quantas categorias quiser e aparece em todas na árvore da Wiki.</p>
         </section>
         {msg?.erro && <div className="msg erro">{msg.erro}</div>}
         {msg?.ok && <div className="msg ok">{msg.ok}</div>}

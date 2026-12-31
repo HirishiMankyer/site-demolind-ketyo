@@ -867,3 +867,7 @@ body.puxando iframe { pointer-events: none; }
   .lista-envio li > button { grid-column: 3; grid-row: 1; }
   .lista-envio li > .small { grid-column: 2 / -1; grid-row: 2; }
 }
+
+/* Categorias de uma página */
+.chip-pasta { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--accentBg); font-size: 13px; }
+.chip-pasta button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 6px; font-size: 12px; }
