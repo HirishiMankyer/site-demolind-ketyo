@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clienteNavegador } from '../lib/supabase/browser';
+import { useFora } from '../lib/useFora';
 import { CANAIS } from '../lib/publicacoes';
 import { montarLinker, comLinks, trechos } from '../lib/fmt';
 import { ultimoVisivel } from '../lib/rolagem';
@@ -34,6 +35,9 @@ export default function Publicacoes({ aba, inicial, eu, equipe, narrador, membro
   const [form, setForm] = useState(null); // { id?, ...campos }
   const [erro, setErro] = useState('');
   const [semLinks, setSemLinks] = useState(false);
+  const [verLado, setVerLado] = useState(false); // celular: lista de canais, como no Chat
+  const ladoRef = useRef(null), botaoLado = useRef(null);
+  useFora(verLado, () => setVerLado(false), ladoRef, botaoLado);
   const listaRef = useRef(null);
   const visto = useRef({});
   const linker = useMemo(() => montarLinker(termos), [termos]);
@@ -122,9 +126,10 @@ export default function Publicacoes({ aba, inicial, eu, equipe, narrador, membro
 
   return (
     <div className="pub-app">
-      <aside className="pub-lado" aria-label="Canais">
+      <aside ref={ladoRef} className={`pub-lado ${verLado ? 'mostrar' : ''}`} aria-label="Canais">
+        <div className="chat-lado-tit">{aba === 'noticias' ? 'Notícias' : 'Extras'}</div>
         {canais.map((c) => (
-          <button key={c.k} className={`chat-item ${canal === c.k ? 'on' : ''}`} onClick={() => setCanal(c.k)}>
+          <button key={c.k} className={`chat-item ${canal === c.k ? 'on' : ''}`} onClick={() => { setCanal(c.k); setVerLado(false); }}>
             <span>{c.ico} {c.nome}</span>{naoLidas[c.k] > 0 && <span className="contador">{fmtContagem(naoLidas[c.k])}</span>}
           </button>
         ))}
@@ -133,7 +138,8 @@ export default function Publicacoes({ aba, inicial, eu, equipe, narrador, membro
       </aside>
       <main className="pub-main">
         <header className="pub-cab">
-          <div style={{ minWidth: 0 }}><h1 style={{ margin: 0, fontSize: 22 }}>{info.ico} {info.nome}</h1><div className="small muted">{info.desc}</div></div>
+          <button ref={botaoLado} className="btn btn-ico so-estreito pub-menu" onClick={() => setVerLado(!verLado)} aria-label="Canais">☰{Object.entries(naoLidas).some(([x, n]) => x !== canal && n > 0) && <span className="contador">{fmtContagem(Object.entries(naoLidas).filter(([x]) => x !== canal).reduce((a, [, n]) => a + n, 0))}</span>}</button>
+          <div style={{ minWidth: 0, flex: 1 }}><h1 className="pub-h1">{info.ico} {info.nome}</h1><div className="small muted">{info.desc}</div></div>
           {equipe && (canal !== 'sbs' || narrador) && !form && <button className="btn primary" onClick={novo}>＋ Publicar</button>}
         </header>
         {erro && <div className="msg erro">{erro} <button className="link-btn" onClick={() => setErro('')}>ok</button></div>}

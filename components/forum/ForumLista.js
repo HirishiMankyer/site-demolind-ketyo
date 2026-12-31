@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFora } from '../../lib/useFora';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { ORDENS, quando, textoSpoiler, faltaSql } from '../../lib/forum';
 import Avatar from '../Avatar';
@@ -21,6 +22,10 @@ export default function ForumLista({ secoes, eu, narrador, moderador, aceitou, m
   const [vistos, setVistos] = useState({});
   const [novo, setNovo] = useState(false);
   const [erro, setErro] = useState('');
+  const [verLado, setVerLado] = useState(false); // celular: lista de seções, como no Chat
+  const ladoRef = useRef(null), botaoLado = useRef(null);
+  useFora(verLado, () => setVerLado(false), ladoRef, botaoLado);
+  const irSecao = (s) => { setSecao(s); setVerLado(false); };
   const carregar = useCallback(async () => {
     if (!sb) return;
     const { data, error } = await sb.from('forum_topicos').select('id, secao, autor, titulo, texto, estado, motivo_mod, fixado, fechado, apagado, criado_em, ultima_em, n_comentarios, spoiler_rpg, spoiler_cap, imagens').order('ultima_em', { ascending: false }).limit(500);
@@ -60,20 +65,22 @@ export default function ForumLista({ secoes, eu, narrador, moderador, aceitou, m
 
   return (
     <div className="pub-app forum-app">
-      <aside className="pub-lado" aria-label="Seções">
-        <button className={`chat-item ${!secao ? 'on' : ''}`} onClick={() => setSecao('')}><span>🗂 Todas as seções</span></button>
-        {secoes.map((s) => <button key={s.slug} className={`chat-item ${secao === s.slug ? 'on' : ''}`} onClick={() => setSecao(s.slug)} title={s.descr || ''}><span>{s.icone} {s.nome}</span>{contaSecao(s.slug) > 0 && <small className="muted">{contaSecao(s.slug)}</small>}</button>)}
+      <aside ref={ladoRef} className={`pub-lado ${verLado ? 'mostrar' : ''}`} aria-label="Seções">
+        <div className="chat-lado-tit">Fórum</div>
+        <button className={`chat-item ${!secao ? 'on' : ''}`} onClick={() => irSecao('')}><span>🗂 Todas as seções</span></button>
+        {secoes.map((s) => <button key={s.slug} className={`chat-item ${secao === s.slug ? 'on' : ''}`} onClick={() => irSecao(s.slug)} title={s.descr || ''}><span>{s.icone} {s.nome}</span>{contaSecao(s.slug) > 0 && <small className="muted">{contaSecao(s.slug)}</small>}</button>)}
         <div style={{ flex: 1 }} />
         <Link className="chat-item" href="/forum/regras"><span>📜 Regras do Fórum</span></Link>
       </aside>
       <main className="pub-main">
-        <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-          <div>
-            <h1 style={{ fontSize: 24, margin: 0 }}>{secao ? `${nomeSecao[secao]?.icone} ${nomeSecao[secao]?.nome}` : '🗂 Fórum'}</h1>
-            <p className="small muted" style={{ margin: '2px 0 0' }}>{secao ? nomeSecao[secao]?.descr : 'Tópicos dos membros sobre o universo, os capítulos e o que mais quiserem.'}</p>
+        <header className="pub-cab">
+          <button ref={botaoLado} className="btn btn-ico so-estreito pub-menu" onClick={() => setVerLado(!verLado)} aria-label="Seções">☰</button>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h1 className="pub-h1">{secao ? `${nomeSecao[secao]?.icone} ${nomeSecao[secao]?.nome}` : '🗂 Fórum'}</h1>
+            <div className="small muted">{secao ? nomeSecao[secao]?.descr : 'Tópicos dos membros sobre o universo, os capítulos e o que mais quiserem.'}</div>
           </div>
           {podeEscrever && !novo && (aceitou ? <button className="btn primary" onClick={() => setNovo(true)}>＋ Novo tópico</button> : <Link className="btn primary" href="/forum/regras?para=novo">＋ Novo tópico</Link>)}
-        </div>
+        </header>
         {novo && <FormTopico secoes={secoes} secaoInicial={secao} eu={eu} onCancelar={() => setNovo(false)} onPronto={() => { setNovo(false); setAba('meus'); carregar(); }} />}
         <div className="row forum-filtros" style={{ gap: 6 }}>
           <button className="btn" aria-pressed={aba === 'todos'} onClick={() => setAba('todos')}>Tópicos</button>
@@ -81,7 +88,7 @@ export default function ForumLista({ secoes, eu, narrador, moderador, aceitou, m
           {moderador && <button className="btn com-contador" aria-pressed={aba === 'pendentes'} onClick={() => setAba('pendentes')}>Esperando aprovação{pendentes.length > 0 && <span className="contador">{pendentes.length}</span>}</button>}
           <span style={{ flex: 1 }} />
           <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Buscar nos tópicos" style={{ width: 200 }} />
-          <select value={ordem} onChange={(e) => setOrdem(e.target.value)} aria-label="Ordem">{ORDENS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+          <select className="input forum-ordem" value={ordem} onChange={(e) => setOrdem(e.target.value)} aria-label="Ordem">{ORDENS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         </div>
         {erro && <div className="msg erro">{erro}</div>}
         {!lista && <p className="small muted">Carregando…</p>}
