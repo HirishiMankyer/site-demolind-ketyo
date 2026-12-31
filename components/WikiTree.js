@@ -10,8 +10,8 @@ function Folder({ node, current, depth = 0, marcas }) {
   return (
     <details open={open} style={{ marginLeft: depth * 12 }}>
       <summary>{node.name} <span className="muted" style={{ fontWeight: 400 }}>({total})</span></summary>
-      {node.children.map((c) => <Folder key={c.name} node={c} current={current} depth={depth + 1} marcas={marcas} />)}
       {node.pages.map((p) => <Link key={p.slug} href={`/wiki/${p.slug}`} className={p.slug === current ? 'on' : ''}>{p.name}{p.estado && p.estado !== 'publicada' && <span className={`tag ${p.estado}`}>{p.estado === 'oculta' ? 'oculta' : 'rascunho'}</span>}{marcas?.[p.slug] && <span className={`marca ${marcas[p.slug]}`} title={SIMBOLO[marcas[p.slug]][1]}>{SIMBOLO[marcas[p.slug]][0]}</span>}</Link>)}
+      {node.children.map((c) => <Folder key={c.name} node={c} current={current} depth={depth + 1} marcas={marcas} />)}
       {total === 0 && <span className="muted" style={{ paddingLeft: 16, display: 'block' }}>Em breve</span>}
     </details>
   );
