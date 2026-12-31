@@ -897,3 +897,16 @@ body.puxando iframe { pointer-events: none; }
   .aviso-linha { grid-template-columns: 1fr; padding: 5px 0; border-bottom: 1px solid var(--border); }
   .aviso-linha .aviso-onde { justify-self: start; margin-left: 26px; }
 }
+
+/* Equipe › Conexões (só o Narrador) */
+.conexao { border-bottom: 1px solid var(--border); }
+.conexao:last-child { border-bottom: 0; }
+.conexao > summary { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; padding: 10px 14px; cursor: pointer; list-style: none; }
+.conexao > summary::-webkit-details-marker { display: none; }
+.conexao-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.conexao-estado.on { color: #16a34a; font-weight: 600; }
+.conexao-estado.off { color: var(--mute); }
+.conexao-ico { position: relative; width: 17px; height: 17px; display: inline-block; }
+.conexao-ico .disp-ico { position: static; }
+.conexao-corpo { padding: 0 14px 12px; }
+.conexao-corpo ul { margin: 4px 0 10px; padding-left: 18px; }
