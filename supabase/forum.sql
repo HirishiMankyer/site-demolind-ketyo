@@ -21,9 +21,10 @@ insert into public.forum_secoes (slug, nome, icone, descr, ordem) values
   ('capitulos', 'Discussão dos capítulos', '💬', 'Conversas sobre capítulos e sessões.', 2),
   ('duvidas', 'Dúvidas sobre o universo', '❓', 'Perguntas sobre o mundo, os poderes e os personagens.', 3),
   ('criacoes', 'Criações', '🎨', 'Fanarts, fichas, textos e o que mais vocês criarem.', 4),
-  ('sugestoes', 'Sugestões para o site', '💡', 'Ideias para melhorar o Demolind Ketyo.', 5),
-  ('geral', 'Assuntos gerais', '☕', 'Conversa livre, sem sair das regras.', 6)
+  ('sugestoes', 'Sugestões para o site', '💡', 'Ideias para melhorar o Demolind Ketyo.', 5)
 on conflict (slug) do nothing;
+-- "Assuntos gerais" foi retirada a pedido do Narrador
+update public.forum_secoes set ativa = false where slug = 'geral';
 alter table public.forum_secoes enable row level security;
 drop policy if exists "fórum seções: membros leem" on public.forum_secoes;
 create policy "fórum seções: membros leem" on public.forum_secoes for select to authenticated using (true);
