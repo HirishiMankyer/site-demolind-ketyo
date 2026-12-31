@@ -6,10 +6,10 @@ import EscolhaRpg from '../EscolhaRpg';
 import EscolhaProtagonistas from '../EscolhaProtagonistas';
 
 export default function NovoCapitulo({ proximos, jogadores, agenda }) {
-  const [rpg, setRpg] = useState(agenda?.rpg || 'RPG W.E.');
+  const [rpg, setRpg] = useState(agenda?.rpg || '');
   const [gaiden, setGaiden] = useState(agenda?.gaiden_de || '');
   const numAgenda = agenda?.numero || Number(/^\s*(?:Cap[ií]tulo\s*)?(\d+)/i.exec(agenda?.titulo || '')?.[1]) || null;
-  const [numero, setNumero] = useState(numAgenda || (agenda?.rpg === 'Gaiden' ? proximos.gaiden[agenda.gaiden_de] || 1 : proximos.rpgs[agenda?.rpg || 'RPG W.E.']));
+  const [numero, setNumero] = useState(numAgenda || (agenda?.rpg === 'Gaiden' ? proximos.gaiden[agenda.gaiden_de] || 1 : (agenda?.rpg ? proximos.rpgs[agenda.rpg] : '')));
   return (
     <FormAcao acao={criarCapitulo} botao="Abrir capítulo ao vivo">
       {agenda && <input type="hidden" name="agenda" value={agenda.id} />}

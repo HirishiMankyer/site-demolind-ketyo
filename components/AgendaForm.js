@@ -9,7 +9,7 @@ import { salvarSessao, cancelarSessao } from '../app/acoes/agenda';
 export function NovaSessao({ padrao, proximos, jogadores }) {
   return (
     <FormAcao acao={salvarSessao} botao="Marcar sessão">
-      <CamposSessao proximos={proximos} jogadores={jogadores} s={{ rpg: 'RPG W.E.', numero: proximos.rpgs['RPG W.E.'], titulo_capitulo: '', quando: padrao, descricao: '' }} />
+      <CamposSessao proximos={proximos} jogadores={jogadores} s={{ rpg: '', numero: '', titulo_capitulo: '', quando: padrao, descricao: '' }} />
     </FormAcao>
   );
 }

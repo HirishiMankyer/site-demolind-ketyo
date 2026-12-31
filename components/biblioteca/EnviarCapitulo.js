@@ -15,9 +15,9 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, feit
   const router = useRouter();
   const input = useRef(null);
   const [arquivo, setArquivo] = useState(null);
-  const [rpg, setRpg] = useState('RPG W.E.');
+  const [rpg, setRpg] = useState(''); // sem RPG escolhido de início, para não cair no W.E. por engano
   const [gaiden, setGaiden] = useState('');
-  const [numero, setNumero] = useState(proximos?.rpgs?.['RPG W.E.'] || 1);
+  const [numero, setNumero] = useState('');
   const [titulo, setTitulo] = useState('');
   const [presentes, setPresentes] = useState([]);
   const [feito, setFeito] = useState(modo === 'narracao' ? 'narrado' : feitoCap || 'sessao');
@@ -28,6 +28,8 @@ export default function EnviarCapitulo({ modo, capitulo, rpgCap, numeroCap, feit
     setBusy(true); setMsg(null);
     try {
       if (!/\.docx$/i.test(arquivo.name)) throw new Error('Escolha um arquivo .docx.');
+      if (modo === 'narracao' && !rpg) throw new Error('Escolha o RPG do capítulo.');
+      if (modo === 'narracao' && !Number(numero)) throw new Error('Diga o número do capítulo.');
       const caminho = `${pasta(modo === 'narracao' ? rpg : rpgCap, modo === 'narracao' ? numero : numeroCap, modo === 'narracao' && rpg === 'Gaiden' ? gaiden : '')}/${Date.now()}.docx`;
       if (modo === 'narracao' && rpg === 'Gaiden' && !gaiden.trim()) throw new Error('Diga de qual personagem é o Gaiden.');
       const { error } = await clienteNavegador().storage.from('capitulos').upload(caminho, arquivo, { contentType: DOCX });
