@@ -96,9 +96,10 @@ export default async function Notificacoes() {
             <label className="check"><input type="radio" name="sessoes_modo" value="todas" defaultChecked={!prefs.sessoes_modo || prefs.sessoes_modo === 'todas'} /> Todas as sessões</label>
             <label className="check"><input type="radio" name="sessoes_modo" value="rpgs" defaultChecked={prefs.sessoes_modo === 'rpgs'} /> Só destes RPGs (e as que participo):</label>
             <div className="row" style={{ gap: 12, paddingLeft: 26 }}>
-              {RPGS.map((r) => <label key={r} className="check small"><input type="checkbox" name="sessoes_rpgs" value={r} defaultChecked={(prefs.sessoes_rpgs || []).includes(r)} /> {r}</label>)}
+              {RPGS.map((r) => <label key={r} className="check small"><input type="checkbox" name="sessoes_rpgs" value={r} defaultChecked={(prefs.sessoes_rpgs || []).includes(r)} /> {r === 'Gaiden' ? 'Todos os Gaidens' : r}</label>)}
             </div>
             <label className="check"><input type="radio" name="sessoes_modo" value="participo" defaultChecked={prefs.sessoes_modo === 'participo'} /> Só as que participo: como protagonista ou que sigo 🔔</label>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>Com "só dos RPGs que marquei", os Gaidens com protagonistas desses RPGs também avisam, mesmo sem marcar "Todos os Gaidens".</p>
             <p className="small muted" style={{ margin: '4px 0 0' }}>Para seguir uma sessão, toque em <b>🔔 Seguir</b> na agenda de Sessões. Abrir um capítulo ao vivo para assistir também passa a segui-lo (dá para deixar de seguir no topo do capítulo).</p>
           </fieldset>
         </FormAcao>

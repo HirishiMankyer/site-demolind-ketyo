@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormAcao from './FormAcao';
-import { RPGS } from '../lib/rpgs';
+import { RPGS_PRINCIPAIS } from '../lib/rpgs';
 import { salvarProtagonista, apagarProtagonista } from '../app/acoes/protagonistas';
 
 // Formulário do Narrador: cadastrar ou editar um protagonista.
@@ -23,7 +23,7 @@ export default function ProtagonistaForm({ p, jogadores, contagem }) {
         {p && <input type="hidden" name="id" value={p.id} />}
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <label style={{ flex: '1 1 180px' }}>Nome<input className="input" name="nome" defaultValue={p?.nome} maxLength={60} required /></label>
-          <label style={{ flex: '0 1 150px' }}>RPG<select name="rpg" defaultValue={p?.rpg || 'RPG W.E.'}>{RPGS.map((r) => <option key={r}>{r}</option>)}</select></label>
+          <label style={{ flex: '0 1 150px' }}>RPG<select name="rpg" defaultValue={RPGS_PRINCIPAIS.includes(p?.rpg) ? p.rpg : 'RPG W.E.'}>{RPGS_PRINCIPAIS.map((r) => <option key={r}>{r}</option>)}</select></label>
           <label style={{ flex: '1 1 200px' }}>Jogador que controla
             <select name="jogador" defaultValue={p?.jogador || ''}>
               <option value="">Ninguém por enquanto</option>
