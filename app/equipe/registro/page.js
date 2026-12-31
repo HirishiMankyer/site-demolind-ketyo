@@ -8,9 +8,9 @@ const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/S
 const NOMES = {
   perfis: 'Membro', contas: 'Conta', moderacao: 'Silêncio', convites: 'Convite', emails_bloqueados: 'E-mail bloqueado', seguranca: 'Modo de emergência / cadastro',
   capitulos: 'Capítulo', capitulo_versoes: 'Versão de capítulo', mensagens: 'Mensagem de sessão', chat_mensagens: 'Mensagem do Chat', comentarios: 'Comentário',
-  publicacoes: 'Notícias/Extras', wiki_paginas: 'Wiki', protagonistas: 'Protagonista', denuncias: 'Denúncia', site_textos: 'Textos do site'
+  publicacoes: 'Notícias/Extras', wiki_paginas: 'Wiki', protagonistas: 'Protagonista', denuncias: 'Denúncia', site_textos: 'Textos do site', dk_guard: 'Código D.K Guard'
 };
-const OP = { INSERT: 'criou', UPDATE: 'mudou', DELETE: 'apagou de vez', RECUSAR: 'recusou o cadastro' };
+const OP = { INSERT: 'criou', UPDATE: 'mudou', DELETE: 'apagou de vez', RECUSAR: 'recusou o cadastro', GERAR: 'gerou', APAGOU_A_PROPRIA: 'apagou a própria conta' };
 const CAMPO = { apagada: 'apagada', apagado: 'apagado', apagado_em: 'na lixeira', apagada_em: 'na lixeira', situacao: 'situação', cargo: 'cargo', nome: 'nome', estado: 'estado', modo: 'modo', ativo: 'ativo', texto: 'texto', status: 'status' };
 const val = (x) => { if (x === null || x === undefined || x === 'null') return '—'; try { const v = JSON.parse(x); return typeof v === 'string' ? v : JSON.stringify(v); } catch { return String(x); } };
 

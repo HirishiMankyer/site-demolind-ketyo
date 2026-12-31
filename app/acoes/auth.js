@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
+import { emailInterno, semEmail, gerarCodigosPessoais, contaPor, conferirRobo, hashCodigo, limparCodigo } from '../../lib/guard';
 
 const erroPt = (msg = '') => {
   const m = msg.toLowerCase();
@@ -55,11 +56,26 @@ export async function cadastrar(_, form) {
   if (nome.length < 2 || nome.length > 40) return { erro: 'O nome precisa ter entre 2 e 40 caracteres.' };
   if (senha.length < 8) return { erro: 'A senha precisa ter pelo menos 8 caracteres.' };
   if (senha !== String(form.get('senha2') || '')) return { erro: 'As senhas não são iguais.' };
-  const email = String(form.get('email')).trim();
+  const email = String(form.get('email') || '').trim();
   const convite = String(form.get('convite') || '').trim().toUpperCase().slice(0, 20);
   // e-mail bloqueado, cadastros fechados ou convite que não vale (sem o seguranca.sql, passa direto)
-  const { data: barrado } = await sb.rpc('pode_cadastrar', { p_email: email, p_convite: convite || null });
+  const { data: barrado } = await sb.rpc('pode_cadastrar', { p_email: email || null, p_convite: convite || null });
   if (barrado) return { erro: barrado };
+  const admin = clienteAdmin();
+  // o nome também serve para entrar, então não pode repetir (nem com maiúsculas diferentes)
+  if (admin && await contaPor(admin, nome)) return { erro: 'Esse nome já está em uso. Escolha outro.' };
+  if (!email) {
+    // Conta só com nome e senha: criada pelo servidor do site, com um endereço interno que não existe
+    if (!admin) return { erro: 'Falta a chave secreta do Supabase no Vercel.' };
+    if (!(await conferirRobo(form.get('cf-turnstile-response')))) return { erro: 'Confirme que você não é um robô (a caixinha acima do botão) e tente de novo.' };
+    const interno = emailInterno();
+    const { data: novo, error: e1 } = await admin.auth.admin.createUser({ email: interno, password: senha, email_confirm: true, user_metadata: { nome, sem_email: true, ...(convite ? { convite } : {}) } });
+    if (e1) return { erro: /database error/i.test(e1.message) ? 'Não foi possível criar a conta com estes dados.' : erroPt(e1.message) };
+    let codigos;
+    try { codigos = await gerarCodigosPessoais(admin, novo.user.id); } catch (e) { return { erro: 'A conta foi criada, mas os códigos D.K Guard não: ' + e.message + ' Entre com o seu nome e gere os códigos em Conta.' }; }
+    await sb.auth.signInWithPassword({ email: interno, password: senha });
+    return { ok: `Conta "${nome}" criada! Você entra com o nome e a senha.`, codigos, esconder: true, depois: '/conta?novo=1' };
+  }
   const { data, error } = await sb.auth.signUp({
     email, password: senha,
     options: { data: { nome, ...(convite ? { convite } : {}) }, emailRedirectTo: `${await origem()}/auth/callback?next=/conta`, ...robo(form) }
@@ -84,6 +100,8 @@ export async function esqueciSenha(_, form) {
   const sb = await clienteServidor();
   if (!sb) return { erro: 'O login ainda não foi configurado no site.' };
   const email = await emailDe(form.get('email'));
+  // conta sem e-mail: não há para onde mandar o link
+  if (email && semEmail(email)) return { ok: 'Esta conta não tem e-mail. Use um código D.K Guard logo abaixo (os que você guardou ao se cadastrar, ou um que o Narrador gerar para você).' };
   // mesmo sem achar a conta, a resposta é a mesma (não revela quem tem conta)
   if (!email) return { ok: 'Se existir uma conta com esse nome ou e-mail, o link chega no e-mail dela em alguns minutos. Olhe também a caixa de spam.' };
   const { error } = await sb.auth.resetPasswordForEmail(email, {
@@ -102,4 +120,29 @@ export async function redefinirSenha(_, form) {
   const { error } = await sb.auth.updateUser({ password: senha });
   if (error) return { erro: error.message.includes('session') ? 'O link expirou. Peça um novo em "Esqueci a senha".' : erroPt(error.message) };
   return { ok: 'Senha alterada.' };
+}
+
+// Criar uma senha nova com um código D.K Guard (o pessoal, ou o que o Narrador gerou)
+export async function usarGuard(_, form) {
+  const admin = clienteAdmin();
+  if (!admin) return { erro: 'Falta a chave secreta do Supabase no Vercel.' };
+  const senha = String(form.get('senha') || '');
+  if (senha.length < 8) return { erro: 'A senha nova precisa ter pelo menos 8 caracteres.' };
+  if (senha !== String(form.get('senha2') || '')) return { erro: 'As senhas não são iguais.' };
+  const errado = { erro: 'Nome da conta ou código D.K Guard incorretos.' };
+  const conta = await contaPor(admin, form.get('conta'));
+  if (!conta) return errado;
+  // no máximo 5 tentativas erradas por hora em cada conta
+  const desde = new Date(Date.now() - 3600e3).toISOString();
+  const { count } = await admin.from('guard_tentativas').select('perfil', { count: 'exact', head: true }).eq('perfil', conta.id).gte('em', desde);
+  if ((count || 0) >= 5) return { erro: 'Muitas tentativas erradas nesta conta. Espere 1 hora ou peça um código novo ao Narrador.' };
+  if (limparCodigo(form.get('codigo')).length !== 10) { await admin.from('guard_tentativas').insert({ perfil: conta.id }); return errado; }
+  const { data: cod } = await admin.from('dk_guard').select('id, tipo, expira_em').eq('perfil', conta.id).eq('hash', hashCodigo(form.get('codigo'))).is('usado_em', null).maybeSingle();
+  if (!cod || (cod.expira_em && new Date(cod.expira_em) < new Date())) { await admin.from('guard_tentativas').insert({ perfil: conta.id }); return errado; }
+  await admin.from('dk_guard').update({ usado_em: new Date().toISOString() }).eq('id', cod.id);
+  const { data: u, error } = await admin.auth.admin.updateUserById(conta.id, { password: senha });
+  if (error) return { erro: erroPt(error.message) };
+  const sb = await clienteServidor();
+  await sb.auth.signInWithPassword({ email: u.user.email, password: senha });
+  redirect('/conta?aviso=senha-nova');
 }
