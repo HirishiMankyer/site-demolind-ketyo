@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { rotuloCargo } from '../../lib/cargos';
 import { redirect } from 'next/navigation';
+import { sairDeTodos } from '../acoes/seguranca';
 import FormAcao from '../../components/FormAcao';
 import FotoPerfil from '../../components/FotoPerfil';
 import AvisoNome from '../../components/AvisoNome';
@@ -63,6 +64,12 @@ export default async function Conta({ searchParams }) {
           <label>Senha nova<input className="input" name="senha" type="password" required minLength={8} autoComplete="new-password" /></label>
           <label>Repita a senha<input className="input" name="senha2" type="password" required minLength={8} autoComplete="new-password" /></label>
         </FormAcao>
+      </section>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Segurança da conta</h2>
+        <p className="small" style={{ marginTop: 0 }}>Achou que alguém entrou na sua conta, ou esqueceu ela aberta num aparelho que não é seu? Saia de todos os aparelhos e depois troque a senha.</p>
+        <form action={sairDeTodos}><button className="btn danger">Sair de todos os aparelhos</button></form>
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import FormAcao from '../../components/FormAcao';
+import AntiRobo from '../../components/AntiRobo';
 import { esqueciSenha } from '../acoes/auth';
 
 export const metadata = { title: 'Esqueci a senha' };
@@ -11,6 +12,7 @@ export default function Esqueci() {
       <p className="small muted" style={{ marginTop: 0 }}>Digite o e-mail da sua conta. Enviaremos um link para criar uma senha nova.</p>
       <FormAcao acao={esqueciSenha} botao="Enviar link" extra={<Link className="small wl" href="/entrar">Voltar</Link>}>
         <label>E-mail<input className="input" name="email" type="email" required autoComplete="email" /></label>
+        <AntiRobo />
       </FormAcao>
     </div></div>
   );

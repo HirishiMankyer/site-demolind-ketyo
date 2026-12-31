@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { rotuloCargo } from '../../../lib/cargos';
 import Avatar from '../../../components/Avatar';
 import MembroForm from '../../../components/MembroForm';
+import ModeracaoConta, { Pendente } from '../../../components/ModeracaoConta';
+import { situacaoDe } from '../../../lib/contas';
 import BuscaMembros from '../../../components/BuscaMembros';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { getViewer, ehNarrador, CARGOS } from '../../../lib/viewer';
@@ -14,12 +16,15 @@ export default async function EquipeMembros({ searchParams }) {
   const v = await getViewer();
   const sb = await clienteServidor();
   if (!sb || !v) return null;
-  const [{ data: perfis }, { data: pres }, { data: hist }, { data: prots }] = await Promise.all([
+  const [{ data: perfis }, { data: pres }, { data: hist }, { data: prots }, { data: listaContas }] = await Promise.all([
     sb.from('perfis').select('*'),
     sb.from('presenca').select('*'),
     sb.from('nomes_alterados').select('*').order('em', { ascending: false }).limit(200),
-    sb.from('protagonistas').select('id, nome, rpg, jogador').eq('ativo', true).order('nome')
-  ]);
+    sb.from('protagonistas').select('id, nome, rpg, jogador').eq('ativo', true).order('nome'),
+    sb.from('contas').select('*')
+  ]).then((r) => r.map((x) => (x.error ? { data: [] } : x)));
+  const contas = Object.fromEntries((listaContas || []).map((k) => [k.perfil, k]));
+  const pendentes = (perfis || []).filter((p) => situacaoDe(contas[p.id]) === 'pendente');
   const porId = Object.fromEntries((perfis || []).map((p) => [p.id, p]));
   const presId = Object.fromEntries((pres || []).map((p) => [p.id, p]));
   const lista = [...(perfis || [])].sort((a, b) => ORDEM[a.cargo] - ORDEM[b.cargo] || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -31,6 +36,19 @@ export default async function EquipeMembros({ searchParams }) {
       <p className="small muted" style={{ marginTop: 0 }}>
         {narrador ? 'Você pode mudar cargos, o tempo no RPG e escolher os protagonistas (entre os cadastrados na aba Protagonistas).' : 'Editores podem corrigir e travar nomes. Cargos e protagonistas são definidos pelo Narrador.'} Ao trocar o nome de alguém, ele fica travado e o membro é avisado.
       </p>
+      {pendentes.length > 0 && (
+        <section className="card" style={{ marginBottom: 14, borderColor: '#f59e0b' }}>
+          <b>⏳ Esperando aprovação · {pendentes.length}</b>
+          <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+            {pendentes.map((m) => (
+              <div key={m.id} className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                <span><b>{m.nome}</b> <span className="small muted">· cadastro em {new Date(m.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}</span></span>
+                <Pendente m={m} narrador={narrador} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="equipe-membros">
         <aside className="card" style={{ padding: 10 }}>
           <BuscaMembros membros={lista.map((m) => ({ id: m.id, nome: m.nome, cargo: m.cargo, foto_url: m.foto_url, apelidos: m.apelidos, protagonistas: m.protagonistas }))} atual={sel?.id} />
@@ -50,6 +68,7 @@ export default async function EquipeMembros({ searchParams }) {
                 </div>
                 <div className="small muted" style={{ marginBottom: 12 }}>Membro desde {new Date(m.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}{m.apelidos?.length ? ` · apelidos: ${m.apelidos.join(', ')}` : ''}</div>
                 <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} protagonistas={prots || []} />
+                <ModeracaoConta m={m} conta={contas[m.id]} narrador={narrador} euMesmo={m.id === v.id} podeMexer={narrador || m.cargo !== 'editor'} />
                 {histSel.length > 0 && (
                   <div style={{ marginTop: 16 }}>
                     <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Nomes alterados pela equipe</div>

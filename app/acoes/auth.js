@@ -14,6 +14,9 @@ const erroPt = (msg = '') => {
   return 'Não deu certo: ' + msg;
 };
 
+const robo = (form) => { const t = form.get('cf-turnstile-response'); return t ? { captchaToken: String(t) } : {}; };
+const erroRobo = (m) => (/captcha/i.test(m || '') ? 'Confirme que você não é um robô (a caixinha acima do botão) e tente de novo.' : null);
+
 async function origem() {
   const h = await headers();
   return `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
@@ -22,8 +25,8 @@ async function origem() {
 export async function entrar(_, form) {
   const sb = await clienteServidor();
   if (!sb) return { erro: 'O login ainda não foi configurado no site.' };
-  const { data, error } = await sb.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('senha')) });
-  if (error) return { erro: erroPt(error.message) };
+  const { data, error } = await sb.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('senha')), options: robo(form) });
+  if (error) return { erro: erroRobo(error.message) || erroPt(error.message) };
   if (!data.session) return { erro: 'O Supabase não devolveu a sessão. Confira se "Confirm email" está desligado.' };
   const para = String(form.get('para') || '/');
   redirect(para.startsWith('/') && !para.startsWith('//') ? para : '/');
@@ -37,11 +40,16 @@ export async function cadastrar(_, form) {
   if (nome.length < 2 || nome.length > 40) return { erro: 'O nome precisa ter entre 2 e 40 caracteres.' };
   if (senha.length < 8) return { erro: 'A senha precisa ter pelo menos 8 caracteres.' };
   if (senha !== String(form.get('senha2') || '')) return { erro: 'As senhas não são iguais.' };
+  const email = String(form.get('email')).trim();
+  const convite = String(form.get('convite') || '').trim().toUpperCase().slice(0, 20);
+  // e-mail bloqueado, cadastros fechados ou convite que não vale (sem o seguranca.sql, passa direto)
+  const { data: barrado } = await sb.rpc('pode_cadastrar', { p_email: email, p_convite: convite || null });
+  if (barrado) return { erro: barrado };
   const { data, error } = await sb.auth.signUp({
-    email: String(form.get('email')).trim(), password: senha,
-    options: { data: { nome }, emailRedirectTo: `${await origem()}/auth/callback?next=/conta` }
+    email, password: senha,
+    options: { data: { nome, ...(convite ? { convite } : {}) }, emailRedirectTo: `${await origem()}/auth/callback?next=/conta`, ...robo(form) }
   });
-  if (error) return { erro: erroPt(error.message) };
+  if (error) return { erro: erroRobo(error.message) || (/database error saving/i.test(error.message) ? 'Não foi possível criar a conta com estes dados.' : erroPt(error.message)) };
   if (data.session) redirect('/conta?novo=1');
   return { ok: 'Conta criada. Enviamos um link de confirmação para o seu e-mail; abra-o para entrar.' };
 }
@@ -61,9 +69,9 @@ export async function esqueciSenha(_, form) {
   const sb = await clienteServidor();
   if (!sb) return { erro: 'O login ainda não foi configurado no site.' };
   const { error } = await sb.auth.resetPasswordForEmail(String(form.get('email')).trim(), {
-    redirectTo: `${await origem()}/auth/callback?next=/redefinir-senha`
+    redirectTo: `${await origem()}/auth/callback?next=/redefinir-senha`, ...robo(form)
   });
-  if (error) return { erro: erroPt(error.message) };
+  if (error) return { erro: erroRobo(error.message) || erroPt(error.message) };
   return { ok: 'Se houver uma conta com este e-mail, enviamos um link para criar uma senha nova. Abra-o neste mesmo navegador.' };
 }
 

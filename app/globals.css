@@ -779,3 +779,16 @@ body.puxando iframe { pointer-events: none; }
   .lembrete-acao .btn { flex: 1; justify-content: center; }
   .m-rodape { flex-wrap: wrap; row-gap: 2px; }
 }
+
+/* ---------- Segurança ---------- */
+.seg-card { display: grid; gap: 10px; }
+.seg-card h2 { font-size: 16px; margin: 0; } .seg-card h3 { font-size: 14px; margin: 6px 0 0; } .seg-card p { margin: 0; }
+.seg-modos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.seg-modo { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--border); background: var(--surf); color: var(--fg); cursor: pointer; font: inherit; }
+.seg-modo.on.normal { border-color: #16a34a; } .seg-modo.on.escrita_trancada { border-color: #f59e0b; } .seg-modo.on.so_equipe { border-color: #dc2626; }
+.seg-modo.on { box-shadow: 0 2px 10px rgba(0,0,0,.08); } .seg-modo .small { color: var(--mute); }
+.seg-lista { display: grid; gap: 6px; } .seg-lista > .row { border-top: 1px solid var(--border); padding-top: 6px; }
+.seg-check { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.registro-lista { display: grid; } .registro-item { border-top: 1px solid var(--border); padding: 7px 0; }
+.registro-campos { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; word-break: break-word; }
+.moderacao-conta { margin-top: 14px; background: var(--surf); }

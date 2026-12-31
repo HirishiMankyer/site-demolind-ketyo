@@ -29,7 +29,7 @@ export default function FotoPerfil({ perfil }) {
       const caminho = `${perfil.id}/foto-${Date.now()}.jpg`;
       const { error } = await sb.storage.from('fotos').upload(caminho, blob, { contentType: 'image/jpeg' });
       if (error) throw error;
-      const url = sb.storage.from('fotos').getPublicUrl(caminho).data.publicUrl;
+      const url = `/api/avatar/${caminho}`; // a pasta é privada: o site entrega a foto só para quem está logado
       const r = await salvarFoto(url);
       if (r?.erro) throw new Error(r.erro);
       router.refresh();
