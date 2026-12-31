@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import NovidadesWiki from '../components/NovidadesWiki';
-import { loadWiki, pageFolder } from '../lib/wiki';
+import { loadWiki, pageFolders, rotuloPastas } from '../lib/wiki';
 import { ultimaAtualizacao } from '../lib/datas';
 import WikiSearch from '../components/WikiSearch';
 import { getViewer } from '../lib/viewer';
@@ -19,7 +19,7 @@ export default async function Home() {
   const continuar = leituras ? Object.values(leituras).filter((l) => w.bySlug[l.slug] && estadoLeitura(l, w.bySlug[l.slug]) !== 'inteira').sort((a, b) => new Date(b.atualizado_em) - new Date(a.atualizado_em)).slice(0, 4) : [];
   const lidasInteiras = leituras ? w.pages.filter((p) => estadoLeitura(leituras[p.slug], p) === 'inteira').length : 0;
   const recentes = w.pages.map((p) => ({ ...p, quando: ultimaAtualizacao(p) })).sort((a, b) => b.quando.valor - a.quando.valor).slice(0, 8);
-  const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, folder: pageFolder(p, w.conf).split('/').join(' › ') }));
+  const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, folder: rotuloPastas(p, w.conf) }));
   const sec = (title, a, b) => <h2 className="dk-h1" style={{ background: a, borderLeftColor: b, marginTop: 0 }}>{title}</h2>;
 
   return (
@@ -65,7 +65,7 @@ export default async function Home() {
             <div style={{ fontWeight: 600, marginBottom: 8 }}>Na wiki</div>
             <div className="small muted" style={{ lineHeight: 1.8 }}>
               {w.conf.pastas.map((f) => {
-                const n = w.pages.filter((p) => pageFolder(p, w.conf).split('/')[0] === f).length;
+                const n = w.pages.filter((p) => pageFolders(p, w.conf).some((x) => x.split('/')[0] === f)).length;
                 return <div key={f} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{f}</span><span>{n || '—'}</span></div>;
               })}
             </div>

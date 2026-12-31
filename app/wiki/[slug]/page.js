@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { buildTree, pageFolder, lerVersao } from '../../../lib/wiki';
+import { buildTree, pageFolders, lerVersao } from '../../../lib/wiki';
+import { listaPastas } from '../../../lib/pastas';
 import { wikiDoViewer } from '../../../lib/publico';
 import { todasAsPastas } from '../../../lib/pastas';
 import NovidadesWiki from '../../../components/NovidadesWiki';
@@ -42,7 +43,7 @@ export default async function WikiPage({ params, searchParams }) {
   for (const b of blocks) for (const r of b.runs || []) if (r.link) linked.add(r.link);
   const previews = Object.fromEntries([...linked].filter((s) => w.bySlug[s]).map((s) => [s, { name: w.bySlug[s].name, summary: w.bySlug[s].summary }]));
   const citedBy = w.citedBy[page.slug] || [];
-  const folder = pageFolder(page, w.conf);
+  const folders = pageFolders(page, w.conf);
   // datas do site (quando ficou pública / quando a versão pública mudou); páginas antigas usam as do .docx
   const postada = vista ? info.postada : page.publicadaEm ? dataPorExtenso(page.publicadaEm) : info.postada;
   const atualizada = vista ? (info.atualizada || dataCurta(info.enviadoEm)) : page.publicadaEm ? (page.atualizadaEm ? dataPorExtenso(page.atualizadaEm) : '') : info.atualizada;
@@ -71,7 +72,7 @@ export default async function WikiPage({ params, searchParams }) {
               {leitura.desde.mudou.length ? <>Mudou: {leitura.desde.mudou.map((m, i) => <span key={m.id}>{i > 0 && ', '}<a className="wl" href={`#${m.id === '_inicio' ? '' : m.id}`}>{m.titulo}</a>{m.tipo === 'nova' && ' (nova)'}</span>)}. Sua leitura desta página recomeçou.</> : 'O texto das seções não mudou, mas sua leitura recomeçou.'}
             </div>
           )}
-          <div className="small muted">Wiki › {folder.split('/').join(' › ')}</div>
+          <div className="small muted">{folders.map((f) => 'Wiki › ' + f.split('/').join(' › ')).join(' · ')}</div>
           <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{info.title}</h1>
           <div className="small muted" style={{ marginBottom: 16 }}>
             {info.file} · versão {info.versao} {postada && <>· postada em {postada}</>} {atualizada && <>· atualizada em {atualizada}</>}{!vista && <NovidadesWiki slug={page.slug} nome={page.name} notas={page.notas} quando={atualizada} />}
@@ -86,7 +87,7 @@ export default async function WikiPage({ params, searchParams }) {
             <div className="muted" style={{ marginTop: 10 }}>Categorias: {page.categories.join(', ') || '—'}</div>
           </div>
           <Comentarios tipo="wiki" alvo={page.slug} eu={v?.id} equipe={equipe} />
-          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastaAtual={folder} pastaForcada={w.conf.paginas?.[page.name] || ''} nomePagina={page.name} pastas={todasAsPastas(w.conf)} />}
+          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastasAtuais={folders} pastasForcadas={listaPastas(w.conf.paginas?.[page.name])} nomePagina={page.name} pastas={todasAsPastas(w.conf)} />}
         </main>
       </div>
     </div>
