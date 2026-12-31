@@ -24,6 +24,7 @@ import { useFixados } from '../../lib/fixados';
 import { rotulosCargo } from '../../lib/cargos';
 import SeguirSessao from '../SeguirSessao';
 import Avatar from '../Avatar';
+import IconeDispositivo from '../IconeDispositivo';
 import { prepararRecuo, lerRecuoAuto, converterTravessoes, lerTravessaoAuto } from '../../lib/campoTexto';
 import { contem, trechoBusca } from '../../lib/textoBusca';
 import { Marcado } from '../BuscaTextos';
@@ -855,7 +856,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               {!espectadores.length && <p className="small muted">Ninguém por aqui ainda.</p>}
               {espectadores.map((m) => (
                 <Link key={m.id} href={`/membros/${m.id}`} target="_blank" className={`membro ${m.invisivel ? 'invis' : ''}`}>
-                  <span className="dot"><Avatar perfil={m} /></span>
+                  <span className={`dot${m.dispositivo ? ' tem-disp' : ''}`}><Avatar perfil={m} /><IconeDispositivo dispositivo={m.dispositivo} /></span>
                   <span style={{ minWidth: 0 }}>
                     <span className="nome">{fixados.includes(m.id) && '📌 '}{m.nome}{m.id === viewer?.id && <span className="muted small"> (você)</span>}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
                     <span className="sub" style={{ display: 'block' }}>{m.cargo === 'narrador' ? 'Narrador' : ehProt(m.id) ? (m.cargo === 'editor' ? 'Editor · ' : '') + 'Protagonista: ' + cap.protagonistas.filter((p) => p.perfil === m.id).map((p) => p.nome).join(', ') : m.cargo === 'editor' ? rotulosCargo(m).join(' · ') : 'Espectador'}</span>

@@ -871,3 +871,11 @@ body.puxando iframe { pointer-events: none; }
 /* Categorias de uma página */
 .chip-pasta { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--accentBg); font-size: 13px; }
 .chip-pasta button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 6px; font-size: 12px; }
+
+/* On-line no celular ou no computador (no lugar da bolinha) */
+.membro .dot.tem-disp::after, .dot.tem-disp::after { display: none; }
+.disp-ico { position: absolute; right: -4px; bottom: -3px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; background: var(--surf); color: #22c55e; }
+.disp-ico svg { display: block; }
+.disp-celular svg { width: 9px; height: 13px; }
+.disp-computador svg { width: 13px; height: 12px; }
+.membro.invis .disp-ico { color: #9ca3af; }

@@ -2,6 +2,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { clienteNavegador } from '../lib/supabase/browser';
+import { dispositivoAtual } from '../lib/dispositivo';
 
 // Avisa o site de que a pessoa está on-line e onde está (a cada 4 segundos e ao trocar de página).
 function localDe(path) {
@@ -22,7 +23,9 @@ export default function Presenca() {
     if (!sb) return;
     const enviar = async () => {
       if (document.visibilityState === 'hidden') return;
-      const { error } = await sb.rpc('marcar_presenca', { p_local: localDe(path) });
+      let { error } = await sb.rpc('marcar_presenca', { p_local: localDe(path), p_dispositivo: dispositivoAtual() });
+      // antes de rodar o online-dispositivo.sql, a função ainda não conhece o aparelho
+      if (error && /p_dispositivo|function/i.test(error.message)) ({ error } = await sb.rpc('marcar_presenca', { p_local: localDe(path) }));
       if (error) console.error('presença:', error.message);
       else window.dispatchEvent(new Event('dk-presenca'));
     };
@@ -30,7 +33,7 @@ export default function Presenca() {
     const t = setInterval(enviar, 4000); // a lista de on-line tira quem ficou 10 s sem sinal
     const vis = () => { if (document.visibilityState === 'hidden') fechou(); else enviar(); };
     document.addEventListener('visibilitychange', vis);
-    const fechou = () => { try { fetch('/api/offline', { method: 'POST', keepalive: true }); } catch {} };
+    const fechou = () => { try { fetch('/api/offline', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dispositivo: dispositivoAtual() }) }); } catch {} };
     window.addEventListener('pagehide', fechou);
     return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', fechou); };
   }, [path]);

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
+import IconeDispositivo from './IconeDispositivo';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { useFora, marcarNavegacao } from '../lib/useFora';
 import { useFixados, alternarFixado, comFixadosPrimeiro } from '../lib/fixados';
@@ -86,7 +87,7 @@ export default function MembrosPanel({ onClose, dentro = [], narrador = false, e
   const item = (m, extra, apagado) => (
     <Link key={m.id} href={`/membros/${m.id}`} className={`membro ${m.invisivel ? 'invis' : ''} ${apagado ? 'apagado' : ''}`}
       onMouseEnter={(e) => mostrar(m, e, extra)} onMouseLeave={() => setFicha(null)} onFocus={(e) => mostrar(m, e, extra)} onBlur={() => setFicha(null)}>
-      <span className={apagado ? '' : 'dot'}><Avatar perfil={m} /></span>
+      <span className={apagado ? '' : `dot${m.dispositivo ? ' tem-disp' : ''}`}><Avatar perfil={m} />{!apagado && <IconeDispositivo dispositivo={m.dispositivo} />}</span>
       <span style={{ minWidth: 0 }}>
         <span className="nome">{fixados.includes(m.id) && <span title="Fixado" aria-label="fixado">📌 </span>}{m.nome}{m.invisivel && <span className="tag rascunho">invisível</span>}</span>
         {extra}
