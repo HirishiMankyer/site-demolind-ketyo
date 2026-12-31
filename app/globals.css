@@ -852,3 +852,18 @@ body.puxando iframe { pointer-events: none; }
 .reacao-painel button:hover { background: var(--surf2); transform: scale(1.15); }
 .forum-form { gap: 10px; }
 @media (max-width: 600px) { .forum-numeros { display: none; } .forum-filtros input[type=search] { width: 100% !important; order: 9; } }
+
+/* Envio de vários .docx */
+.zona-envio { display: grid; gap: 4px; padding: 18px; border: 2px dashed var(--border); border-radius: 10px; text-align: center; cursor: pointer; }
+.zona-envio:hover, .zona-envio.ativa { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.lista-envio { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 360px; overflow: auto; }
+.lista-envio li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.lista-envio .envio-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lista-envio .envio-erro { border-color: #d9534f; }
+.lista-envio .envio-ok { border-color: #3c9d5d; }
+.lista-envio li > button { justify-self: end; width: auto; }
+@media (max-width: 600px) {
+  .lista-envio li { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .lista-envio li > button { grid-column: 3; grid-row: 1; }
+  .lista-envio li > .small { grid-column: 2 / -1; grid-row: 2; }
+}
