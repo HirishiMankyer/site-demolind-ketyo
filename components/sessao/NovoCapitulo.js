@@ -19,7 +19,7 @@ export default function NovoCapitulo({ proximos, jogadores, agenda }) {
         <label style={{ flex: '0 1 190px' }}>Ausência máxima (min)<input className="input" type="number" min={0} max={1440} name="ausencia" defaultValue={agenda?.ausencia_min ?? 30} title="0 = sem limite de ausência" /><span className="small muted">0 = sem limite</span></label>
       </div>
       <EscolhaProtagonistas jogadores={jogadores} rpg={rpg} marcados={agenda?.protagonistas || []} />
-      <p className="small muted" style={{ margin: 0 }}>Número sugerido: o próximo livre do RPG (no Gaiden, o próximo do personagem). No Gaiden aparecem os protagonistas de todos os RPGs. Só os protagonistas escolhidos enviam A.P.; os demais assistem e comentam no SC.</p>
+      <p className="small muted" style={{ margin: 0 }}>Número sugerido: o próximo livre do RPG (no Gaiden, o próximo do personagem). No Gaiden aparecem os protagonistas de todos os RPGs, e dá para abrir sem nenhum (só você narrando). Só os protagonistas escolhidos enviam A.P.; os demais assistem e comentam no SC.</p>
     </FormAcao>
   );
 }

@@ -1,3 +1,4 @@
+import { FEITO, DICA_FEITO, feitoDe } from '../../../lib/feito';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import WikiReader from '../../../components/WikiReader';
@@ -52,6 +53,7 @@ export default async function CapituloBiblioteca({ params }) {
       <div className="small muted"><Link href="/biblioteca">Biblioteca</Link> › {rotuloRpg(cap)}</div>
       <h1 style={{ margin: '6px 0 4px', fontSize: 28 }}>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</h1>
       <div className="small muted" style={{ marginBottom: 14 }}>
+        <span className={`tag feito-${feitoDe(cap)}`} title={DICA_FEITO[feitoDe(cap)]} style={{ marginLeft: 0 }}>{FEITO[feitoDe(cap)]}</span>{' '}
         {conteudo.fonte === 'docx' ? `${conteudo.versao.nome_arquivo} · versão ${conteudo.versao.numero}` : 'Registro da sessão, tal como aconteceu'}
         {cap.tipo === 'sessao' && cap.protagonistas?.length > 0 && <> · Protagonistas: {cap.protagonistas.map((p) => p.nome).join(', ')}</>}
         {cap.tipo === 'sessao' && <> · <Link className="wl" href={`/sessoes/${cap.id}`}>abrir a sessão</Link></>}
@@ -77,7 +79,7 @@ export default async function CapituloBiblioteca({ params }) {
           <b>Narrador: dados do capítulo</b>
           <EditarCapitulo cap={cap} proximos={await proximosNumeros()} protagonistas={await nomesProtagonistas()} />
           <b>Narrador: versões deste capítulo</b>
-          <EnviarCapitulo modo="revisao" capitulo={cap.id} rpgCap={cap.rpg} numeroCap={cap.numero} />
+          <EnviarCapitulo modo="revisao" capitulo={cap.id} rpgCap={cap.rpg} numeroCap={cap.numero} feitoCap={feitoDe(cap)} />
           {versoes?.length > 0 && <Versoes capitulo={cap.id} versoes={versoes} atual={cap.versao_atual} nomes={nomes} />}
         </section>
       )}

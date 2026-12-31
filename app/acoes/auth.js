@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { clienteServidor } from '../../lib/supabase/server';
+import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 
 const erroPt = (msg = '') => {
   const m = msg.toLowerCase();
@@ -22,11 +22,26 @@ async function origem() {
   return `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}`;
 }
 
+// Aceita o e-mail ou o nome da conta. O e-mail de um nome é buscado só aqui no servidor (nunca vai para o navegador).
+async function emailDe(identificador) {
+  const x = String(identificador || '').trim();
+  if (x.includes('@')) return x;
+  if (x.length < 2 || x.length > 40) return null;
+  const admin = clienteAdmin();
+  if (!admin) return null;
+  const { data: p } = await admin.from('perfis').select('id').ilike('nome', x.replace(/[%_\\]/g, '\\$&')).limit(2);
+  if (p?.length !== 1) return null;
+  const { data } = await admin.auth.admin.getUserById(p[0].id);
+  return data?.user?.email || null;
+}
+
 export async function entrar(_, form) {
   const sb = await clienteServidor();
   if (!sb) return { erro: 'O login ainda não foi configurado no site.' };
-  const { data, error } = await sb.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('senha')), options: robo(form) });
-  if (error) return { erro: erroRobo(error.message) || erroPt(error.message) };
+  const email = await emailDe(form.get('email'));
+  if (!email) return { erro: 'Nome da conta, e-mail ou senha incorretos.' };
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: String(form.get('senha')), options: robo(form) });
+  if (error) return { erro: erroRobo(error.message) || (/invalid login/i.test(error.message) ? 'Nome da conta, e-mail ou senha incorretos.' : erroPt(error.message)) };
   if (!data.session) return { erro: 'O Supabase não devolveu a sessão. Confira se "Confirm email" está desligado.' };
   const para = String(form.get('para') || '/');
   redirect(para.startsWith('/') && !para.startsWith('//') ? para : '/');
@@ -68,7 +83,10 @@ export async function sair() {
 export async function esqueciSenha(_, form) {
   const sb = await clienteServidor();
   if (!sb) return { erro: 'O login ainda não foi configurado no site.' };
-  const { error } = await sb.auth.resetPasswordForEmail(String(form.get('email')).trim(), {
+  const email = await emailDe(form.get('email'));
+  // mesmo sem achar a conta, a resposta é a mesma (não revela quem tem conta)
+  if (!email) return { ok: 'Se existir uma conta com esse nome ou e-mail, o link chega no e-mail dela em alguns minutos. Olhe também a caixa de spam.' };
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
     redirectTo: `${await origem()}/auth/callback?next=/redefinir-senha`, ...robo(form)
   });
   if (error) return { erro: erroRobo(error.message) || erroPt(error.message) };

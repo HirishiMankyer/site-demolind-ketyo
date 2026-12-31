@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import FormAcao from '../FormAcao';
 import EscolhaRpg from '../EscolhaRpg';
 import EscolhaPresentes from './EscolhaPresentes';
+import EscolhaFeito from './EscolhaFeito';
+import { feitoDe } from '../../lib/feito';
 import { editarCapitulo, excluirCapitulo } from '../../app/acoes/biblioteca';
 
 // Narrador: corrigir RPG, personagem do Gaiden, número, título e protagonistas presentes; excluir o capítulo.
@@ -23,6 +25,7 @@ export default function EditarCapitulo({ cap, proximos, protagonistas = [] }) {
           <EscolhaRpg {...{ proximos, rpg, setRpg, gaiden, setGaiden, numero, setNumero }} />
           <label style={{ flex: '1 1 220px' }}>Título<input className="input" name="titulo" defaultValue={cap.titulo} maxLength={160} /></label>
         </div>
+        <EscolhaFeito padrao={feitoDe(cap)} />
         <EscolhaPresentes todos={protagonistas} rpg={rpg} marcados={cap.presentes || []} />
         <p className="small muted" style={{ margin: 0 }}>Ao trocar o RPG, o número sugerido muda para o próximo livre; confira antes de salvar.</p>
       </FormAcao>

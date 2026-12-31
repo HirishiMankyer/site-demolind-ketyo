@@ -1,4 +1,5 @@
 'use client';
+import { FEITO, DICA_FEITO, feitoDe } from '../../lib/feito';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import SituacaoCapitulo from './SituacaoCapitulo';
@@ -43,7 +44,7 @@ export default function ListaBiblioteca({ grupos }) {
           <div className="list">
             {g.lista.map((c) => (
               <Link key={c.id} href={`/biblioteca/${c.id}`} className="item-cap">
-                <span><b>Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''}
+                <span><b>Capítulo {c.numero}</b>{c.titulo ? ` · ${c.titulo}` : ''} <span className={`tag feito-${feitoDe(c)}`} title={DICA_FEITO[feitoDe(c)]}>{FEITO[feitoDe(c)]}</span>
                   {presentesDe(c).length > 0 && <span className="small muted" style={{ display: 'block' }}>Protagonistas: {presentesDe(c).join(', ')}</span>}
                 </span>
                 <SituacaoCapitulo c={c} />
