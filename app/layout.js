@@ -1,4 +1,12 @@
 import './globals.css';
+// fontes servidas pelo próprio site (sem pedir nada ao Google)
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/noto-serif/400.css';
+import '@fontsource/noto-serif/700.css';
+import '@fontsource/noto-serif/400-italic.css';
 import Topbar from '../components/Topbar';
 import Presenca from '../components/Presenca';
 import RegistrarSW from '../components/RegistrarSW';
@@ -36,8 +44,6 @@ export default async function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <meta name="theme-color" content="#3c3489" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" />
       </head>
       <body>
         {b ? <TelaBloqueio b={b} nome={v.perfil.nome} /> : <>

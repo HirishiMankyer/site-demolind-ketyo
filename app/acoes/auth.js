@@ -5,6 +5,7 @@ import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { emailInterno, semEmail, gerarCodigosPessoais, contaPor, conferirRobo, hashCodigo, limparCodigo } from '../../lib/guard';
 import { alertarSeguranca } from '../../lib/alertas';
 import { registrarEvento } from '../../lib/eventosConta';
+import { destinoSeguro } from '../../lib/destino';
 
 const erroPt = (msg = '') => {
   const m = msg.toLowerCase();
@@ -47,8 +48,7 @@ export async function entrar(_, form) {
   if (error) return { erro: erroRobo(error.message) || (/invalid login/i.test(error.message) ? 'Nome da conta, e-mail ou senha incorretos.' : erroPt(error.message)) };
   if (!data.session) return { erro: 'O Supabase não devolveu a sessão. Confira se "Confirm email" está desligado.' };
   await registrarEvento(sb, 'entrou');
-  const para = String(form.get('para') || '/');
-  redirect(para.startsWith('/') && !para.startsWith('//') ? para : '/');
+  redirect(destinoSeguro(form.get('para')));
 }
 
 export async function cadastrar(_, form) {

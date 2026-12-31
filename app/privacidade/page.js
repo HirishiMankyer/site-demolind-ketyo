@@ -19,6 +19,7 @@ export default function Privacidade() {
           <li><b>Preferências:</b> avisos, sons, cores e tema.</li>
         </ul>
         <p>O site não pede nem guarda localização, telefone ou documentos. Os serviços que hospedam o site (Supabase e Vercel) registram o endereço de internet (IP) de cada acesso nos registros de segurança deles por alguns dias, para barrar ataques.</p>
+        <p>As fontes de letra são servidas pelo próprio site, sem pedir nada ao Google. No cadastro e no login, quando o anti-robô está ligado, a página carrega o Turnstile da Cloudflare, que recebe o endereço de internet (IP) e dados do navegador só para conferir se é uma pessoa de verdade.</p>
 
         <h2>Quem vê</h2>
         <ul>
