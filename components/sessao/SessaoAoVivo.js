@@ -35,6 +35,7 @@ import BotaoFim from '../BotaoFim';
 import { useSessoesNaoLidas, rotuloCanal } from '../../lib/sessoesNaoLidas';
 import { IconeImagens, FaixaAnexos, BotaoCopiar, MAX_IMAGENS } from './ImagensMensagem';
 import { marcarLidasDoLink } from '../../app/acoes/avisos';
+import { textoRetorno } from '../../lib/retorno';
 
 const TZ = 'America/Sao_Paulo';
 const hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
@@ -305,7 +306,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   if (!viewer) motivo = 'Entre na sua conta para comentar no SC.';
   else if (encerrado) motivo = 'Capítulo encerrado.';
   else if (objecao) motivo = 'Objeção em andamento: a cena volta depois da Conclusão.';
-  else if (cap.estado === 'pausado') motivo = 'Sessão pausada. O SP, o SC e as mensagens privadas continuam liberados.';
+  else if (cap.estado === 'pausado') motivo = `Sessão pausada. ${textoRetorno(cap)} O SP, o SC e as mensagens privadas continuam liberados.`;
   else if (souNarrador) { podeCena = cap.turno === 'narrador'; if (!podeCena) motivo = grupo ? 'Vez dos jogadores. Espere o "--".' : 'Vez do jogador. Espere o "-".'; }
   else if (souJogador) { podeCena = cap.turno === 'jogadores'; if (!podeCena) motivo = 'Vez do Narrador. Espere o "-".'; }
   else motivo = 'Você está assistindo. Comente no SC.';
@@ -487,7 +488,17 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     return { total: vale.length, narrador: vale.filter((m) => m.tipo === 'an').length, prot: nomes.map((n) => ({ nome: n, n: porProt[n] || 0, presente: !cap.presentes || cap.presentes.includes(n) })) };
   }, [msgs, cap.protagonistas, cap.presentes]); // eslint-disable-line
   const abrirWiki = (slug) => { setPagina(slug); setLado('wiki'); setDirFechada(false); setAba('lado'); };
-  const pausarOuEncerrar = (qual) => { if (citadasPendentes.length) setPainel(qual === 'encerrar' ? 'encerrar' : 'pausar'); else if (qual === 'encerrar') setPainel('encerrar'); else rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); };
+  const pausarOuEncerrar = (qual) => setPainel(qual === 'encerrar' ? 'encerrar' : 'pausar');
+  // pausar com a data de volta (ou, já pausada, mudar a data); vazio = indeterminada
+  const [volta, setVolta] = useState({ dia: '', hora: '' });
+  useEffect(() => { if (painel === 'pausar') setVolta({ dia: cap.retorno_dia || '', hora: (cap.retorno_hora || '').slice(0, 5) }); }, [painel]); // eslint-disable-line
+  const hojeSP = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const pausarCom = async () => {
+    const { error } = await sb.rpc('pausar_sessao', { p_capitulo: cap.id, p_dia: volta.dia || null, p_hora: volta.dia && volta.hora ? volta.hora : null });
+    if (error && /pausar_sessao/.test(error.message)) { if (cap.estado !== 'pausado') await rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); setErro('A data de volta precisa do sessoes-pausa.sql no Supabase. A sessão foi pausada sem data.'); }
+    else if (error) { setErro(error.message); return; }
+    setPainel(null); buscar();
+  };
 
   // ---------- chats ----------
   const msgsChat = msgs.filter((m) => m.canal === chat && mostrar(m) && (chat !== 'privada' || !souNarrador || m.conversa_com === conversa) && (chat !== 'objecao' || m.objecao === cap.objecao_ativa));
@@ -620,7 +631,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       <main className={`sessao-centro ${aba === 'cena' ? 'mostrar' : ''}`}>
         {semCab && (
           <div className="sessao-cab-mini">
-            <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+            <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>{cap.estado === 'pausado' && !encerrado && <span className="small muted volta-tag"> {textoRetorno(cap, true)}</span>}
             <span className="small muted" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rotuloRpg(cap)} · Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</span>
             <Contador itens={daSessao} />
             <span className="com-contador">
@@ -646,7 +657,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
               </span></div>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }} ref={botoesCab}>
-            <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>
+            <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>{cap.estado === 'pausado' && !encerrado && <span className="small muted volta-tag"> {textoRetorno(cap, true)}</span>}
             {viewer && !souNarrador && !souJogador && seguindo !== null && !encerrado && <SeguirSessao key={String(seguindo)} capitulo={cap.id} inicial={seguindo} />}
             {souEquipe && <Exportar capitulo={cap.id} />}
             <button className="btn" aria-pressed={painel === 'busca'} title="Buscar um texto nesta sessão" onClick={() => setPainel(painel === 'busca' ? null : 'busca')}>🔍 Buscar</button>
@@ -659,6 +670,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souNarrador && !encerrado && (
               <>
                 <button className="btn" onClick={() => (cap.estado === 'pausado' ? rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: false }) : pausarOuEncerrar('pausar'))}>{cap.estado === 'pausado' ? 'Retomar' : 'Pausar'}</button>
+                {cap.estado === 'pausado' && <button className="btn" aria-pressed={painel === 'pausar'} onClick={() => setPainel(painel === 'pausar' ? null : 'pausar')}>📅 Data de volta</button>}
                 <button className="btn" aria-pressed={!!cap.dados_liberados} title={cap.dados_liberados ? 'Os protagonistas podem rolar dados. Clique para bloquear.' : 'Só você rola dados. Clique para liberar aos protagonistas.'} onClick={() => rpc('liberar_dados', { p_capitulo: cap.id, p_liberar: !cap.dados_liberados })}>🎲 {cap.dados_liberados ? 'Dados liberados' : 'Liberar dados'}</button>
                 <button className="btn" onClick={() => setPainel(painel === 'protagonistas' ? null : 'protagonistas')}>Protagonistas</button>
                 <button className="btn" aria-pressed={painel === 'ausencia'} title="Tempo máximo de ausência dos jogadores" onClick={() => setPainel(painel === 'ausencia' ? null : 'ausencia')}>⏱ {cap.ausencia_min > 0 ? `${cap.ausencia_min} min` : 'Sem limite'}</button>
@@ -675,13 +687,32 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
           </div>
         ))}
         <div ref={painelRef}>
-        {(painel === 'pausar' || (painel === 'encerrar' && citadasPendentes.length > 0)) && (
+        {painel === 'pausar' && (
+          <div className="card painel-sessao">
+            <b>{cap.estado === 'pausado' ? 'Mudar a data de volta' : 'Pausar a sessão'}</b>
+            <p className="small" style={{ margin: '6px 0 8px' }}>Se já sabe quando a sessão volta, escolha o dia (e a hora, se quiser). Deixe vazio para "data de retorno indeterminada". Todos recebem o aviso, e no dia da volta chega um lembrete.</p>
+            <div className="row" style={{ gap: 8 }}>
+              <label className="small">Dia <input className="input" type="date" min={hojeSP} value={volta.dia} onChange={(e) => setVolta((v) => ({ ...v, dia: e.target.value }))} style={{ width: 'auto' }} /></label>
+              <label className="small">Hora <input className="input" type="time" value={volta.hora} disabled={!volta.dia} onChange={(e) => setVolta((v) => ({ ...v, hora: e.target.value }))} style={{ width: 'auto' }} /></label>
+              {(volta.dia || volta.hora) && <button className="link-btn" onClick={() => setVolta({ dia: '', hora: '' })}>Limpar (indeterminada)</button>}
+            </div>
+            <p className="small muted" style={{ margin: '6px 0 0' }}>{textoRetorno({ retorno_dia: volta.dia || null, retorno_hora: volta.dia && volta.hora ? volta.hora : null })}</p>
+            {citadasPendentes.length > 0 && cap.estado !== 'pausado' && <>
+              <p className="small" style={{ margin: '10px 0 6px' }}><b>Wikis ocultas citadas nesta sessão.</b> Quer publicar alguma antes de pausar?</p>
+              <div style={{ display: 'grid', gap: 6 }}>{citadasPendentes.map((s) => <div key={s} className="row"><span style={{ flex: 1 }}>{nomesPagina[s] || s}</span><button className="btn primary" onClick={() => publicarOculta(s)}>Publicar agora</button></div>)}</div>
+            </>}
+            <div className="row" style={{ marginTop: 10 }}>
+              <button className="btn primary" onClick={pausarCom}>{cap.estado === 'pausado' ? 'Salvar a data' : 'Pausar'}</button>
+              <button className="btn" onClick={() => setPainel(null)}>Voltar</button>
+            </div>
+          </div>
+        )}
+        {painel === 'encerrar' && citadasPendentes.length > 0 && (
           <div className="card painel-sessao">
             <b>Wikis ocultas citadas nesta sessão</b>
             <p className="small" style={{ margin: '6px 0 8px' }}>Elas foram citadas num A.N. e continuam ocultas. Quer publicar alguma antes de {painel === 'pausar' ? 'pausar' : 'encerrar'}?</p>
             <div style={{ display: 'grid', gap: 6 }}>{citadasPendentes.map((s) => <div key={s} className="row"><span style={{ flex: 1 }}>{nomesPagina[s] || s}</span><button className="btn primary" onClick={() => publicarOculta(s)}>Publicar agora</button></div>)}</div>
             <div className="row" style={{ marginTop: 10 }}>
-              {painel === 'pausar' && <button className="btn" onClick={async () => { await rpc('pausar_capitulo', { p_capitulo: cap.id, p_pausar: true }); setPainel(null); }}>Pausar sem publicar</button>}
               <button className="btn" onClick={() => setPainel(null)}>Voltar</button>
             </div>
           </div>

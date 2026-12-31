@@ -1,3 +1,4 @@
+import { textoRetorno } from '../lib/retorno';
 import Link from 'next/link';
 import { EditarSessao } from './AgendaForm';
 import SeguirSessao from './SeguirSessao';
@@ -21,6 +22,7 @@ export default function ListaSessoes({ lista, narrador, vazio, proximos, jogador
               <div style={{ fontWeight: 600 }}>
                 {href ? <Link href={href} className={vivo ? (cap.estado === 'pausado' ? 'cap-pausado' : 'cap-vivo') : ''}>{s.titulo}</Link> : s.titulo}{' '}
                 {vivo && <span className={`tag ${cap.estado === 'pausado' ? 'tag-pausado' : 'tag-vivo'}`}>{cap.estado === 'pausado' ? 'pausada' : 'acontecendo'}</span>}
+                {vivo && cap.estado === 'pausado' && <span className="small muted"> {textoRetorno(cap, true)}</span>}
                 {cap?.estado === 'encerrado' && <span className="tag">encerrada</span>}
                 {!cap && agora && proximos && <span className="tag cargo">na hora</span>}
                 {vivo && <ContadorCapitulo capitulo={cap.id} />}
