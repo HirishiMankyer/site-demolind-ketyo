@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { rotuloCargo } from '../../../lib/cargos';
 import BotaoDenunciar from '../../../components/BotaoDenunciar';
 import { notFound } from 'next/navigation';
-import Avatar from '../../../components/Avatar';
+import FotoAmpliavel from '../../../components/FotoAmpliavel';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { CARGOS, tempoDesde, getViewer, ehEquipe } from '../../../lib/viewer';
 import { COLUNAS_PUBLICAS } from '../../../lib/perfis';
@@ -23,7 +23,7 @@ export default async function PerfilMembro({ params }) {
     <div className="wrap" style={{ maxWidth: 760 }}>
       <div className="card">
         <div className="row" style={{ gap: 18, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-          <Avatar perfil={m} grande />
+          <FotoAmpliavel perfil={m} />
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: 26, margin: '4px 0 6px' }}>{m.nome}</h1>
             <div className="row small"><span className="tag cargo" style={{ marginLeft: 0 }}>{rotuloCargo(m)}</span><span className="muted">membro desde {desde}</span>{v && v.id !== m.id && <BotaoDenunciar tipo="perfil" alvo={m.id} rotulo="🚩 Denunciar perfil" />}</div>

@@ -6,6 +6,10 @@
 -- Rode um bloco de cada vez (selecione o bloco e clique em Run).
 -- =====================================================================
 
+-- TRAVA: se alguém clicar em Run com o arquivo inteiro, para aqui e nada muda.
+-- Para usar, SELECIONE só o bloco que quer (com o mouse) e aí clique em Run.
+do $$ begin raise exception 'PARE: este arquivo é só para emergência. Selecione UM bloco por vez e rode só a seleção.'; end $$;
+
 -- 1) Ver quem é o Narrador hoje e qual e-mail está na conta
 select p.id, p.nome, u.email, u.last_sign_in_at
 from public.perfis p join auth.users u on u.id = p.id
@@ -17,8 +21,13 @@ delete from auth.sessions where user_id in (select id from public.perfis where c
 
 -- 3) Pôr de volta o SEU e-mail na conta do Narrador (se quem invadiu trocou o e-mail).
 --    Depois, no site, use "Esqueci a senha" com este e-mail para criar uma senha nova.
-update auth.users set email = lower('<<<seu-email@gmail.com>>>'), email_confirmed_at = now()
-where id in (select id from public.perfis where cargo = 'narrador');
+do $$
+declare novo text := '<<<seu-email@gmail.com>>>';   -- troque só aqui
+begin
+  if novo like '%<<<%' or novo not like '%@%' then raise exception 'Troque o e-mail de exemplo pelo seu antes de rodar.'; end if;
+  update auth.users set email = lower(btrim(novo)), email_confirmed_at = now()
+  where id in (select id from public.perfis where cargo = 'narrador');
+end $$;
 
 -- 4) (Só se a conta antiga não tiver mais salvação) Passar o cargo de Narrador para OUTRA conta sua.
 --    Crie antes uma conta nova no site e confira o e-mail dela aqui.

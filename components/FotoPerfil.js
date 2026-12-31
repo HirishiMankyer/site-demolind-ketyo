@@ -5,12 +5,12 @@ import Avatar from './Avatar';
 import { clienteNavegador } from '../lib/supabase/browser';
 import { salvarFoto } from '../app/acoes/conta';
 
-// Reduz a foto para 400x400 (recorte central) antes de enviar.
+// Reduz a foto para 800x800 (recorte central) antes de enviar — grande o bastante para ver ampliada no perfil.
 async function reduzir(file) {
   const img = await createImageBitmap(file);
   const lado = Math.min(img.width, img.height);
-  const c = document.createElement('canvas'); c.width = c.height = 400;
-  c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 400, 400);
+  const c = document.createElement('canvas'); c.width = c.height = Math.min(800, lado);
+  c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, c.width, c.height);
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
 }
 

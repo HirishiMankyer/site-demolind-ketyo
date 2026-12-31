@@ -5,7 +5,7 @@ import { getViewer, ehNarrador } from '../../lib/viewer';
 import { conferirDocx } from '../../lib/wiki';
 
 // Depois que o navegador envia o .docx, confere o arquivo e registra no capítulo.
-export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, rpg, numero, titulo, gaiden, presentes }) {
+export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, rpg, numero, titulo, gaiden, presentes, feito }) {
   try {
     const v = await getViewer();
     if (!ehNarrador(v)) return { erro: 'Só o Narrador envia capítulos.' };
@@ -20,11 +20,13 @@ export async function registrarCapitulo({ modo, caminho, nomeArquivo, capitulo, 
       const { data, error } = await sb.rpc('publicar_narracao', { p_rpg: rpg, p_numero: Number(numero), p_titulo: String(titulo || '').trim(), p_arquivo: caminho, p_nome_arquivo: nomeArquivo, p_gaiden: gaiden || null });
       if (error) { await admin.storage.from('capitulos').remove([caminho]); return { erro: error.message }; }
       if (presentes?.length) await sb.rpc('definir_presentes', { p_capitulo: data, p_nomes: presentes.map(String) });
+      if (feito) await sb.rpc('definir_feito_como', { p_capitulo: data, p_valor: feito });
       revalidatePath('/biblioteca'); revalidatePath('/sessoes');
       return { ok: true, id: data };
     }
     const { data, error } = await sb.rpc('registrar_revisao', { p_capitulo: Number(capitulo), p_arquivo: caminho, p_nome_arquivo: nomeArquivo });
     if (error) return { erro: error.message };
+    if (feito) await sb.rpc('definir_feito_como', { p_capitulo: Number(capitulo), p_valor: feito });
     revalidatePath(`/biblioteca/${capitulo}`); revalidatePath('/biblioteca');
     return { ok: true, numero: data };
   } catch (e) { return { erro: e.message }; }
@@ -50,6 +52,8 @@ export async function editarCapitulo(_, form) {
     p_numero: Number(form.get('numero')), p_titulo: String(form.get('titulo') || '').trim()
   });
   if (error) return { erro: error.message };
+  const feito = String(form.get('feito_como') || '');
+  if (feito) { const { error: ef } = await sb.rpc('definir_feito_como', { p_capitulo: id, p_valor: feito }); if (ef && !/definir_feito_como/.test(ef.message)) return { erro: ef.message }; }
   const { error: e2 } = await sb.rpc('definir_presentes', { p_capitulo: id, p_nomes: form.getAll('presentes').map(String) });
   if (e2) return { erro: /definir_presentes/.test(e2.message) ? 'Dados salvos, mas falta rodar o presentes.sql para salvar os protagonistas presentes.' : e2.message };
   revalidatePath(`/biblioteca/${id}`); revalidatePath('/biblioteca'); revalidatePath('/sessoes');
