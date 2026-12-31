@@ -32,7 +32,7 @@ export default async function Home() {
         <p style={{ margin: 0, maxWidth: 640, lineHeight: 1.6, opacity: 0.92 }}>A enciclopédia do universo de Demolind Ketyo. Wiki, sessões ao vivo, a Biblioteca com todos os capítulos, notícias e extras.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
           <Link href="/wiki" style={{ padding: '11px 18px', borderRadius: 10, background: '#fff', color: '#26215c', fontWeight: 600 }}>Wiki</Link>
-          {[['/biblioteca', 'Biblioteca'], ['/noticias', 'Notícias'], ['/extras', 'Extras']].map(([h, t]) => (
+          {[['/biblioteca', 'Biblioteca'], ['/noticias', 'Notícias'], ['/extras', 'Extras'], ['/regras', '📜 Regras']].map(([h, t]) => (
             <Link key={h} href={h} style={{ padding: '11px 18px', borderRadius: 10, border: '1px solid rgba(255,255,255,.5)', fontWeight: 600 }}>{t}</Link>
           ))}
         </div>

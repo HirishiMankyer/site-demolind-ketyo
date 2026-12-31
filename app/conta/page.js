@@ -19,11 +19,15 @@ export default async function Conta({ searchParams }) {
   if (!v) redirect('/entrar?para=/conta');
   const sp = await searchParams;
   const sb = await clienteServidor();
-  const [{ data: pres }, { data: avisos }, { data: nCodigos }] = await Promise.all([
+  const [{ data: pres }, { data: avisos }, { data: nCodigos }, { data: meusAvisos }] = await Promise.all([
     sb.from('presenca').select('*').eq('id', v.id).single(),
     sb.from('nomes_alterados').select('nome_anterior, nome_novo, em').eq('perfil', v.id).eq('visto', false).order('em', { ascending: false }),
-    sb.rpc('meus_codigos_guard')
+    sb.rpc('meus_codigos_guard'),
+    sb.from('avisos_membro').select('id, quantidade, motivo, estado, analisado_em, valido_ate').eq('perfil', v.id).order('analisado_em', { ascending: false }).limit(30)
   ]);
+  const quandoAviso = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '');
+  const avisosAtivos = (meusAvisos || []).filter((a) => a.estado === 'valido' && new Date(a.valido_ate) > new Date());
+  const nAtivos = avisosAtivos.reduce((s, a) => s + a.quantidade, 0);
   const temEmail = !semEmail(v.email);
   const p = v.perfil;
   return (
@@ -106,6 +110,21 @@ export default async function Conta({ searchParams }) {
           <label>Confirme com a sua senha<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
           <p className="small muted" style={{ margin: 0 }}>Os códigos são criados pelo site, sorteados na hora: ninguém escolhe nem digita o código, nem você. {nCodigos > 0 ? 'Gerar de novo troca os códigos: os antigos que você não usou deixam de valer.' : ''}</p>
         </FormAcao>
+      </section>
+
+      <section id="avisos" className="card" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>⚠ Avisos</h2>
+        <p className="small" style={{ marginTop: 0 }}>{nAtivos ? <>Você tem <b>{nAtivos} de 3</b> Avisos ativos. Cada Aviso vale 30 dias; com 3 ativos, a conta é suspensa ou banida.</> : 'Você não tem nenhum Aviso ativo. 👍'} <Link className="wl" href="/regras">Ler as regras</Link></p>
+        {(meusAvisos || []).length > 0 && (
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            {meusAvisos.map((a) => (
+              <li key={a.id} style={{ opacity: a.estado === 'valido' && new Date(a.valido_ate) > new Date() ? 1 : 0.6 }}>
+                {a.quantidade} {a.quantidade === 1 ? 'Aviso' : 'Avisos'} em {quandoAviso(a.analisado_em)}: {a.motivo || 'infração das regras'}
+                {a.estado === 'anulado' ? ' · retirado pela moderação' : new Date(a.valido_ate) > new Date() ? ` · vale até ${quandoAviso(a.valido_ate)}` : ' · já expirou'}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>

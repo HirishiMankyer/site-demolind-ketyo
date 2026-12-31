@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { barradoPeloFiltro } from '../lib/filtro';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clienteNavegador } from '../lib/supabase/browser';
 import Avatar from './Avatar';
@@ -55,6 +56,10 @@ export default function Comentarios({ tipo, alvo, eu, equipe }) {
     if (lista && location.hash.startsWith('#comentario-')) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'center' });
   }, [lista]);
   const rpc = async (f, args) => {
+    if (['comentar', 'editar_comentario'].includes(f)) {
+      const barrado = await barradoPeloFiltro(sb, 'Comentários', args.p_texto);
+      if (barrado) { setErro(barrado); return false; }
+    }
     const { error } = await sb.rpc(f, args);
     if (error) { setErro(error.message); return false; }
     setErro(''); await carregar(); return true;

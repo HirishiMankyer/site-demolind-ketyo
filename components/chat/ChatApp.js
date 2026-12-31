@@ -7,6 +7,7 @@ import { useFora } from '../../lib/useFora';
 import { rotulosCargo } from '../../lib/cargos';
 import { trechos, paragrafos } from '../../lib/fmt';
 import { aceitarRegras, salvarAvisosChat } from '../../app/acoes/avisos';
+import { barradoPeloFiltro } from '../../lib/filtro';
 import Avatar from '../Avatar';
 import ImagemChat from '../ImagemChat';
 import Compositor from '../sessao/Compositor';
@@ -244,6 +245,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const enviar = async (imagem = null) => {
     setErro('');
     const ments = citados.filter((id) => id !== 'todos' && texto.includes('@' + (membros[id]?.nome || '\u0000')));
+    const barrado = await barradoPeloFiltro(sb, alvo.conversa ? 'Chat (conversa privada)' : 'Chat', texto);
+    if (barrado) { setErro(barrado); return; }
     const { error } = await sb.rpc('enviar_chat', { p_sala: alvo.conversa ? 'privado' : alvo.sala, p_texto: prepararRecuo(texto, false), p_imagem: imagem, p_conversa: alvo.conversa || null, p_mencoes: ments, p_todos: citados.includes('todos') && texto.includes('@todos'), p_resposta: respondendo?.id || null });
     if (error) {
       setErro(error.message); if (/regras/.test(error.message)) setRegrasOk(false);
@@ -273,6 +276,8 @@ export default function ChatApp({ salas, eu, equipe, narrador, membros, regras, 
   const salvarEdicao = async () => {
     const t = editando.texto;
     const ments = Object.keys(membros).filter((id) => id !== eu && t.includes('@' + membros[id].nome));
+    const barrado = await barradoPeloFiltro(sb, 'Chat (edição)', t);
+    if (barrado) { setErro(barrado); return; }
     const { error } = await sb.rpc('editar_chat', { p_id: editando.id, p_texto: prepararRecuo(t, false), p_mencoes: ments, p_motivo: editando.motivo || null });
     if (error) setErro(error.message); else setEditando(null);
   };

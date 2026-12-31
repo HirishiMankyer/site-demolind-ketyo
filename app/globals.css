@@ -939,3 +939,18 @@ body.puxando iframe { pointer-events: none; }
 .chip-texto:hover { text-decoration: underline dotted; }
 .chip-editando { padding: 2px; }
 .chip-editando .chip-input { height: 26px; padding: 2px 8px; }
+
+/* Regras do site */
+.regras-site { line-height: 1.65; }
+.regras-titulo { font-size: 22px; margin: 0 0 8px; }
+.regras-linha { margin: 0 0 6px; }
+.regras-espaco { height: 6px; }
+.regras-termos { margin: 2px 0 8px 18px; }
+.regras-termos summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.regras-termos p { margin: 6px 0; font-size: 14px; }
+.aceitar-regras-texto { max-height: 62vh; overflow-y: auto; padding: 4px 12px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.aviso-membro { border-left: 4px solid #d97706; padding: 8px 12px; border-radius: 8px; background: var(--surf2); }
+.aviso-membro.pendente { border-left-color: #6b7280; }
+.aviso-membro.recusado, .aviso-membro.anulado { opacity: .65; border-left-color: #9ca3af; }
+.aviso-trecho { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 14px; max-height: 140px; overflow: auto; }
+.aviso-trecho mark { background: #fecaca; color: #111; border-radius: 3px; padding: 0 2px; }
