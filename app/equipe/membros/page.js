@@ -3,6 +3,7 @@ import { rotuloCargo } from '../../../lib/cargos';
 import Avatar from '../../../components/Avatar';
 import MembroForm from '../../../components/MembroForm';
 import ModeracaoConta, { Pendente } from '../../../components/ModeracaoConta';
+import GuardMembro from '../../../components/GuardMembro';
 import { situacaoDe } from '../../../lib/contas';
 import { COLUNAS_PUBLICAS } from '../../../lib/perfis';
 import BuscaMembros from '../../../components/BuscaMembros';
@@ -70,6 +71,7 @@ export default async function EquipeMembros({ searchParams }) {
                 <div className="small muted" style={{ marginBottom: 12 }}>Membro desde {new Date(m.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}{m.apelidos?.length ? ` · apelidos: ${m.apelidos.join(', ')}` : ''}</div>
                 <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} protagonistas={prots || []} />
                 <ModeracaoConta m={m} conta={contas[m.id]} narrador={narrador} euMesmo={m.id === v.id} podeMexer={narrador || m.cargo !== 'editor'} />
+                {narrador && m.id !== v.id && <GuardMembro m={m} />}
                 {histSel.length > 0 && (
                   <div style={{ marginTop: 16 }}>
                     <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Nomes alterados pela equipe</div>

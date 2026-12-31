@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { rotuloCargo } from '../../lib/cargos';
 import { redirect } from 'next/navigation';
-import { sairDeTodos } from '../acoes/seguranca';
+import { sairDeTodos, gerarMeusCodigos, tirarMeuEmail, adicionarEmail } from '../acoes/seguranca';
+import { semEmail } from '../../lib/guard';
 import ApagarConta from '../../components/ApagarConta';
 import FormAcao from '../../components/FormAcao';
 import FotoPerfil from '../../components/FotoPerfil';
@@ -18,16 +19,19 @@ export default async function Conta({ searchParams }) {
   if (!v) redirect('/entrar?para=/conta');
   const sp = await searchParams;
   const sb = await clienteServidor();
-  const [{ data: pres }, { data: avisos }] = await Promise.all([
+  const [{ data: pres }, { data: avisos }, { data: nCodigos }] = await Promise.all([
     sb.from('presenca').select('*').eq('id', v.id).single(),
-    sb.from('nomes_alterados').select('nome_anterior, nome_novo, em').eq('perfil', v.id).eq('visto', false).order('em', { ascending: false })
+    sb.from('nomes_alterados').select('nome_anterior, nome_novo, em').eq('perfil', v.id).eq('visto', false).order('em', { ascending: false }),
+    sb.rpc('meus_codigos_guard')
   ]);
+  const temEmail = !semEmail(v.email);
   const p = v.perfil;
   return (
     <div className="wrap" style={{ maxWidth: 760 }}>
       <h1 style={{ fontSize: 26, margin: '0 0 4px' }}>Minha conta</h1>
-      <p className="small muted" style={{ marginTop: 0 }}>{v.email} · <span className="tag cargo">{rotuloCargo(p)}</span> · <Link className="wl" href={`/membros/${v.id}`}>ver meu perfil</Link></p>
+      <p className="small muted" style={{ marginTop: 0 }}>{temEmail ? v.email : 'Sem e-mail (entra com o nome)'} · <span className="tag cargo">{rotuloCargo(p)}</span> · <Link className="wl" href={`/membros/${v.id}`}>ver meu perfil</Link></p>
       {sp?.novo && <div className="msg ok" style={{ marginBottom: 14 }}>Conta criada! Complete seu perfil quando quiser.</div>}
+      {sp?.aviso === 'senha-nova' && <div className="msg ok" style={{ marginBottom: 14 }}>Senha nova criada. Você já está dentro da conta.</div>}
       <AvisoNome avisos={avisos || []} />
 
       <section className="card" style={{ marginBottom: 16 }}>
@@ -66,6 +70,44 @@ export default async function Conta({ searchParams }) {
           <label>Senha nova<input className="input" name="senha" type="password" required minLength={8} autoComplete="new-password" /></label>
           <label>Repita a senha<input className="input" name="senha2" type="password" required minLength={8} autoComplete="new-password" /></label>
         </FormAcao>
+      </section>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>E-mail e forma de entrar</h2>
+        {temEmail ? (
+          <>
+            <p className="small" style={{ marginTop: 0 }}>Você entra com <b>{p.nome}</b> ou <b>{v.email}</b>, e recupera a senha pelo e-mail. Se preferir não deixar o e-mail guardado no site, tire-o: você passa a entrar só com o nome e a senha e recebe códigos D.K Guard para recuperar a senha.</p>
+            {p.cargo !== 'narrador' ? (
+              <details><summary className="small" style={{ cursor: 'pointer' }}>Tirar meu e-mail da conta…</summary>
+                <FormAcao acao={tirarMeuEmail} botao="Tirar meu e-mail">
+                  <label>Senha atual<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
+                  <p className="small muted" style={{ margin: 0 }}>Depois disso, o "Esqueci a senha" por e-mail deixa de funcionar para você: guarde os códigos D.K Guard que vão aparecer.</p>
+                </FormAcao>
+              </details>
+            ) : <p className="small muted" style={{ margin: 0 }}>A conta do Narrador fica com o e-mail, para você sempre conseguir recuperar o acesso.</p>}
+          </>
+        ) : (
+          <>
+            <p className="small" style={{ marginTop: 0 }}>Sua conta <b>não tem e-mail</b>: você entra com o nome <b>{p.nome}</b> e a senha. Se esquecer a senha, use um código D.K Guard. Se quiser, pode pôr um e-mail para recuperar por ele também.</p>
+            <details><summary className="small" style={{ cursor: 'pointer' }}>Pôr um e-mail…</summary>
+              <FormAcao acao={adicionarEmail} botao="Salvar e-mail">
+                <label>E-mail<input className="input" name="email" type="email" required autoComplete="email" /></label>
+                <label>Senha atual<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
+              </FormAcao>
+            </details>
+          </>
+        )}
+      </section>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>🛡 Códigos D.K Guard</h2>
+        <p className="small" style={{ marginTop: 0 }}>Cada código serve uma vez para criar uma senha nova em "Esqueci a senha", sem precisar de e-mail. {typeof nCodigos === 'number' ? <>Você tem <b>{nCodigos}</b> {nCodigos === 1 ? 'código' : 'códigos'} sem usar.</> : null} Se perder os códigos, peça ao Narrador: ele pode gerar um para você.</p>
+        <details><summary className="small" style={{ cursor: 'pointer' }}>Gerar códigos novos…</summary>
+          <FormAcao acao={gerarMeusCodigos} botao="Gerar códigos novos">
+            <label>Senha atual<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
+            <p className="small muted" style={{ margin: 0 }}>Os códigos antigos que você não usou deixam de valer.</p>
+          </FormAcao>
+        </details>
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>

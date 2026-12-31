@@ -813,3 +813,9 @@ body.puxando iframe { pointer-events: none; }
 .foto-ampl-tela img { max-width: min(92vw, 800px); max-height: 78vh; border-radius: 14px; object-fit: contain; cursor: default; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 .foto-ampl-botoes { gap: 8px; cursor: default; } .foto-ampl-botoes > span { color: #fff; font-weight: 600; }
 @media (max-width: 600px) { .foto-ampl-pop { display: none; } }
+
+/* ---------- D.K Guard ---------- */
+.guard-caixa { border: 2px solid #2563eb; border-radius: 12px; padding: 12px 14px; background: var(--surf); }
+.guard-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.guard-lista code { font-family: ui-monospace, monospace; font-size: 14px; letter-spacing: .5px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; text-align: center; }
+.btn.desligado { opacity: .5; pointer-events: none; }

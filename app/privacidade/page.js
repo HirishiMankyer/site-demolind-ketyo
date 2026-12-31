@@ -12,7 +12,7 @@ export default function Privacidade() {
 
         <h2>O que guardamos</h2>
         <ul>
-          <li><b>Conta:</b> o seu e-mail e a sua senha. A senha fica cifrada e ninguém, nem a equipe, consegue ver. O e-mail serve só para entrar e recuperar a senha.</li>
+          <li><b>Conta:</b> o nome da conta, a senha e, <b>só se você quiser</b>, o seu e-mail. A senha fica cifrada e ninguém, nem a equipe, consegue ver. O e-mail serve só para entrar e recuperar a senha; sem ele, você recupera a senha com os códigos D.K Guard (que também ficam cifrados).</li>
           <li><b>Perfil:</b> nome, apelidos, foto, descrição e, se você quiser, a idade.</li>
           <li><b>O que você escreve:</b> mensagens nas sessões, no Chat, comentários, votos em enquetes e denúncias.</li>
           <li><b>Uso do site:</b> quando você esteve on-line, até onde leu cada wiki e capítulo, e quais páginas abriu (para a equipe saber o que é mais lido).</li>
@@ -35,7 +35,7 @@ export default function Privacidade() {
         <h2>Os seus direitos</h2>
         <ul>
           <li><b>Ver e baixar</b> tudo o que guardamos sobre você: em <Link className="wl" href="/conta">Conta › Meus dados › Baixar meus dados</Link>.</li>
-          <li><b>Corrigir</b> o seu perfil quando quiser, em Conta.</li>
+          <li><b>Corrigir</b> o seu perfil quando quiser, em Conta — inclusive <b>tirar o seu e-mail</b> e passar a entrar só com o nome.</li>
           <li><b>Apagar</b> a sua conta, em Conta › Meus dados. O perfil, o e-mail e as conversas privadas somem. O que você escreveu nas sessões e no Chat fica, mas sem o seu nome, para não quebrar a história do RPG.</li>
           <li>Qualquer dúvida, fale com o Narrador.</li>
         </ul>
