@@ -6,6 +6,13 @@ import { moverPaginas } from '../app/acoes/categorias';
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const bonito = (p) => p.split('/').join(' › ');
+// Só a pasta em que a página está agora (o último nome). Quando dois nomes se repetem
+// em lugares diferentes (ex.: "Tipos"), mostra também a pasta de cima, entre parênteses.
+const rotuloAtual = (p, todas) => {
+  const partes = p.split('/'), ult = partes[partes.length - 1];
+  const repete = todas.some((x) => x !== p && x.split('/').pop() === ult);
+  return repete && partes.length > 1 ? `${ult} (${partes[partes.length - 2]})` : ult;
+};
 
 // Escolher várias páginas e mandar todas para uma pasta
 export default function MoverVarias({ paginas, pastas }) {
@@ -17,6 +24,7 @@ export default function MoverVarias({ paginas, pastas }) {
   const [msg, setMsg] = useState(null);
   const [pend, iniciar] = useTransition();
   const origens = useMemo(() => [...new Set(paginas.flatMap((p) => p.pastas))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [paginas]);
+  const todasPastas = useMemo(() => [...new Set([...pastas, ...origens])], [pastas, origens]);
   // só as páginas que estão nesta pasta agora (as que saíram dela não aparecem mais)
   const vis = paginas.filter((p) => (!de || p.pastas.includes(de)) && (!q || norm(p.nome).includes(norm(q))));
   const todasVis = vis.length > 0 && vis.every((p) => sel.has(p.nome));
@@ -50,7 +58,7 @@ export default function MoverVarias({ paginas, pastas }) {
           <label key={p.slug} className={`mover-item ${sel.has(p.nome) ? 'on' : ''}`}>
             <input type="checkbox" checked={sel.has(p.nome)} onChange={() => alternar(p.nome)} />
             <span className="mover-nome">{p.nome}</span>
-            <span className="small muted">{p.pastas.map(bonito).join(' · ')}{p.fixa ? ' · movida' : ''}</span>
+            <span className="small muted" title={p.pastas.map(bonito).join('\n')}>📁 {p.pastas.map((x) => rotuloAtual(x, todasPastas)).join(' · ')}</span>
             <Link href={`/wiki/${p.slug}`} target="_blank" className="small" onClick={(e) => e.stopPropagation()} aria-label={`Abrir ${p.nome}`}>↗</Link>
           </label>
         ))}
