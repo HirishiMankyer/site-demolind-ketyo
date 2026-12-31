@@ -4,13 +4,15 @@ import { useRouter } from 'next/navigation';
 import { salvarApelidos } from '../app/acoes/wiki';
 
 // Apelidos da página: cada um numa caixinha. A equipe apaga no ✕ e adiciona no campo.
+const alfabetica = (l) => [...l].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+
 export default function ApelidosWiki({ slug, apelidos, equipe }) {
   const router = useRouter();
-  const [lista, setLista] = useState(apelidos || []);
+  const [lista, setLista] = useState(() => alfabetica(apelidos || []));
   const [novo, setNovo] = useState('');
   const [erro, setErro] = useState('');
   const [pend, iniciar] = useTransition();
-  const gravar = (l) => { setLista(l); setErro(''); iniciar(async () => { const r = await salvarApelidos(slug, l.join(',')); if (r?.erro) { setErro(r.erro); setLista(lista); } else router.refresh(); }); };
+  const gravar = (l0) => { const l = alfabetica(l0); setLista(l); setErro(''); iniciar(async () => { const r = await salvarApelidos(slug, l.join(',')); if (r?.erro) { setErro(r.erro); setLista(lista); } else router.refresh(); }); };
   const adicionar = () => {
     const itens = novo.split(',').map((x) => x.trim()).filter(Boolean);
     if (!itens.length) return;

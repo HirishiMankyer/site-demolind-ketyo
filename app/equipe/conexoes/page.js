@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { clienteServidor } from '../../../lib/supabase/server';
 import { getViewer, ehNarrador } from '../../../lib/viewer';
 import IconeDispositivo from '../../../components/IconeDispositivo';
+import BuscaNaLista from '../../../components/BuscaNaLista';
 
 export const metadata = { title: 'Contas conectadas · Equipe' };
 export const dynamic = 'force-dynamic';
@@ -36,14 +37,15 @@ export default async function Conexoes({ searchParams }) {
           {FILTROS.map(([k, t]) => <Link key={k} className={`btn ${filtro === k ? 'on' : ''}`} href={`/equipe/conexoes?ver=${k}`}>{t}</Link>)}
           <span className="small muted">{nCon} de {(data || []).length} conectados</span>
         </div>
+        <div style={{ marginTop: 10 }}><BuscaNaLista lista="lista-conexoes" placeholder="Buscar membro pelo nome…" /></div>
       </section>
       {error && <div className="msg erro">{/contas_conectadas/.test(error.message) ? 'Rode o conexoes.sql no Supabase para ver esta página.' : error.message}</div>}
-      <section className="card" style={{ padding: 0 }}>
+      <section id="lista-conexoes" className="card" style={{ padding: 0 }}>
         {linhas.map((m) => {
           const disp = [...new Set(m.sessoes.map((s) => s.dispositivo).filter(Boolean))];
           const ult = m.sessoes[0]?.ultimo;
           return (
-            <details key={m.perfil} className="conexao">
+            <details key={m.perfil} className="conexao" data-busca={m.nome}>
               <summary>
                 <span className="conexao-nome"><Link className="wl" href={`/membros/${m.perfil}`}>{m.nome}</Link> <span className="small muted">· {m.cargo}</span></span>
                 {m.sessoes.length > 0 ? (

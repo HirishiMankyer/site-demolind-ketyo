@@ -98,7 +98,8 @@ export async function salvarApelidos(slug, texto) {
   try {
     const { sb } = await equipe();
     await adotar(sb, slug);
-    const apelidos = [...new Set(String(texto || '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 30);
+    const apelidos = [...new Set(String(texto || '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 30)
+      .sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })); // sempre em ordem alfabética
     const { error } = await sb.from('wiki_paginas').update({ apelidos }).eq('slug', slug);
     if (error) return { erro: error.message };
     atualizar();
