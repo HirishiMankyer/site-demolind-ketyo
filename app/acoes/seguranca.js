@@ -5,6 +5,7 @@ import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { getViewer, ehEquipe, ehNarrador } from '../../lib/viewer';
 import { emailInterno, semEmail, gerarCodigosPessoais, novoCodigo, hashCodigo } from '../../lib/guard';
 import { alertarSeguranca } from '../../lib/alertas';
+import { registrarEvento } from '../../lib/eventosConta';
 
 const falta = (m) => (/function|relation|schema cache/i.test(m || '') ? 'Falta rodar o seguranca.sql no Supabase.' : m);
 async function base(precisa = 'equipe') {
@@ -112,6 +113,7 @@ export async function sairDeTodos() {
   const sb = await clienteServidor();
   const v = await getViewer();
   if (v) await alertarSeguranca(v.id, '🛡 Sua conta saiu de todos os aparelhos', 'Todos os aparelhos foram desconectados e é preciso entrar de novo em cada um.');
+  if (sb && v) await registrarEvento(sb, 'saiu_todos');
   if (sb) await sb.auth.signOut({ scope: 'global' });
   redirect('/entrar?aviso=saiu-de-todos');
 }

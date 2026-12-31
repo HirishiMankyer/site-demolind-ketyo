@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { emailInterno, semEmail, gerarCodigosPessoais, contaPor, conferirRobo, hashCodigo, limparCodigo } from '../../lib/guard';
 import { alertarSeguranca } from '../../lib/alertas';
+import { registrarEvento } from '../../lib/eventosConta';
 
 const erroPt = (msg = '') => {
   const m = msg.toLowerCase();
@@ -45,6 +46,7 @@ export async function entrar(_, form) {
   const { data, error } = await sb.auth.signInWithPassword({ email, password: String(form.get('senha')), options: robo(form) });
   if (error) return { erro: erroRobo(error.message) || (/invalid login/i.test(error.message) ? 'Nome da conta, e-mail ou senha incorretos.' : erroPt(error.message)) };
   if (!data.session) return { erro: 'O Supabase não devolveu a sessão. Confira se "Confirm email" está desligado.' };
+  await registrarEvento(sb, 'entrou');
   const para = String(form.get('para') || '/');
   redirect(para.startsWith('/') && !para.startsWith('//') ? para : '/');
 }
@@ -92,6 +94,7 @@ export async function sair() {
     // sai da lista de on-line na hora, sem esperar os 3 minutos
     const { data } = await sb.auth.getClaims();
     if (data?.claims?.sub) await sb.from('presenca').update({ visto_em: new Date(Date.now() - 190000).toISOString() }).eq('id', data.claims.sub);
+    if (data?.claims?.sub) await registrarEvento(sb, 'saiu');
     await sb.auth.signOut({ scope: 'local' }); // sai só deste aparelho; os outros continuam logados
   }
   redirect('/');
