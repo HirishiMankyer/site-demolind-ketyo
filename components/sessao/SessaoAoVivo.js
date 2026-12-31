@@ -690,7 +690,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
         {painel === 'pausar' && (
           <div className="card painel-sessao">
             <b>{cap.estado === 'pausado' ? 'Mudar a data de volta' : 'Pausar a sessão'}</b>
-            <p className="small" style={{ margin: '6px 0 8px' }}>Se já sabe quando a sessão volta, escolha o dia (e a hora, se quiser). Deixe vazio para "data de retorno indeterminada". Todos recebem o aviso, e no dia da volta chega um lembrete.</p>
+            <p className="small" style={{ margin: '6px 0 8px' }}>Se já sabe quando a sessão volta, escolha o dia (e a hora, se quiser). Deixe vazio para "data de retorno indeterminada". Dá para marcar só o dia e pôr a hora depois, até no próprio dia da volta. Todos recebem o aviso de cada mudança, e no dia da volta chega um lembrete.</p>
             <div className="row" style={{ gap: 8 }}>
               <label className="small">Dia <input className="input" type="date" min={hojeSP} value={volta.dia} onChange={(e) => setVolta((v) => ({ ...v, dia: e.target.value }))} style={{ width: 'auto' }} /></label>
               <label className="small">Hora <input className="input" type="time" value={volta.hora} disabled={!volta.dia} onChange={(e) => setVolta((v) => ({ ...v, hora: e.target.value }))} style={{ width: 'auto' }} /></label>

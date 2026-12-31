@@ -6,7 +6,7 @@ import MarcarTodas from '../../components/MarcarTodas';
 import { salvarAvisos } from '../acoes/avisos';
 import { getViewer } from '../../lib/viewer';
 import { clienteServidor } from '../../lib/supabase/server';
-import { GRUPOS_AVISO, tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE } from '../../lib/avisos';
+import { GRUPOS_AVISO, tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE, EVENTOS_PAUSA } from '../../lib/avisos';
 import { RPGS } from '../../lib/rpgs';
 import SonsAvisos from '../../components/SonsAvisos';
 
@@ -47,6 +47,12 @@ export default async function Notificacoes() {
                       <div className="row" style={{ gap: 12, paddingLeft: 26, marginBottom: 4 }}>
                         <span className="small muted">Canais:</span>
                         {CANAIS_AVISO[x.canais].map(([c, n]) => <label key={c} className="check small"><input type="checkbox" name={'canal_' + c} defaultChecked={(prefs.canais || {})[c] !== false} /> {n}</label>)}
+                      </div>
+                    )}
+                    {x.eventos === 'pausa' && (
+                      <div className="row" style={{ gap: 12, paddingLeft: 26, marginBottom: 4 }}>
+                        <span className="small muted">Avisar quando:</span>
+                        {EVENTOS_PAUSA.map(([e, n]) => <label key={e} className="check small"><input type="checkbox" name={'pausa_' + e} defaultChecked={(prefs.pausa || {})[e] !== false} /> {n}</label>)}
                       </div>
                     )}
                     {x.k === 'lembrete_acao' && (
