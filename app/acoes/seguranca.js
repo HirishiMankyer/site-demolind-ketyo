@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { getViewer, ehEquipe, ehNarrador } from '../../lib/viewer';
 import { emailInterno, semEmail, gerarCodigosPessoais, novoCodigo, hashCodigo } from '../../lib/guard';
+import { alertarSeguranca } from '../../lib/alertas';
 
 const falta = (m) => (/function|relation|schema cache/i.test(m || '') ? 'Falta rodar o seguranca.sql no Supabase.' : m);
 async function base(precisa = 'equipe') {
@@ -109,6 +110,8 @@ export async function bloquearEmail(padrao, motivo, bloquear) {
 // Qualquer membro: sai de todos os aparelhos (se achar que alguém pegou a conta)
 export async function sairDeTodos() {
   const sb = await clienteServidor();
+  const v = await getViewer();
+  if (v) await alertarSeguranca(v.id, '🛡 Sua conta saiu de todos os aparelhos', 'Todos os aparelhos foram desconectados e é preciso entrar de novo em cada um.');
   if (sb) await sb.auth.signOut({ scope: 'global' });
   redirect('/entrar?aviso=saiu-de-todos');
 }
@@ -149,6 +152,7 @@ export async function gerarMeusCodigos(_, form) {
     const v = await getViewer(); if (!v) return { erro: 'Entre na sua conta.' };
     const { admin } = await conferirSenha(v, form.get('senha'));
     const codigos = await gerarCodigosPessoais(admin, v.id);
+    await alertarSeguranca(v.id, '🛡 Códigos D.K Guard novos foram gerados', 'Os códigos antigos que não tinham sido usados deixaram de valer.');
     revalidatePath('/conta');
     return { ok: 'Códigos novos gerados. Os antigos que você não usou não valem mais.', codigos };
   } catch (e) { return { erro: e.message }; }
@@ -164,6 +168,7 @@ export async function tirarMeuEmail(_, form) {
     const codigos = await gerarCodigosPessoais(admin, v.id);
     const { error } = await admin.auth.admin.updateUserById(v.id, { email: emailInterno(), email_confirm: true });
     if (error) return { erro: error.message };
+    await alertarSeguranca(v.id, '🛡 O e-mail foi tirado da sua conta', 'Agora a conta entra só com o nome e a senha, e a recuperação é pelos códigos D.K Guard.');
     revalidatePath('/conta');
     return { ok: 'Pronto: seu e-mail foi apagado da conta. Agora você entra com o nome e a senha.', codigos };
   } catch (e) { return { erro: e.message }; }
@@ -180,6 +185,7 @@ export async function adicionarEmail(_, form) {
     if (barrado && /e-mail/i.test(barrado)) return { erro: barrado };
     const { error } = await admin.auth.admin.updateUserById(v.id, { email: novo, email_confirm: true });
     if (error) return { erro: /already|registered|exists/i.test(error.message) ? 'Esse e-mail já está em outra conta.' : error.message };
+    await alertarSeguranca(v.id, '🛡 Um e-mail foi posto na sua conta', 'A partir de agora, o link de "Esqueci a senha" vai para o e-mail novo.');
     revalidatePath('/conta');
     return { ok: 'E-mail salvo. Confira se está certo: é para ele que vai o link de "Esqueci a senha".' };
   } catch (e) { return { erro: e.message }; }
@@ -196,6 +202,7 @@ export async function gerarGuardMembro(id) {
     if (error) return { erro: /dk_guard/.test(error.message) ? 'Falta rodar o dk-guard.sql no Supabase.' : error.message };
     await admin.from('guard_tentativas').delete().eq('perfil', id);
     await admin.from('registro_equipe').insert({ quem: v.id, tabela: 'dk_guard', op: 'GERAR', alvo: id, dono: id, mudou: {} });
+    await alertarSeguranca(id, '🛡 O Narrador gerou um código D.K Guard para a sua conta', 'O código vale por 24 horas e serve para criar uma senha nova.');
     return { ok: codigo };
   } catch (e) { return { erro: e.message }; }
 }

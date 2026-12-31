@@ -6,7 +6,7 @@ import MarcarTodas from '../../components/MarcarTodas';
 import { salvarAvisos } from '../acoes/avisos';
 import { getViewer } from '../../lib/viewer';
 import { clienteServidor } from '../../lib/supabase/server';
-import { GRUPOS_AVISO, tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE, EVENTOS_PAUSA } from '../../lib/avisos';
+import { GRUPOS_AVISO, tiposDoMembro, salasDoMembro, soNoSino, CANAIS_AVISO, MINUTOS_LEMBRETE, EVENTOS_PAUSA } from '../../lib/avisos';
 import { RPGS } from '../../lib/rpgs';
 import SonsAvisos from '../../components/SonsAvisos';
 
@@ -33,6 +33,7 @@ export default async function Notificacoes() {
       </section>
       <section className="card" style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Quais avisos receber</h2>
+        <p className="small muted" style={{ marginTop: -4 }}>Em cada aviso, escolha onde ele aparece: <b>🔔📱 Sino e aparelho</b> (também toca e chega no celular ou no computador) ou <b>🔔 Só no sino</b> (fica guardado no sino, sem tocar).</p>
         <FormAcao acao={salvarAvisos} botao="Salvar preferências">
           {GRUPOS_AVISO.map(([g, titulo]) => {
             const itens = tipos.filter((x) => x.grupo === g);
@@ -42,7 +43,27 @@ export default async function Notificacoes() {
                 <legend>{titulo}</legend>
                 {itens.map((x) => (
                   <div key={x.k}>
-                    <label className="check"><input type="checkbox" name={x.k} defaultChecked={liga(x)} /> {narrador && x.tNarrador ? x.tNarrador : x.t}</label>
+                    <div className="aviso-linha">
+                      {x.fixo
+                        ? <label className="check"><input type="checkbox" checked disabled readOnly /> {x.t} <span className="small muted">(sempre ligados)</span></label>
+                        : <label className="check"><input type="checkbox" name={x.k} defaultChecked={liga(x)} /> {narrador && x.tNarrador ? x.tNarrador : x.t}</label>}
+                      {x.k === 'acao_sessao' ? <span className="small muted aviso-onde">📱 Só no aparelho</span> : x.fixo
+                        ? <span className="small muted aviso-onde">🔔📱 Sino e aparelho</span>
+                        : <select className="input aviso-onde" name={'push_' + x.k} defaultValue={soNoSino(prefs, x.k) ? 'sino' : 'tudo'} aria-label={`Onde avisar: ${x.t}`}>
+                            <option value="tudo">🔔📱 Sino e aparelho</option>
+                            <option value="sino">🔔 Só no sino</option>
+                          </select>}
+                    </div>
+                    {x.rpgs === 'biblioteca' && (
+                      <div style={{ paddingLeft: 26, marginBottom: 6, display: 'grid', gap: 2 }}>
+                        <label className="check small"><input type="radio" name="biblioteca_modo" value="todas" defaultChecked={prefs.biblioteca_modo !== 'rpgs'} /> De todos os RPGs</label>
+                        <label className="check small"><input type="radio" name="biblioteca_modo" value="rpgs" defaultChecked={prefs.biblioteca_modo === 'rpgs'} /> Só destes (e dos capítulos em que joguei):</label>
+                        <div className="row" style={{ gap: 12, paddingLeft: 26 }}>
+                          {RPGS.map((r) => <label key={r} className="check small"><input type="checkbox" name="biblioteca_rpgs" value={r} defaultChecked={(prefs.biblioteca_rpgs || []).includes(r)} /> {r === 'Gaiden' ? 'Todos os Gaidens' : r}</label>)}
+                        </div>
+                        <span className="small muted">Os Gaidens com protagonistas dos RPGs marcados também avisam.</span>
+                      </div>
+                    )}
                     {x.canais && (
                       <div className="row" style={{ gap: 12, paddingLeft: 26, marginBottom: 4 }}>
                         <span className="small muted">Canais:</span>

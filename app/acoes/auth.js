@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { emailInterno, semEmail, gerarCodigosPessoais, contaPor, conferirRobo, hashCodigo, limparCodigo } from '../../lib/guard';
+import { alertarSeguranca } from '../../lib/alertas';
 
 const erroPt = (msg = '') => {
   const m = msg.toLowerCase();
@@ -117,8 +118,9 @@ export async function redefinirSenha(_, form) {
   const senha = String(form.get('senha') || '');
   if (senha.length < 8) return { erro: 'A senha precisa ter pelo menos 8 caracteres.' };
   if (senha !== String(form.get('senha2') || '')) return { erro: 'As senhas não são iguais.' };
-  const { error } = await sb.auth.updateUser({ password: senha });
+  const { data: troca, error } = await sb.auth.updateUser({ password: senha });
   if (error) return { erro: error.message.includes('session') ? 'O link expirou. Peça um novo em "Esqueci a senha".' : erroPt(error.message) };
+  await alertarSeguranca(troca?.user?.id, '🛡 A senha da sua conta foi trocada', 'A senha foi trocada pelo link de "Esqueci a senha".');
   return { ok: 'Senha alterada.' };
 }
 
@@ -142,6 +144,7 @@ export async function usarGuard(_, form) {
   await admin.from('dk_guard').update({ usado_em: new Date().toISOString() }).eq('id', cod.id);
   const { data: u, error } = await admin.auth.admin.updateUserById(conta.id, { password: senha });
   if (error) return { erro: erroPt(error.message) };
+  await alertarSeguranca(conta.id, '🛡 Um código D.K Guard foi usado na sua conta', cod.tipo === 'narrador' ? 'O código que o Narrador gerou foi usado para criar uma senha nova.' : 'Um dos seus códigos pessoais foi usado para criar uma senha nova.');
   const sb = await clienteServidor();
   await sb.auth.signInWithPassword({ email: u.user.email, password: senha });
   redirect('/conta?aviso=senha-nova');
