@@ -102,12 +102,10 @@ export default async function Conta({ searchParams }) {
       <section className="card" style={{ marginTop: 16 }}>
         <h2 style={{ fontSize: 16, marginTop: 0 }}>🛡 Códigos D.K Guard</h2>
         <p className="small" style={{ marginTop: 0 }}>Cada código serve uma vez para criar uma senha nova em "Esqueci a senha", sem precisar de e-mail. {typeof nCodigos === 'number' ? <>Você tem <b>{nCodigos}</b> {nCodigos === 1 ? 'código' : 'códigos'} sem usar.</> : null} Se perder os códigos, peça ao Narrador: ele pode gerar um para você.</p>
-        <details><summary className="small" style={{ cursor: 'pointer' }}>Gerar códigos novos…</summary>
-          <FormAcao acao={gerarMeusCodigos} botao="Gerar códigos novos">
-            <label>Senha atual<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
-            <p className="small muted" style={{ margin: 0 }}>Os códigos antigos que você não usou deixam de valer.</p>
-          </FormAcao>
-        </details>
+        <FormAcao acao={gerarMeusCodigos} botao="🛡 Gerar meus códigos D.K Guard">
+          <label>Confirme com a sua senha<input className="input" name="senha" type="password" required autoComplete="current-password" /></label>
+          <p className="small muted" style={{ margin: 0 }}>Os códigos são criados pelo site, sorteados na hora: ninguém escolhe nem digita o código, nem você. {nCodigos > 0 ? 'Gerar de novo troca os códigos: os antigos que você não usou deixam de valer.' : ''}</p>
+        </FormAcao>
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>
