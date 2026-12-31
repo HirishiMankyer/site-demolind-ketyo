@@ -4,6 +4,7 @@ import Avatar from '../../../components/Avatar';
 import MembroForm from '../../../components/MembroForm';
 import ModeracaoConta, { Pendente } from '../../../components/ModeracaoConta';
 import GuardMembro from '../../../components/GuardMembro';
+import AvisosMembro from '../../../components/AvisosMembro';
 import { situacaoDe } from '../../../lib/contas';
 import { COLUNAS_PUBLICAS } from '../../../lib/perfis';
 import BuscaMembros from '../../../components/BuscaMembros';
@@ -33,6 +34,10 @@ export default async function EquipeMembros({ searchParams }) {
   const narrador = ehNarrador(v);
   const sel = (sp?.m && porId[sp.m]) || null;
   const histSel = sel ? (hist || []).filter((h) => h.perfil === sel.id) : [];
+  const [{ data: avisosSel }, { data: ativosSel }] = sel ? await Promise.all([
+    sb.from('avisos_membro').select('*').eq('perfil', sel.id).order('criado_em', { ascending: false }).limit(50),
+    sb.rpc('avisos_ativos', { p: sel.id })
+  ]) : [{}, {}];
   return (
     <>
       <p className="small muted" style={{ marginTop: 0 }}>
@@ -71,6 +76,7 @@ export default async function EquipeMembros({ searchParams }) {
                 <div className="small muted" style={{ marginBottom: 12 }}>Membro desde {new Date(m.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}{m.apelidos?.length ? ` · apelidos: ${m.apelidos.join(', ')}` : ''}</div>
                 <MembroForm m={m} narrador={narrador} euMesmo={m.id === v.id} protagonistas={prots || []} />
                 <ModeracaoConta m={m} conta={contas[m.id]} narrador={narrador} euMesmo={m.id === v.id} podeMexer={narrador || m.cargo !== 'editor'} />
+                {m.id !== v.id && <AvisosMembro m={m} avisos={avisosSel || []} ativos={ativosSel || 0} narrador={narrador} podeMexer={narrador || m.cargo !== 'editor'} />}
                 {narrador && m.id !== v.id && <GuardMembro m={m} />}
                 {histSel.length > 0 && (
                   <div style={{ marginTop: 16 }}>

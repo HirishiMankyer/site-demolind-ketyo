@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { barradoPeloFiltro } from '../../lib/filtro';
 import { clienteNavegador } from '../../lib/supabase/browser';
 import { enviarImagem, urlImagem } from '../../lib/imagens';
 import { prepararRecuo } from '../../lib/campoTexto';
@@ -33,6 +34,8 @@ export default function FormTopico({ secoes, secaoInicial, topico, eu, onPronto,
     let subidas = [];
     try {
       subidas = await Promise.all(novas.map((a) => enviarImagem(a.file, `topicos/${eu}`, 'forum')));
+      const barrado = await barradoPeloFiltro(sb, 'Fórum (tópico)', titulo, texto);
+      if (barrado) throw new Error(barrado);
       const args = { p_titulo: titulo, p_texto: prepararRecuo(texto, false), p_imagens: [...antigas, ...subidas], p_spoiler_rpg: spoiler ? sRpg : null, p_spoiler_cap: spoiler && Number(sCap) ? Number(sCap) : null };
       const { data, error } = topico ? await sb.rpc('editar_topico', { p_id: topico.id, ...args }) : await sb.rpc('criar_topico', { p_secao: secao, ...args });
       if (error) throw new Error(faltaSql(error.message));

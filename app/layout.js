@@ -5,6 +5,8 @@ import RegistrarSW from '../components/RegistrarSW';
 import { clienteServidor } from '../lib/supabase/server';
 import { getViewer, bloqueio } from '../lib/viewer';
 import TelaBloqueio from '../components/TelaBloqueio';
+import AceitarRegras from '../components/AceitarRegras';
+import { regrasDoSite, precisaAceitar } from '../lib/regras';
 import { supabaseLigado } from '../lib/supabase/env';
 
 export const metadata = {
@@ -20,6 +22,9 @@ export default async function RootLayout({ children }) {
   // O tema salvo na conta vale em qualquer aparelho; sem conta, vale o do navegador.
   const themeScript = `try{var c=${JSON.stringify(temaConta)};var t=c||localStorage.getItem('dk-tema');if(c)localStorage.setItem('dk-tema',c);document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){}`;
   const b = bloqueio(v);
+  // primeiro acesso (ou regras novas): ler e aceitar as regras antes de usar o site
+  const regras = v && !b && v.perfil.cargo !== 'narrador' ? await regrasDoSite() : null;
+  const aceitar = precisaAceitar(v, regras);
   let naoLidas = 0;
   if (v && !b) {
     const { count } = await (await clienteServidor()).from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste,chat_msg)');
@@ -39,7 +44,7 @@ export default async function RootLayout({ children }) {
           <Topbar viewer={viewer} loginLigado={supabaseLigado} naoLidas={naoLidas} />
           <RegistrarSW />
           {viewer && <Presenca />}
-          {children}
+          {aceitar ? <AceitarRegras regras={regras} nome={v.perfil.nome} mudou={(Number(v.perfil.avisos?.regras_site) || 0) > 0} /> : children}
         </>}
       </body>
     </html>

@@ -12,6 +12,7 @@ export default async function EquipeLayout({ children }) {
   const sb = await clienteServidor();
   const { count } = await sb.from('contas').select('perfil', { count: 'exact', head: true }).eq('situacao', 'pendente');
   const pendentes = count || 0;
+  const { count: nAvisos } = await sb.from('avisos_membro').select('id', { count: 'exact', head: true }).eq('estado', 'pendente');
   return (
     <div className="wrap">
       <div className="row" style={{ marginBottom: 18 }}>
@@ -26,6 +27,7 @@ export default async function EquipeLayout({ children }) {
         <Link className="btn" href="/equipe/apagadas">🗑 Apagadas</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/lixeira">♻ Lixeira</Link>}
         <Link className="btn" href="/equipe/denuncias">🚩 Denúncias</Link>
+        <Link className="btn" href="/equipe/avisos">⚠ Avisos{nAvisos > 0 && <span className="contador">{nAvisos}</span>}</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/copias">Cópias de segurança</Link>}
         <Link className="btn" href="/equipe/seguranca">🛡 Segurança</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/conexoes">🔌 Conexões</Link>}

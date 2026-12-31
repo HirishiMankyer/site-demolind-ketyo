@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { barradoPeloFiltro } from '../../lib/filtro';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clienteNavegador } from '../../lib/supabase/browser';
@@ -84,6 +85,10 @@ export default function ForumTopico({ inicial, secoes, eu, narrador, moderador, 
   useEffect(() => { if (coms && location.hash.startsWith('#fc-')) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'center' }); }, [coms]);
 
   const rpc = async (f, args) => {
+    if (['comentar_forum', 'editar_comentario_forum'].includes(f)) {
+      const barrado = await barradoPeloFiltro(sb, 'Fórum (comentário)', args.p_texto);
+      if (barrado) { setErro(barrado); return false; }
+    }
     const { error } = await sb.rpc(f, args);
     if (error) { setErro(faltaSql(error.message)); return false; }
     setErro(''); await carregar(); return true;
