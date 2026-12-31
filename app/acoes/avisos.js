@@ -2,7 +2,8 @@
 import { revalidatePath } from 'next/cache';
 import { clienteServidor } from '../../lib/supabase/server';
 import { getViewer } from '../../lib/viewer';
-import { tiposDoMembro, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE, EVENTOS_PAUSA } from '../../lib/avisos';
+import { tiposEscolhiveis, salasDoMembro, CANAIS_AVISO, MINUTOS_LEMBRETE, EVENTOS_PAUSA } from '../../lib/avisos';
+import { RPGS } from '../../lib/rpgs';
 import { clienteAdmin } from '../../lib/supabase/server';
 import { enviarPendentes } from '../../lib/push';
 
@@ -19,13 +20,17 @@ export async function salvarAvisos(_, form) {
     const modo = ['todas', 'rpgs', 'participo'].includes(form.get('sessoes_modo')) ? form.get('sessoes_modo') : 'todas';
     const hora = (x) => (/^\d\d:\d\d$/.test(String(x || '')) ? String(x) : null);
     // só mexe no que aparece para o cargo da pessoa (o resto fica como estava)
-    const tipos = Object.fromEntries(tiposDoMembro(v.perfil).map((x) => [x.k, form.get(x.k) === 'on']));
+    const tipos = Object.fromEntries(tiposEscolhiveis(v.perfil).map((x) => [x.k, form.get(x.k) === 'on']));
+    // "só no sino" (false) ou "sino e aparelho" (true), por tipo
+    const push = { ...(atual.push || {}), ...Object.fromEntries(tiposEscolhiveis(v.perfil).map((x) => x.k).filter((k) => form.get('push_' + k) != null).map((k) => [k, form.get('push_' + k) !== 'sino'])) };
+    const bModo = form.get('biblioteca_modo') === 'rpgs' ? 'rpgs' : 'todas';
+    const bRpgs = form.getAll('biblioteca_rpgs').map(String).filter((r) => RPGS.includes(r));
     const canais = Object.fromEntries(Object.values(CANAIS_AVISO).flat().map(([k]) => [k, form.get('canal_' + k) === 'on']));
     const ok = ['todas', 'mencoes', 'nada'];
     const chat = { ...(atual.chat || {}), ...Object.fromEntries(salasDoMembro(v.perfil).filter((x) => ok.includes(form.get('chat_' + x.k))).map((x) => [x.k, form.get('chat_' + x.k)])) };
     const min = Number(form.get('lembrete_min'));
     const pausa = Object.fromEntries(EVENTOS_PAUSA.map(([k]) => [k, form.get('pausa_' + k) === 'on']));
-    const avisos = { ...atual, ...tipos, canais, chat, pausa,
+    const avisos = { ...atual, ...tipos, canais, chat, pausa, push, biblioteca_modo: bModo, biblioteca_rpgs: bRpgs,
       lembrete_min: MINUTOS_LEMBRETE.includes(min) ? String(min) : atual.lembrete_min || '2',
       silencio: { ativo: form.get('silencio_ativo') === 'on', de: hora(form.get('silencio_de')) || '23:00', ate: hora(form.get('silencio_ate')) || '07:00' },
       sessoes_modo: modo, sessoes_rpgs: form.getAll('sessoes_rpgs').map(String).slice(0, 10) };
