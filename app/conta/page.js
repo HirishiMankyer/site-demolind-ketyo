@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { sairDeTodos, gerarMeusCodigos, tirarMeuEmail, adicionarEmail } from '../acoes/seguranca';
 import { semEmail } from '../../lib/guard';
 import ApagarConta from '../../components/ApagarConta';
+import { DoisFatoresConta } from '../../components/DoisFatores';
 import FormAcao from '../../components/FormAcao';
 import FotoPerfil from '../../components/FotoPerfil';
 import AvisoNome from '../../components/AvisoNome';
@@ -125,6 +126,12 @@ export default async function Conta({ searchParams }) {
             ))}
           </ul>
         )}
+      </section>
+
+      <section id="dois-fatores" className="card" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>🔐 Verificação em duas etapas (2FA)</h2>
+        <p className="small" style={{ marginTop: 0 }}>Além da senha, entrar pede um código de 6 números do app autenticador do seu celular. Assim, mesmo que alguém descubra a sua senha, não entra na sua conta. {['narrador', 'editor'].includes(p.cargo) ? 'Para a equipe, é obrigatória.' : 'É opcional, mas recomendada.'}</p>
+        <DoisFatoresConta ativo={!!v.mfa?.ativo} equipe={['narrador', 'editor'].includes(p.cargo)} />
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>

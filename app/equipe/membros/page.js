@@ -5,6 +5,7 @@ import MembroForm from '../../../components/MembroForm';
 import ModeracaoConta, { Pendente } from '../../../components/ModeracaoConta';
 import GuardMembro from '../../../components/GuardMembro';
 import AvisosMembro from '../../../components/AvisosMembro';
+import TirarDoisFatores from '../../../components/TirarDoisFatores';
 import { situacaoDe } from '../../../lib/contas';
 import { COLUNAS_PUBLICAS } from '../../../lib/perfis';
 import BuscaMembros from '../../../components/BuscaMembros';
@@ -34,6 +35,8 @@ export default async function EquipeMembros({ searchParams }) {
   const narrador = ehNarrador(v);
   const sel = (sp?.m && porId[sp.m]) || null;
   const histSel = sel ? (hist || []).filter((h) => h.perfil === sel.id) : [];
+  const { data: com2fa } = narrador ? await sb.rpc('membros_com_2fa') : { data: null };
+  const tem2fa = new Set((com2fa || []).map((x) => (typeof x === 'string' ? x : x.membros_com_2fa)));
   const [{ data: avisosSel }, { data: ativosSel }] = sel ? await Promise.all([
     sb.from('avisos_membro').select('*').eq('perfil', sel.id).order('criado_em', { ascending: false }).limit(50),
     sb.rpc('avisos_ativos', { p: sel.id })
@@ -78,6 +81,7 @@ export default async function EquipeMembros({ searchParams }) {
                 <ModeracaoConta m={m} conta={contas[m.id]} narrador={narrador} euMesmo={m.id === v.id} podeMexer={narrador || m.cargo !== 'editor'} />
                 {m.id !== v.id && <AvisosMembro m={m} avisos={avisosSel || []} ativos={ativosSel || 0} narrador={narrador} podeMexer={narrador || m.cargo !== 'editor'} />}
                 {narrador && m.id !== v.id && <GuardMembro m={m} />}
+                {narrador && m.id !== v.id && com2fa && <TirarDoisFatores m={m} ativo={tem2fa.has(m.id)} />}
                 {histSel.length > 0 && (
                   <div style={{ marginTop: 16 }}>
                     <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Nomes alterados pela equipe</div>

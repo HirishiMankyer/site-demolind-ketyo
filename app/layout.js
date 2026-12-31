@@ -14,6 +14,7 @@ import { clienteServidor } from '../lib/supabase/server';
 import { getViewer, bloqueio } from '../lib/viewer';
 import TelaBloqueio from '../components/TelaBloqueio';
 import AceitarRegras from '../components/AceitarRegras';
+import { PedirCodigo, ExigirDoisFatores } from '../components/DoisFatores';
 import { regrasDoSite, precisaAceitar } from '../lib/regras';
 import { supabaseLigado } from '../lib/supabase/env';
 
@@ -29,12 +30,15 @@ export default async function RootLayout({ children }) {
   const temaConta = v?.perfil?.tema || '';
   // O tema salvo na conta vale em qualquer aparelho; sem conta, vale o do navegador.
   const themeScript = `try{var c=${JSON.stringify(temaConta)};var t=c||localStorage.getItem('dk-tema');if(c)localStorage.setItem('dk-tema',c);document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){}`;
-  const b = bloqueio(v);
+  // 2FA: sem o código desta sessão, nada do site abre; a equipe precisa ter o 2FA ativo
+  const pedirCodigo = !!v?.mfa?.precisaCodigo;
+  const exigir2fa = !!v && !pedirCodigo && ['narrador', 'editor'].includes(v.perfil.cargo) && !v.mfa?.ativo;
+  const b = pedirCodigo || exigir2fa ? null : bloqueio(v);
   // primeiro acesso (ou regras novas): ler e aceitar as regras antes de usar o site
-  const regras = v && !b && v.perfil.cargo !== 'narrador' ? await regrasDoSite() : null;
+  const regras = v && !b && !pedirCodigo && !exigir2fa && v.perfil.cargo !== 'narrador' ? await regrasDoSite() : null;
   const aceitar = precisaAceitar(v, regras);
   let naoLidas = 0;
-  if (v && !b) {
+  if (v && !b && !pedirCodigo && !exigir2fa) {
     const { count } = await (await clienteServidor()).from('notificacoes').select('id', { count: 'exact', head: true }).eq('lida', false).not('tipo', 'in', '(acao_sessao,teste,chat_msg)');
     naoLidas = count || 0;
   }
@@ -46,7 +50,7 @@ export default async function RootLayout({ children }) {
         <meta name="theme-color" content="#3c3489" />
       </head>
       <body>
-        {b ? <TelaBloqueio b={b} nome={v.perfil.nome} /> : <>
+        {pedirCodigo ? <PedirCodigo nome={v.perfil.nome} /> : exigir2fa ? <ExigirDoisFatores nome={v.perfil.nome} cargo={v.perfil.cargo} /> : b ? <TelaBloqueio b={b} nome={v.perfil.nome} /> : <>
           <Topbar viewer={viewer} loginLigado={supabaseLigado} naoLidas={naoLidas} />
           <RegistrarSW />
           {viewer && <Presenca />}

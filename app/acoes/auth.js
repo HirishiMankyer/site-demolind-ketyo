@@ -6,6 +6,7 @@ import { emailInterno, semEmail, gerarCodigosPessoais, contaPor, conferirRobo, h
 import { alertarSeguranca } from '../../lib/alertas';
 import { registrarEvento } from '../../lib/eventosConta';
 import { destinoSeguro } from '../../lib/destino';
+import { tirarFatores } from '../../lib/doisFatores';
 
 const erroPt = (msg = '') => {
   const m = msg.toLowerCase();
@@ -147,6 +148,9 @@ export async function usarGuard(_, form) {
   await admin.from('dk_guard').update({ usado_em: new Date().toISOString() }).eq('id', cod.id);
   const { data: u, error } = await admin.auth.admin.updateUserById(conta.id, { password: senha });
   if (error) return { erro: erroPt(error.message) };
+  // perdeu o celular? o D.K Guard também desliga o 2FA (a pessoa ativa de novo depois)
+  const semFatores = await tirarFatores(admin, conta.id).catch(() => 0);
+  if (semFatores) await alertarSeguranca(conta.id, '🔓 A verificação em duas etapas foi desligada', 'O uso do código D.K Guard desligou o 2FA. Ative de novo na Conta.');
   await alertarSeguranca(conta.id, '🛡 Um código D.K Guard foi usado na sua conta', cod.tipo === 'narrador' ? 'O código que o Narrador gerou foi usado para criar uma senha nova.' : 'Um dos seus códigos pessoais foi usado para criar uma senha nova.');
   const sb = await clienteServidor();
   await sb.auth.signInWithPassword({ email: u.user.email, password: senha });
