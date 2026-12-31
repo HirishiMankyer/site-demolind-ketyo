@@ -1,4 +1,4 @@
-import EnviarDocx from '../../../components/EnviarDocx';
+import EnviarVariasDocx from '../../../components/EnviarVariasDocx';
 import ListaWikisEquipe from '../../../components/ListaWikisEquipe';
 import { loadWiki } from '../../../lib/wiki';
 import { adminLigado } from '../../../lib/supabase/server';
@@ -22,8 +22,8 @@ export default async function EquipeWikis() {
         </span>
       </section>
       <section className="card">
-        <h2 style={{ fontSize: 16, marginTop: 0 }}>Criar página nova</h2>
-        <EnviarDocx narrador={ehNarrador(v)} />
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Enviar wikis (.docx)</h2>
+        <EnviarVariasDocx narrador={ehNarrador(v)} existentes={w.pages.map((p) => ({ slug: p.slug, name: p.name }))} />
       </section>
       <section className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Ocultas e rascunhos ({fora.length})</h2>
