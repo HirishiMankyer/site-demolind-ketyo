@@ -29,7 +29,7 @@ export default async function Protagonistas() {
       {!atuais.length && <div className="card small muted">Nenhum protagonista cadastrado ainda.</div>}
       {agruparPorRpg(atuais).map((g) => (
         <section key={g.rpg} style={{ marginBottom: 24 }}>
-          <h2 className="dk-h1" style={{ background: '#1f6f43', borderLeftColor: '#0f3d24' }}>{g.rpg.toUpperCase()}</h2>
+          <h2 className="dk-faixa" style={{ background: '#1f6f43', borderLeftColor: '#0f3d24' }}>{g.rpg.toUpperCase()}</h2>
           <div className="fichas">{g.lista.map((p) => <Ficha key={p.id} p={p} {...props} />)}</div>
         </section>
       ))}

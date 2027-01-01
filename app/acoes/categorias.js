@@ -75,3 +75,19 @@ export async function moverPaginas(nomes, pasta, modo = 'mover') {
     return await gravar({ ...c, paginas });
   } catch (e) { return { erro: e.message }; }
 }
+
+// Pastas de várias páginas de uma vez: { "Nome da página": ["Terminologia/Witsis", …] }
+// Lista vazia = a página volta à pasta que o .docx indica.
+export async function definirPastasVarias(mapa) {
+  try {
+    const entradas = Object.entries(mapa || {}).slice(0, 2000);
+    if (!entradas.length) return { ok: true };
+    const c = await categoriasAtuais();
+    const paginas = { ...(c.paginas || {}) };
+    for (const [nome, pastas] of entradas) {
+      const l = listaPastas(pastas);
+      if (l.length) paginas[String(nome)] = l; else delete paginas[String(nome)];
+    }
+    return await gravar({ ...c, paginas });
+  } catch (e) { return { erro: e.message }; }
+}

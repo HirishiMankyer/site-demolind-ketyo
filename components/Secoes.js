@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { Block, Runs, group, anchor } from './Blocks';
 
 // Nível de cada título: Seção 1, Nome 2, Tópico 3, Subnome 4, Item 5
@@ -75,5 +76,24 @@ export function Sumario({ itens, onIr, ativo, aberto = true }) {
         ))}
       </ol>
     </details>
+  );
+}
+
+// Um botão só: recolhe tudo quando há tópicos abertos; abre tudo quando está tudo recolhido.
+export function BotaoDobrar({ caixa, compacto = false }) {
+  const [algumAberto, setAlgumAberto] = useState(true);
+  useEffect(() => {
+    const el = caixa.current; if (!el) return;
+    const ver = () => setAlgumAberto(!!el.querySelector('details.dk-sec[open]') || !el.querySelector('details.dk-sec'));
+    ver();
+    el.addEventListener('toggle', ver, true);
+    return () => el.removeEventListener('toggle', ver, true);
+  });
+  const rotulo = algumAberto ? 'Recolher tudo' : 'Abrir tudo';
+  return (
+    <button type="button" className="btn" title={algumAberto ? 'Recolher todos os tópicos' : 'Abrir todos os tópicos'} aria-label={algumAberto ? 'Recolher todos os tópicos' : 'Abrir todos os tópicos'}
+      onClick={() => { abrirTodos(caixa.current, !algumAberto); setAlgumAberto(!algumAberto); }}>
+      {compacto ? (algumAberto ? '⊟' : '⊞') : `${algumAberto ? '⊟' : '⊞'} ${rotulo}`}
+    </button>
   );
 }

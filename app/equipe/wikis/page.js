@@ -1,6 +1,7 @@
 import EnviarVariasDocx from '../../../components/EnviarVariasDocx';
 import ListaWikisEquipe from '../../../components/ListaWikisEquipe';
-import { loadWiki } from '../../../lib/wiki';
+import { loadWiki, pageFolders } from '../../../lib/wiki';
+import { todasAsPastas } from '../../../lib/pastas';
 import { adminLigado } from '../../../lib/supabase/server';
 import { getViewer, ehNarrador } from '../../../lib/viewer';
 
@@ -23,7 +24,7 @@ export default async function EquipeWikis() {
       </section>
       <section className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Enviar wikis (.docx)</h2>
-        <EnviarVariasDocx narrador={ehNarrador(v)} existentes={w.pages.map((p) => ({ slug: p.slug, name: p.name }))} />
+        <EnviarVariasDocx narrador={ehNarrador(v)} existentes={w.pages.map((p) => ({ slug: p.slug, name: p.name, pastas: p.abaDe ? [] : pageFolders(p, w.conf) }))} conf={{ pastas: w.conf.pastas, subcategorias: w.conf.subcategorias, renomes: w.conf.renomes }} pastas={todasAsPastas(w.conf)} />
       </section>
       <section className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Ocultas e rascunhos ({fora.length})</h2>

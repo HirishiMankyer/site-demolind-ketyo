@@ -97,7 +97,7 @@ export default async function WikiPage({ params, searchParams }) {
             <div className="muted" style={{ marginTop: 10 }}>Categorias: {page.categories.join(', ') || '—'}</div>
           </div>
           <Comentarios tipo="wiki" alvo={page.slug} eu={v?.id} equipe={equipe} />
-          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastasAtuais={folders} pastasForcadas={listaPastas(w.conf.paginas?.[page.name])} nomePagina={page.name} pastas={todasAsPastas(w.conf)} />}
+          {equipe && <WikiEquipe slug={page.slug} estado={page.estado} versoes={page.versoes} versaoAtual={page.versao} narrador={narrador} pastasAtuais={folders} pastasForcadas={listaPastas(w.conf.paginas?.[page.name])} nomePagina={page.name} pastas={todasAsPastas(w.conf)} abas={(page.abas || []).filter((a) => a.slug !== page.slug && w.bySlug[a.slug]).map((a) => ({ slug: a.slug, nome: w.bySlug[a.slug].name }))} />}
         </main>
       </div>
     </div>

@@ -25,7 +25,7 @@ export default function TextoRegras({ texto, termos = {} }) {
           );
         }
         if (t.startsWith('### ')) return <h4 key={i} className="dk-h3" style={{ background: '#ccddff', borderLeftColor: '#002b80', borderBottomColor: '#002b80' }}>{t.slice(4)}</h4>;
-        if (t.startsWith('## ')) { const c = CORES[sec++ % CORES.length]; return <h3 key={i} className="dk-h1" style={{ background: c, borderLeftColor: '#111' }}>{t.slice(3)}</h3>; }
+        if (t.startsWith('## ')) { const c = CORES[sec++ % CORES.length]; return <h3 key={i} className="dk-faixa" style={{ background: c, borderLeftColor: '#111' }}>{t.slice(3)}</h3>; }
         if (t.startsWith('# ')) return <h2 key={i} className="regras-titulo">{t.slice(2)}</h2>;
         return <p key={i} className="regras-linha">{negrito(t)}</p>;
       })}

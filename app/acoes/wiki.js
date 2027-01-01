@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { getViewer, ehEquipe, ehNarrador } from '../../lib/viewer';
 import { arquivosDoRepositorio, conferirDocx, slugify } from '../../lib/wiki';
+import { definirPastasVarias } from './categorias';
 
 const atualizar = () => revalidateTag('wiki', { expire: 0 });
 
@@ -39,13 +40,16 @@ export async function registrarVersao({ slug, caminho, nomeArquivo, rascunho, no
     if (novaPagina) {
       const nome = nomeArquivo.replace(/\.docx$/i, '').normalize('NFC').trim();
       if (slugify(nome) !== slug) return { erro: 'Nome do arquivo inválido.' };
-      const existe = arquivosDoRepositorio().some((r) => r.slug === slug) || (await sb.from('wiki_paginas').select('slug').eq('slug', slug).maybeSingle()).data;
+      // uma página do repositório que foi apagada pode ser criada de novo
+      const apagada = (await admin.from('wiki_apagadas').select('slug').eq('slug', slug).maybeSingle()).data;
+      const existe = (!apagada && arquivosDoRepositorio().some((r) => r.slug === slug)) || (await sb.from('wiki_paginas').select('slug').eq('slug', slug).maybeSingle()).data;
       if (existe) return { erro: `Já existe a página "${nome}". Abra-a e use "Enviar nova versão".` };
       const est = ehNarrador(v) && ['publicada', 'oculta', 'rascunho'].includes(estado) ? estado : 'rascunho';
       const { error } = await sb.from('wiki_paginas').insert({ slug, nome, estado: est, versao_atual: 1 });
       if (error) return { erro: error.message };
       const { error: e2 } = await sb.from('wiki_versoes').insert({ slug, numero: 1, arquivo: caminho, nome_arquivo: nomeArquivo, rascunho: false, enviado_por: v.id });
       if (e2) return { erro: e2.message };
+      if (apagada) await admin.from('wiki_apagadas').delete().eq('slug', slug);
       atualizar();
       return { ok: true, slug };
     }
@@ -115,5 +119,30 @@ export async function salvarNotas(slug, numero, notas) {
     if (error) return { erro: /salvar_notas_wiki/.test(error.message) ? 'Falta rodar o wiki-datas-e-apagadas.sql no Supabase.' : error.message };
     atualizar();
     return { ok: true };
+  } catch (err) { return { erro: err.message }; }
+}
+
+// Apaga wikis de vez (só o Narrador): versões, arquivos, notificações, leituras, visitas e comentários.
+// Também tira as páginas das pastas escolhidas em Categorias.
+export async function apagarWikis(paginas) {
+  try {
+    const v = await getViewer();
+    if (!ehNarrador(v)) return { erro: 'Só o Narrador apaga wikis.' };
+    const lista = (paginas || []).filter((p) => p && p.slug).slice(0, 500);
+    if (!lista.length) return { erro: 'Escolha pelo menos uma página.' };
+    const sb = await clienteServidor();
+    const admin = clienteAdmin();
+    const feitas = [], erros = [];
+    for (const p of lista) {
+      const { data, error } = await sb.rpc('apagar_wiki', { p_slug: String(p.slug), p_nome: String(p.nome || p.slug) });
+      if (error) { erros.push(`${p.nome || p.slug}: ${/apagar_wiki/.test(error.message) ? 'falta rodar o apagar-wiki.sql no Supabase' : error.message}`); continue; }
+      if (admin && data?.length) await admin.storage.from('wiki').remove(data);
+      feitas.push(p);
+    }
+    if (feitas.length) {
+      await definirPastasVarias(Object.fromEntries(feitas.filter((p) => p.nome).map((p) => [p.nome, []])));
+      atualizar();
+    }
+    return { ok: true, apagadas: feitas.length, erros };
   } catch (err) { return { erro: err.message }; }
 }

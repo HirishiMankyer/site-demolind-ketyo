@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Block, Runs } from './Blocks';
 import { secoesDe } from '../lib/secoes';
-import { BlocosSecoes, Sumario, itensDoSumario, abrirAte, abrirTodos } from './Secoes';
+import { BlocosSecoes, Sumario, itensDoSumario, abrirAte, BotaoDobrar } from './Secoes';
 import { alvoDaBusca, normCmp, rolarAteTrecho } from '../lib/textoBusca';
 
 
@@ -306,8 +306,7 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
       </div>
       {mode === 'pagina' && (
         <div className="row dk-dobras">
-          <button className="btn" onClick={() => abrirTodos(art.current, false)}>Recolher tudo</button>
-          <button className="btn" onClick={() => abrirTodos(art.current, true)}>Abrir tudo</button>
+          <BotaoDobrar caixa={art} />
         </div>
       )}
       {leitura?.ativo && (

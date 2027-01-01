@@ -1,4 +1,5 @@
 'use client';
+import ApagarWikis from './ApagarWikis';
 import Link from 'next/link';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -15,7 +16,7 @@ const rotuloAtual = (p, todas) => {
 };
 
 // Escolher várias páginas e mandar todas para uma pasta
-export default function MoverVarias({ paginas, pastas }) {
+export default function MoverVarias({ paginas, pastas, narrador = true }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [de, setDe] = useState('');
@@ -74,6 +75,11 @@ export default function MoverVarias({ paginas, pastas }) {
         <button className="btn" disabled={!sel.size || pend} title="Tira só desta pasta; se ficar sem nenhuma, volta à do .docx" onClick={() => mover(para, 'tirar')}>Tirar desta</button>
         <button className="btn" disabled={!sel.size || pend} title="Tira a pasta escolhida à mão e volta a usar a categoria do .docx" onClick={() => mover('')}>Voltar à pasta do .docx</button>
       </div>
+      {narrador && sel.size > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <ApagarWikis key={[...sel].join('|')} rotulo={`Apagar ${sel.size === 1 ? 'a marcada' : `as ${sel.size} marcadas`}`} paginas={paginas.filter((p) => sel.has(p.nome)).map((p) => ({ slug: p.slug, nome: p.nome }))} depois={() => { setSel(new Set()); router.refresh(); }} />
+        </div>
+      )}
       {msg?.erro && <div className="msg erro" style={{ marginTop: 8 }}>{msg.erro}</div>}
       {msg?.ok && <div className="msg ok" style={{ marginTop: 8 }}>{msg.ok}</div>}
     </section>
