@@ -1018,3 +1018,33 @@ body.puxando iframe { pointer-events: none; }
 /* Verificação em duas etapas */
 .codigo-2fa { width: 150px; font-size: 22px; letter-spacing: 6px; text-align: center; font-variant-numeric: tabular-nums; }
 .chave-2fa { font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all; background: var(--surf2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 4px 0 6px; }
+
+/* ---------- tópicos que abrem e fecham + sumário ---------- */
+.dk-sec > summary { list-style: none; cursor: pointer; position: relative; display: block; }
+.dk-sec > summary::-webkit-details-marker { display: none; }
+.dk-sec > summary::after { content: '\25BE'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 13px; line-height: 1; color: var(--muted, #6b7280); padding: 3px 5px; border-radius: 4px; }
+.dk-sec:not([open]) > summary::after { content: '\25B8'; }
+.dk-sec > summary:hover::after { background: color-mix(in srgb, var(--muted, #6b7280) 15%, transparent); }
+.dk-sec-1 > summary::after { color: #1f2937; }
+[data-theme='dark'] .dk-sec-1 > summary::after { color: #e5e7eb; }
+.dk-sec-2 > summary::after, .dk-sec-3 > summary::after, .dk-sec-4 > summary::after, .dk-sec-5 > summary::after { top: calc(50% + 4px); }
+.dk-sec:not([open]) > summary > * { margin-bottom: 8px; }
+.dk-dobras { gap: 6px; margin: -8px 0 12px; }
+.dk-dobras .btn { padding: 3px 10px; font-size: 12px; }
+.dk-sumario { display: inline-block; min-width: 260px; max-width: 100%; border: 1px solid var(--border, #d5dce6); border-radius: 8px; background: var(--surface, #f6f7f9); padding: 8px 14px 10px; margin: 0 0 18px; font-size: 14px; }
+[data-theme='dark'] .dk-sumario { background: #1b1b21; }
+.dk-sumario > summary { cursor: pointer; font-weight: 700; letter-spacing: 1px; user-select: none; }
+.dk-sumario ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.dk-sumario li button { all: unset; cursor: pointer; display: block; padding: 2px 0; line-height: 1.4; color: var(--link, #2563eb); }
+.dk-sumario li button:hover { text-decoration: underline; }
+.dk-sumario li.on button { font-weight: 700; }
+.dk-sumario .num { color: var(--muted, #6b7280); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.dk-sumario .nv-1 { font-weight: 600; margin-top: 4px; }
+.dk-sumario .nv-2 { padding-left: 18px; }
+.dk-sumario .nv-3 { padding-left: 36px; font-size: 13.5px; }
+.dk-sumario .nv-4 { padding-left: 54px; font-size: 13px; }
+.painel-busca { display: flex; gap: 4px; align-items: center; margin: 8px 0 6px; }
+.painel-busca .input { flex: 1; min-width: 0; }
+.painel-busca .btn { padding: 3px 8px; }
+.painel-wiki-corpo .dk-sumario { display: block; min-width: 0; }
+mark.atual { outline: 2px solid #f59e0b; }

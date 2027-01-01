@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Blocks, Block, Runs, anchor } from './Blocks';
+import { Block, Runs } from './Blocks';
 import { secoesDe } from '../lib/secoes';
+import { BlocosSecoes, Sumario, itensDoSumario, abrirAte, abrirTodos } from './Secoes';
 import { alvoDaBusca, normCmp, rolarAteTrecho } from '../lib/textoBusca';
 
 
@@ -130,7 +131,17 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
     return () => { cancelado = true; clearTimeout(t); };
   }, [mode, largura, step, geo, units]);
   const nSheets = sheets?.length || 0;
-  const toc = useMemo(() => !sheets ? [] : units.filter((u) => u.b.kind === 'h1').map((u) => ({ text: u.b.text, id: anchor(u.b.text), sheet: sheets.findIndex((s) => s.some((x) => x.orig === u.orig)) })), [units, sheets]);
+  // no modo livro só as folhas à vista existem na tela, então cada Seção leva o próprio número (01, 02…)
+  const numSecao = useMemo(() => { const m = new Map(); let n = 0; for (const b of blocks) if (b.kind === 'h1') m.set(b, ++n); return m; }, [blocks]);
+  // sumário: Seções, Nomes, Tópicos e Subnomes, cada um no seu nível; no modo livro, cada item sabe em que folha está
+  const sumario = useMemo(() => itensDoSumario(blocks).map((t) => ({ ...t, sheet: sheets ? sheets.findIndex((s) => s.some((x) => x.orig === t.b)) : -1 })), [blocks, sheets]);
+  const irPara = (t) => {
+    if (mode === 'livro') { if (t.sheet >= 0) go(t.sheet); return; }
+    const el = [...(art.current?.querySelectorAll('[id]') || [])].find((x) => x.id === t.id && x.textContent.trim() === t.texto.trim()) || document.getElementById(t.id);
+    if (!el) return;
+    abrirAte(el);
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
 
   // ---------- progresso de leitura (só para quem entrou na conta) ----------
   const art = useRef(null);
@@ -269,7 +280,7 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
       if (any >= 0) go(any);
     } else {
       const el = [...(box.current?.querySelectorAll('mark') || [])][0];
-      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (el) { abrirAte(el); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     }
   };
 
@@ -293,6 +304,12 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
         <input id="busca-pagina" className="search" style={{ width: 200 }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && findQ()} placeholder="Ex.: Preceito" />
         <button className="btn" onClick={findQ}>Buscar</button>
       </div>
+      {mode === 'pagina' && (
+        <div className="row dk-dobras">
+          <button className="btn" onClick={() => abrirTodos(art.current, false)}>Recolher tudo</button>
+          <button className="btn" onClick={() => abrirTodos(art.current, true)}>Abrir tudo</button>
+        </div>
+      )}
       {leitura?.ativo && (
         <div className="progresso" title="Até onde você já leu esta página. Fica salvo na sua conta; recomeça quando a wiki é atualizada.">
           <div className="barra"><span style={{ width: pct + '%' }} /></div>
@@ -308,16 +325,11 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
           <div ref={medidor} />
         </div>
       )}
+      <Sumario itens={sumario} onIr={irPara} ativo={mode === 'livro' ? (t) => t.sheet >= start && t.sheet < start + step : undefined} />
       {mode === 'pagina' ? (
-        <article ref={art}><Blocks blocks={blocks} q={q} /></article>
+        <article ref={art}><BlocosSecoes blocks={blocks} q={q} /></article>
       ) : (
         <>
-          {toc.length > 0 && (
-            <details className="small" style={{ marginBottom: 10 }}>
-              <summary style={{ cursor: 'pointer' }}>Sumário</summary>
-              <div className="row" style={{ gap: 6, marginTop: 6 }}>{toc.map((t) => <button key={t.id} className={`btn ${t.sheet >= start && t.sheet < start + step ? 'on' : ''}`} onClick={() => go(t.sheet)}>{t.text}</button>)}</div>
-            </details>
-          )}
           <div className="fiel-livro" onTouchStart={tocou} onTouchEnd={soltou}>
             {!sheets && <p className="small muted" style={{ padding: 20 }}>Montando as páginas…</p>}
             {sheets && (
@@ -325,7 +337,7 @@ export default function WikiReader({ slug, blocks, previews, leitura, chaveModo 
                 {sheets.slice(start, start + step).map((sh, k) => (
                   <div key={start + k} className="fiel-moldura" style={{ width: geo.w * geo.escala, height: geo.h * geo.escala }}>
                     <div className="fiel-folha wiki-folha" style={{ width: geo.w, height: geo.h, padding: `${geo.m.top}px ${geo.m.right}px ${geo.m.bottom}px ${geo.m.left}px`, transform: geo.escala !== 1 ? `scale(${geo.escala})` : undefined }}>
-                      {sh.map((u, i) => <div key={i} style={{ display: 'flow-root' }}><Unidade u={u} q={q} /></div>)}
+                      {sh.map((u, i) => <div key={i} style={{ display: 'flow-root', counterSet: numSecao.has(u.orig) ? `secao ${numSecao.get(u.orig) - 1}` : undefined }}><Unidade u={u} q={q} /></div>)}
                     </div>
                     <div className="fiel-num">{start + k + 1}</div>
                   </div>
