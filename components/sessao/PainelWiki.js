@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Blocks } from '../Blocks';
+import Infobox from '../Infobox';
 
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -44,6 +45,10 @@ export default function PainelWiki({ pagina, abrir, paginas, fichas }) {
               <a className="small wl" href={`/wiki/${dados.slug}`} target="_blank" rel="noopener">abrir na wiki</a>
             </div>
             {dados.estado !== 'publicada' && <div className="aviso-equipe" style={{ marginTop: 8 }}>{dados.estado === 'oculta' ? 'Wiki oculta' : 'Rascunho'}: só a equipe vê.</div>}
+            {dados.abas?.length > 1 && (
+              <div className="painel-abas" role="tablist">{dados.abas.map((a) => <button key={a.slug} className="btn" role="tab" aria-pressed={a.slug === dados.slug} onClick={() => abrir(a.slug)}>{a.nome}</button>)}</div>
+            )}
+            {dados.ficha && <Infobox ficha={dados.ficha} slugFoto={dados.fotoSlug} temFoto={dados.temFoto} fechada compacta />}
             <Blocks blocks={dados.blocks} q={q} />
           </>
         )}
