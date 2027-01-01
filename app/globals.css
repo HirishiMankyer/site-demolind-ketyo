@@ -969,7 +969,20 @@ body.puxando iframe { pointer-events: none; }
 .wiki-com-ficha:has(.fiel-livro) > .ficha { float: none; margin: 0 auto 18px; }
 .ficha-personagem-atual { --f1: #14307a; --f2: #c9d6f5; --f3: #f3f6fd; }
 .ficha-caminho { --f1: #23164f; --f2: #e9d9a6; --f3: #f4f0ff; }
-.ficha-titulo { background: var(--f1); color: #fff; text-align: center; font-weight: 700; letter-spacing: 3px; font-size: 15px; padding: 9px 10px; list-style: none; cursor: default; }
+.ficha-titulo { background: var(--f1); color: #fff; text-align: center; font-weight: 700; letter-spacing: 3px; font-size: 15px; padding: 9px 10px; list-style: none; cursor: pointer; user-select: none; }
+.ficha-titulo::after { content: ' \25BE'; font-size: 12px; opacity: .8; }
+.ficha-cel:not([open]) > .ficha-titulo::after { content: ' \25B8'; }
+.ficha-grupo > summary { list-style: none; cursor: pointer; user-select: none; }
+.ficha-grupo > summary::-webkit-details-marker { display: none; }
+.ficha-grupo > summary h3::after { content: ' \25BE'; font-size: 10px; }
+.ficha-grupo:not([open]) > summary h3::after { content: ' \25B8'; }
+.ficha-grupo > summary:hover h3 { filter: brightness(.96); }
+.ficha-sem-titulo { height: 0; }
+/* painel da sessão: a ficha ocupa a largura do painel, sem ficar ao lado do texto */
+.ficha.ficha-compacta { float: none; width: auto; margin: 8px 0 14px; }
+.ficha-compacta .ficha-img img { max-height: 220px; object-fit: contain; }
+.painel-abas { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0 4px; }
+.painel-abas .btn { padding: 3px 9px; font-size: 11.5px; letter-spacing: 1px; font-weight: 700; }
 .ficha-titulo::-webkit-details-marker { display: none; }
 .ficha-img { margin: 0; padding: 10px; text-align: center; }
 .ficha-img img { max-width: 100%; max-height: 360px; border-radius: 6px; cursor: zoom-in; }
@@ -984,9 +997,6 @@ body.puxando iframe { pointer-events: none; }
 .ficha-inteira { padding: 6px 10px; text-align: center; border-top: 1px solid var(--border); white-space: pre-line; }
 @media (max-width: 760px) {
   .ficha { float: none; width: auto; margin: 0 0 16px; }
-  .ficha-titulo { cursor: pointer; }
-  .ficha-titulo::after { content: ' ▾'; font-size: 12px; }
-  .ficha-cel:not([open]) .ficha-titulo::after { content: ' ▸'; }
   .barra-abas .aba { min-width: 30%; font-size: 11px; letter-spacing: .5px; padding: 7px 4px; }
 }
 
