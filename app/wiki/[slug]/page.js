@@ -9,6 +9,8 @@ import ApelidosWiki from '../../../components/ApelidosWiki';
 import Comentarios from '../../../components/Comentarios';
 import WikiReader from '../../../components/WikiReader';
 import WikiTree from '../../../components/WikiTree';
+import Infobox from '../../../components/Infobox';
+import BarraAbas from '../../../components/BarraAbas';
 import WikiEquipe from '../../../components/WikiEquipe';
 import DefinirLocal from '../../../components/DefinirLocal';
 import ContarVisita from '../../../components/ContarVisita';
@@ -49,6 +51,10 @@ export default async function WikiPage({ params, searchParams }) {
   const atualizada = vista ? (info.atualizada || dataCurta(info.enviadoEm)) : page.publicadaEm ? (page.atualizadaEm ? dataPorExtenso(page.atualizadaEm) : '') : info.atualizada;
   const leitura = vista ? { ativo: false } : await leituraDaPagina(w, page, blocks);
   const marcas = marcasDeLeitura(await minhasLeituras(), w.pages);
+  // abas: a página principal guarda a barra e a infobox; as abas mostram as mesmas
+  const principal = page.abaDe ? w.bySlug[page.abaDe] || page : page;
+  // a infobox fica só na aba GERAL (a página principal); as outras abas usam a largura toda
+  const ficha = page.abaDe ? null : (vista ? (vista.data.ficha || null) : page.ficha);
 
   return (
     <div className="wrap">
@@ -73,11 +79,15 @@ export default async function WikiPage({ params, searchParams }) {
             </div>
           )}
           <div className="small muted">{folders.map((f) => 'Wiki › ' + f.split('/').join(' › ')).join(' · ')}</div>
-          <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{info.title}</h1>
+          <h1 style={{ margin: '6px 0 4px', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>{page.abaDe ? principal.title : info.title}</h1>
+          <BarraAbas abas={principal.abas} atual={page.slug} />
           <div className="small muted" style={{ marginBottom: 16 }}>
             {info.file} · versão {info.versao} {postada && <>· postada em {postada}</>} {atualizada && <>· atualizada em {atualizada}</>}{!vista && <NovidadesWiki slug={page.slug} nome={page.name} notas={page.notas} quando={atualizada} />}
           </div>
-          <WikiReader key={`${page.slug}-${info.versao}`} slug={page.slug} blocks={blocks} previews={previews} leitura={leitura} />
+          <div className={ficha ? 'wiki-com-ficha' : undefined}>
+            {ficha && <Infobox ficha={ficha} slugFoto={principal.slug} temFoto={principal.temFoto} />}
+            <div className="wiki-texto"><WikiReader key={`${page.slug}-${info.versao}`} slug={page.slug} blocks={blocks} previews={previews} leitura={leitura} /></div>
+          </div>
           <div className="card small" style={{ marginTop: 28 }}>
             <b>Citado em</b>
             <div style={{ marginTop: 6, lineHeight: 1.9 }}>
