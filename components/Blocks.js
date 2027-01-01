@@ -22,9 +22,15 @@ export function Runs({ runs, q, hideLinks }) {
 const hx = (c) => (c ? '#' + c : undefined);
 
 export function Block({ b, q }) {
-  if (b.kind === 'h1') return <h2 id={anchor(b.text)} className="dk-h1" style={{ background: hx(b.fill) || '#3d5c5c', borderLeftColor: hx(b.border) || '#00384d' }}>{b.text}</h2>;
-  if (b.kind === 'h2') return <h3 id={anchor(b.text)} className="dk-h2" style={{ background: hx(b.fill) || '#99ccff', borderColor: hx(b.border) || '#00384d' }}>{b.text}</h3>;
-  if (/^h[3-6]$/.test(b.kind)) return <h4 id={anchor(b.text)} className="dk-h3" style={{ background: hx(b.fill) || '#ccddff', borderLeftColor: hx(b.border) || '#002b80', borderBottomColor: hx(b.border) || '#002b80' }}>{b.text}</h4>;
+  // Tópicos no estilo "faixa que esmaece": a cor de cada um vem do .docx (--c = cor, --e = cor da borda)
+  // na Seção a cor é o fundo da faixa; nos outros níveis, a cor de destaque é a da borda (o fundo é claro)
+  const cores = (padrao, borda) => ({ '--c': hx(b.fill) || padrao, '--e': hx(b.border) || borda });
+  const destaque = (padrao) => ({ '--c': hx(b.border) || hx(b.fill) || padrao });
+  if (b.kind === 'h1') return <h2 id={anchor(b.text)} className="dk-h1" style={cores('#3d5c5c', '#00384d')}><span className="dk-h1-t">{b.text}</span></h2>;
+  if (b.kind === 'h2') return <h3 id={anchor(b.text)} className="dk-h2" style={destaque('#3d6fb5')}>{b.text}</h3>;
+  if (b.kind === 'h3') return <h4 id={anchor(b.text)} className="dk-h3" style={destaque('#2f5fb3')}>{b.text}</h4>;
+  if (b.kind === 'h4') return <h5 id={anchor(b.text)} className="dk-h4" style={destaque('#002b80')}>{b.text}</h5>;
+  if (/^h[5-6]$/.test(b.kind)) return <h6 id={anchor(b.text)} className="dk-h5" style={destaque('#002b80')}>{b.text}</h6>;
   if (b.kind === 'table') return (
     <table className="dk-table"><tbody>{b.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell.map((runs, k) => <div key={k}><Runs runs={runs} q={q} /></div>)}</td>)}</tr>)}</tbody></table>
   );
