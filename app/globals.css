@@ -965,6 +965,8 @@ body.puxando iframe { pointer-events: none; }
 [data-theme='dark'] .barra-abas .aba.on { background: #3b5bc4; color: #fff; }
 .wiki-com-ficha { display: flow-root; }
 .ficha { --f1: #3c3489; --f2: #d9d5f3; --f3: #f1effb; float: right; width: 300px; margin: 0 0 16px 22px; border: 1px solid var(--f1); border-radius: 8px; overflow: hidden; background: var(--bg); font-size: 13px; }
+/* no modo livro a infobox não fica ao lado: o livro precisa da largura toda, então ela vai acima, centralizada */
+.wiki-com-ficha:has(.fiel-livro) > .ficha { float: none; margin: 0 auto 18px; }
 .ficha-personagem-atual { --f1: #14307a; --f2: #c9d6f5; --f3: #f3f6fd; }
 .ficha-caminho { --f1: #23164f; --f2: #e9d9a6; --f3: #f4f0ff; }
 .ficha-titulo { background: var(--f1); color: #fff; text-align: center; font-weight: 700; letter-spacing: 3px; font-size: 15px; padding: 9px 10px; list-style: none; cursor: default; }
