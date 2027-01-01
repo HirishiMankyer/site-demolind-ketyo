@@ -55,11 +55,11 @@ export default async function Sessoes() {
           <NovaSessao padrao={paraInput(amanha)} proximos={proximos} jogadores={jogadores} />
         </section>
       )}
-      <h2 className="dk-h1" style={{ background: '#002b80', borderLeftColor: '#001a4d', marginTop: 0 }}>PRÓXIMAS SESSÕES</h2>
+      <h2 className="dk-faixa" style={{ background: '#002b80', borderLeftColor: '#001a4d', marginTop: 0 }}>PRÓXIMAS SESSÕES</h2>
       <ListaSessoes lista={proximas} narrador={narrador} proximos={proximos} jogadores={jogadores} capitulos={capitulos} seguidas={seguidas} vazio="Nenhuma sessão marcada por enquanto." />
       {recentes.length > 0 && (
         <>
-          <h2 className="dk-h1" style={{ background: '#3d5c5c', borderLeftColor: '#00384d' }}>CAPÍTULOS RECENTES</h2>
+          <h2 className="dk-faixa" style={{ background: '#3d5c5c', borderLeftColor: '#00384d' }}>CAPÍTULOS RECENTES</h2>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
             {recentes.map((g) => (
               <div key={g.rpg} className="card">
@@ -79,7 +79,7 @@ export default async function Sessoes() {
       )}
       {passadas.some((x) => x.capitulo && capitulos[x.capitulo]) && (
         <>
-          <h2 className="dk-h1" style={{ background: '#4d4d4d', borderLeftColor: '#262626' }}>AGENDA: SESSÕES ANTERIORES</h2>
+          <h2 className="dk-faixa" style={{ background: '#4d4d4d', borderLeftColor: '#262626' }}>AGENDA: SESSÕES ANTERIORES</h2>
           <ListaSessoes lista={passadas.filter((x) => x.capitulo && capitulos[x.capitulo])} narrador={false} capitulos={capitulos} vazio="" />
         </>
       )}

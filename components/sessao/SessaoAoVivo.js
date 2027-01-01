@@ -227,6 +227,15 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
   const [semCab, setSemCab] = useState(false);
   useEffect(() => { try { setSemCab(localStorage.getItem('dk-sem-cab') === '1'); } catch {} }, []);
   const trocarCab = (v) => { setSemCab(v); try { localStorage.setItem('dk-sem-cab', v ? '1' : '0'); } catch {} };
+  // Ocultar máximo (só no celular): some a barra do site, o cabeçalho e os painéis; ficam o título e as abas da sessão
+  const [maxCel, setMaxCel] = useState(false);
+  useEffect(() => { try { setMaxCel(localStorage.getItem('dk-max-cel') === '1'); } catch {} }, []);
+  const trocarMax = (v) => { setMaxCel(v); if (v) setPainel(null); try { localStorage.setItem('dk-max-cel', v ? '1' : '0'); } catch {} };
+  const maxAtivo = celular && maxCel;
+  useEffect(() => {
+    document.body.classList.toggle('sessao-max', maxAtivo);
+    return () => document.body.classList.remove('sessao-max');
+  }, [maxAtivo]);
   useEffect(() => {
     const sb = clienteNavegador(); let vivo = true;
     const ver = async () => { const { data } = await sb.rpc('membros_online'); if (vivo && data) { setOnline(new Set(data.map((m) => m.id))); setPresentes(data); } };
@@ -604,6 +613,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
     <div className="sessao-tela" ref={telaRef} style={{ gridTemplateColumns: cols }} onTouchStart={iniToque} onTouchEnd={fimToque}>
       <nav className="sessao-abas" aria-label="Seções da sessão">
         {[['cena', 'Cena'], ['lado', 'Chats e wiki'], ['capitulos', 'Capítulos']].map(([k, t]) => <button key={k} className="btn" aria-pressed={aba === k} onClick={() => setAba(k)}>{t}{k === 'lado' && <Contador itens={naoVistas} />}{k === 'capitulos' && <Contador itens={Object.entries(naoLidasCaps).filter(([id]) => Number(id) !== cap.id).flatMap(([, l]) => l).map((i, n) => ({ ...i, chave: i.grupo + i.chave + n }))} />}</button>)}
+        {maxAtivo && aba !== 'cena' && <button className="btn sair-max" aria-label="Mostrar tudo de novo" title="Mostrar tudo de novo" onClick={() => trocarMax(false)}>⤡</button>}
       </nav>
 
       {esqFechada && !celular ? (
@@ -630,18 +640,20 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
       )}
 
       <main className={`sessao-centro ${aba === 'cena' ? 'mostrar' : ''}`}>
-        {semCab && (
-          <div className="sessao-cab-mini">
+        {(semCab || maxAtivo) && (
+          <div className={`sessao-cab-mini ${maxAtivo ? 'max' : ''}`}>
             <span className={`estado ${encerrado ? 'fim' : objecao ? 'objecao' : cap.estado === 'pausado' ? 'pausa' : cap.turno}`}>{estadoTxt}</span>{cap.estado === 'pausado' && !encerrado && <span className="small muted volta-tag"> {textoRetorno(cap, true)}</span>}
             <span className="small muted" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rotuloRpg(cap)} · Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}</span>
             <Contador itens={daSessao} />
             <span className="com-contador">
-              <button className="btn" onClick={() => trocarCab(false)} aria-label="Mostrar cabeçalho">▾ Mostrar cabeçalho</button>
+              {maxAtivo
+                ? <button className="btn" onClick={() => trocarMax(false)} aria-label="Mostrar tudo de novo" title="Mostrar tudo de novo">⤡ Mostrar</button>
+                : <button className="btn" onClick={() => trocarCab(false)} aria-label="Mostrar cabeçalho">▾ Mostrar cabeçalho</button>}
               {edicoesPend > 0 && <BalaoEdicoes n={edicoesPend} onClick={() => setPainel('edicoes')} />}
             </span>
           </div>
         )}
-        <header className="sessao-cab" hidden={semCab}>
+        <header className="sessao-cab" hidden={semCab || maxAtivo}>
           <div style={{ minWidth: 0 }}>
             <div className="small muted">{rotuloRpg(cap)}</div>
             <h1>Capítulo {cap.numero}{cap.titulo ? ` · ${cap.titulo}` : ''}<Contador itens={daSessao} className="contador-titulo" /></h1>
@@ -663,6 +675,7 @@ export default function SessaoAoVivo({ coresPadrao = {}, capInicial, msgsIniciai
             {souEquipe && <Exportar capitulo={cap.id} />}
             <button className="btn" aria-pressed={painel === 'busca'} title="Buscar um texto nesta sessão" onClick={() => setPainel(painel === 'busca' ? null : 'busca')}>🔍 Buscar</button>
             <button className="btn" title="Ocultar o cabeçalho" aria-label="Ocultar cabeçalho" onClick={() => trocarCab(true)}>▴ Ocultar</button>
+            {celular && <button className="btn" title="Esconde tudo e deixa só o título e as abas da sessão, para ler a cena com mais espaço" onClick={() => trocarMax(true)}>⤢ Ocultar máximo</button>}
             <button className="btn so-pc" aria-pressed={esqFechada && dirFechada} onClick={() => { const f = !(esqFechada && dirFechada); setEsqFechada(f); setDirFechada(f); }}>Modo foco</button>
             <button className="btn" aria-pressed={semLinks} onClick={() => { setSemLinks(!semLinks); gravarLocal('dk-sem-links', !semLinks); }}>Ocultar links</button>
             <button className="btn" aria-pressed={painel === 'cores'} onClick={() => setPainel(painel === 'cores' ? null : 'cores')}>Cores</button>

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BlocosSecoes, Sumario, itensDoSumario, abrirAte, abrirTodos } from '../Secoes';
+import { BlocosSecoes, Sumario, itensDoSumario, abrirAte, BotaoDobrar } from '../Secoes';
 import Infobox from '../Infobox';
 
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -72,8 +72,7 @@ export default function PainelWiki({ pagina, abrir, paginas, fichas }) {
               {qp && <span className="small muted">{achado.n ? `${achado.i + 1}/${achado.n}` : '0'}</span>}
               {qp && achado.n > 1 && <><button className="btn" aria-label="Anterior" onClick={() => mostrar(achado.i - 1)}>‹</button><button className="btn" aria-label="Próximo" onClick={() => mostrar(achado.i + 1)}>›</button></>}
               {sumario.length > 0 && <button className="btn" aria-pressed={verSumario} title="Sumário" aria-label="Sumário" onClick={() => setVerSumario((v) => !v)}>☰</button>}
-              <button className="btn" title="Recolher todos os tópicos" aria-label="Recolher todos os tópicos" onClick={() => abrirTodos(caixa.current, false)}>⊟</button>
-              <button className="btn" title="Abrir todos os tópicos" aria-label="Abrir todos os tópicos" onClick={() => abrirTodos(caixa.current, true)}>⊞</button>
+              <BotaoDobrar caixa={caixa} compacto />
             </div>
             {verSumario && <Sumario itens={sumario} onIr={irPara} />}
             {dados.ficha && <Infobox ficha={dados.ficha} slugFoto={dados.fotoSlug} temFoto={dados.temFoto} fechada compacta />}

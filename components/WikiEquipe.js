@@ -3,13 +3,14 @@ import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import EnviarDocx from './EnviarDocx';
+import ApagarWikis from './ApagarWikis';
 import { tornarAtual, mudarEstado, salvarNotas } from '../app/acoes/wiki';
 import { definirPastas } from '../app/acoes/categorias';
 
 const ESTADOS = { publicada: 'Publicada', oculta: 'Oculta (anti-spoiler)', rascunho: 'Rascunho' };
 const data = (d) => d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—';
 
-export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrador, pastasAtuais = [], pastasForcadas = [], nomePagina, pastas = [] }) {
+export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrador, pastasAtuais = [], pastasForcadas = [], nomePagina, pastas = [], abas = [] }) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [msg, setMsg] = useState(null);
@@ -26,7 +27,7 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
   });
   return (
     <details className="card painel-equipe" open={versoes.some((v) => v.rascunho)}>
-      <summary>Equipe: versões, estado e categoria</summary>
+      <summary>Equipe: versões, estado, categoria e apagar</summary>
       <div style={{ display: 'grid', gap: 22, marginTop: 14 }}>
         <section>
           <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Estado da página</h3>
@@ -103,6 +104,12 @@ export default function WikiEquipe({ slug, estado, versoes, versaoAtual, narrado
           ) : <p className="small" style={{ margin: 0 }}>{pastasAtuais.map((p) => p.split('/').join(' › ')).join(' · ')} <span className="muted">· só o Narrador muda as categorias</span></p>}
           <p className="small muted" style={{ marginBottom: 0 }}>A página pode ficar em quantas categorias quiser e aparece em todas na árvore da Wiki.</p>
         </section>
+        {narrador && (
+          <section>
+            <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Apagar wiki</h3>
+            <ApagarWikis paginas={[{ slug, nome: nomePagina, abas }]} depois={(r) => { if (r.apagadas) router.push('/wiki'); }} />
+          </section>
+        )}
         {msg?.erro && <div className="msg erro">{msg.erro}</div>}
         {msg?.ok && <div className="msg ok">{msg.ok}</div>}
       </div>

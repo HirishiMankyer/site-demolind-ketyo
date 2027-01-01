@@ -20,7 +20,7 @@ export default async function Home() {
   const lidasInteiras = leituras ? w.pages.filter((p) => estadoLeitura(leituras[p.slug], p) === 'inteira').length : 0;
   const recentes = w.pages.map((p) => ({ ...p, quando: ultimaAtualizacao(p) })).sort((a, b) => b.quando.valor - a.quando.valor).slice(0, 8);
   const pages = w.pages.map((p) => ({ name: p.name, slug: p.slug, summary: p.summary, folder: rotuloPastas(p, w.conf) }));
-  const sec = (title, a, b) => <h2 className="dk-h1" style={{ background: a, borderLeftColor: b, marginTop: 0 }}>{title}</h2>;
+  const sec = (title, a, b) => <h2 className="dk-faixa" style={{ background: a, borderLeftColor: b, marginTop: 0 }}>{title}</h2>;
 
   return (
     <div className="wrap">
