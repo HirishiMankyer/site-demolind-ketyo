@@ -75,9 +75,17 @@ export async function apagarLocal(id) {
     if (!l) return { erro: 'Esse lugar não existe mais.' };
     const { count } = await sb.from('mundo_locais').select('id', { count: 'exact', head: true }).eq('pai', l.id);
     if (count) return { erro: `Esse lugar tem ${count} lugar${count === 1 ? '' : 'es'} dentro. Apague ou mova esses primeiro.` };
+    // imagens dos objetos e retratos dos NPCs deste lugar também saem do Storage
+    const [{ data: objs }, { data: npcs }] = await Promise.all([
+      sb.from('mundo_objetos').select('imagem').eq('local', l.id),
+      sb.from('mundo_npcs').select('id').eq('local', l.id)
+    ]);
+    const npcIds = (npcs || []).map((n) => n.id);
+    const { data: rets } = npcIds.length ? await sb.from('mundo_retratos').select('imagem').in('npc', npcIds) : { data: [] };
     const { error } = await sb.from('mundo_locais').delete().eq('id', l.id);
     if (error) return { erro: erroSql(error) };
-    if (l.imagem) await clienteAdmin()?.storage.from('mundo').remove([l.imagem]);
+    const imagens = [l.imagem, ...(objs || []).map((o) => o.imagem), ...(rets || []).map((r) => r.imagem)].filter(Boolean);
+    if (imagens.length) await clienteAdmin()?.storage.from('mundo').remove(imagens);
     atualizar();
     return { ok: true, pai: l.pai };
   } catch (e) { return { erro: e.message }; }

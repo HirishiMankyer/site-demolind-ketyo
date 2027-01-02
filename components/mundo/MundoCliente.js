@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { salvarLocal, salvarForma, mudarPai, apagarLocal, enviarImagem, tirarImagem } from '../../app/acoes/mundo';
 import PainelTeste from './PainelTeste';
+import DialogoNPC from './DialogoNPC';
+import { salvarObjeto, apagarObjeto, imagemObjeto, salvarPosicao, salvarNpc } from '../../app/acoes/mundoNpc';
 
 const LARG = 1000, ALT = 700;
 const TIPOS = { planeta: 'Planeta', regiao: 'Região', cidade: 'Cidade', bairro: 'Bairro', rua: 'Rua', edificio: 'Edifício', sala: 'Sala', lugar: 'Lugar' };
@@ -20,16 +22,23 @@ function centro(p) {
   return [cx / (3 * a), cy / (3 * a)];
 }
 
-export default function MundoCliente({ local, caminho, filhos, netos, visitados, equipe, relogio, destinos }) {
+export default function MundoCliente({ local, caminho, filhos, netos, visitados, equipe, relogio, destinos, objetos = [], npcs = [] }) {
   const router = useRouter();
   const [pend, iniciar] = useTransition();
   const [msg, setMsg] = useState(null);
   const [desenhando, setDesenhando] = useState(null); // id do lugar cuja área está sendo desenhada
   const [pontos, setPontos] = useState([]);
   const svg = useRef(null);
+  const [aberto, setAberto] = useState(null);      // { tipo: 'objeto' | 'npc', id }
+  const [marcando, setMarcando] = useState(null);  // { tipo, id, nome }: próximo toque no mapa marca a posição
+  const painel = useRef(null);
+  const abrir = (tipo, id) => { setAberto({ tipo, id }); setTimeout(() => painel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); };
+  const noMapa = [...objetos.map((o) => ({ ...o, tipo: 'objeto' })), ...npcs.map((n) => ({ ...n, tipo: 'npc' }))].filter((x) => Array.isArray(x.posicao));
+  const objAberto = aberto?.tipo === 'objeto' ? objetos.find((o) => o.id === aberto.id) : null;
+  const npcAberto = aberto?.tipo === 'npc' ? npcs.find((n) => n.id === aberto.id) : null;
   const vistos = useMemo(() => new Set(visitados), [visitados]);
   const comArea = filhos.filter((f) => Array.isArray(f.forma) && f.forma.length >= 3);
-  const temMapa = comArea.length > 0 || local?.imagem || (equipe && desenhando);
+  const temMapa = comArea.length > 0 || local?.imagem || noMapa.length > 0 || (equipe && (desenhando || marcando));
   const fazer = (fn, depois) => iniciar(async () => {
     setMsg(null);
     const r = await fn();
@@ -37,11 +46,14 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
   });
 
   const clicarMapa = (e) => {
-    if (!desenhando || !svg.current) return;
+    if ((!desenhando && !marcando) || !svg.current) return;
     const pt = svg.current.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
     const p = pt.matrixTransform(svg.current.getScreenCTM().inverse());
-    setPontos((l) => [...l, [Math.round(p.x), Math.round(p.y)]]);
+    const ponto = [Math.round(p.x), Math.round(p.y)];
+    if (marcando) { const m = marcando; setMarcando(null); fazer(() => salvarPosicao(m.tipo, m.id, ponto)); return; }
+    setPontos((l) => [...l, ponto]);
   };
+  const comecarMarcar = (tipo, x) => { setMarcando({ tipo, id: x.id, nome: x.nome }); setDesenhando(null); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const comecarDesenho = (f) => { setDesenhando(f.id); setPontos(Array.isArray(f.forma) ? f.forma : []); setMsg(null); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const alvo = filhos.find((f) => f.id === desenhando);
 
@@ -72,8 +84,18 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
         </div>
       )}
 
+      {marcando && (
+        <div className="mundo-desenho" role="status">
+          <b>Toque no mapa onde fica "{marcando.nome}".</b>
+          <div className="row" style={{ gap: 6, marginTop: 6 }}>
+            <button className="btn" onClick={() => { const m = marcando; setMarcando(null); fazer(() => salvarPosicao(m.tipo, m.id, null)); }}>Tirar do mapa</button>
+            <button className="btn" onClick={() => setMarcando(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
       {temMapa && (
-        <div className={`mundo-mapa ${desenhando ? 'desenhando' : ''}`}>
+        <div className={`mundo-mapa ${desenhando || marcando ? 'desenhando' : ''}`}>
           <svg ref={svg} viewBox={`0 0 ${LARG} ${ALT}`} role="img" aria-label={`Mapa de ${local ? local.nome : 'Mundo'}`} onClick={clicarMapa}>
             {local?.imagem
               ? <image href={`/api/mundo/imagem/${local.id}?v=${encodeURIComponent(local.imagem)}`} x="0" y="0" width={LARG} height={ALT} preserveAspectRatio="xMidYMid slice" />
@@ -92,6 +114,19 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
                 </g>
               );
             })}
+            {noMapa.map((x) => {
+              const [mx, my] = x.posicao;
+              const ir = () => { if (!desenhando && !marcando) abrir(x.tipo, x.id); };
+              return (
+                <g key={x.tipo + x.id} className={`mundo-marca ${x.tipo} ${x.estado === 'rascunho' ? 'rascunho' : ''}`} tabIndex={desenhando || marcando ? -1 : 0} role="button"
+                  aria-label={x.tipo === 'npc' ? `Falar com ${x.nome}` : `Examinar ${x.nome}`}
+                  onClick={(e) => { e.stopPropagation(); ir(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } }}>
+                  <circle cx={mx} cy={my} r="30" />
+                  <text x={mx} y={my + 1} textAnchor="middle" dominantBaseline="central" className="mundo-marca-ico">{x.icone || (x.tipo === 'npc' ? '💬' : '🔍')}</text>
+                  <text x={mx} y={my + 48} textAnchor="middle" dominantBaseline="central" className="mundo-marca-nome">{x.nome}</text>
+                </g>
+              );
+            })}
             {desenhando && pontos.length > 0 && (
               <g className="mundo-novo">
                 {pontos.length >= 3 ? <polygon points={pontos.map((p) => p.join(',')).join(' ')} /> : <polyline points={pontos.map((p) => p.join(',')).join(' ')} />}
@@ -106,6 +141,54 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
 
       {local?.descricao && <section className="mundo-desc">{local.descricao.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</section>}
       {local?.wiki && <p><Link className="btn" href={`/wiki/${local.wiki}`}>📖 Ler na Wiki</Link></p>}
+
+      {aberto && (
+        <div ref={painel} className="mundo-painel">
+          {objAberto && (
+            <div className="mundo-examinar">
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <b>{objAberto.icone ? `${objAberto.icone} ` : '🔍 '}{objAberto.nome}</b>
+                <button className="btn" onClick={() => setAberto(null)} aria-label="Fechar">✕</button>
+              </div>
+              {objAberto.imagem && <img className="mundo-examinar-img" src={`/api/mundo/objeto/${objAberto.id}?v=${encodeURIComponent(objAberto.imagem)}`} alt={objAberto.nome} />}
+              {(objAberto.texto || 'Nada de especial.').split(/\n{2,}/).map((t, i) => <p key={i}>{t}</p>)}
+              {objAberto.wiki && <Link className="btn" href={`/wiki/${objAberto.wiki}`}>📖 Ler na Wiki</Link>}
+            </div>
+          )}
+          {npcAberto && <DialogoNPC key={npcAberto.id} npc={npcAberto} onFechar={() => setAberto(null)} />}
+        </div>
+      )}
+
+      {(objetos.length > 0 || npcs.length > 0) && (
+        <section className="mundo-lugares">
+          <h2>Aqui você encontra</h2>
+          <ul>
+            {npcs.map((n) => (
+              <li key={'n' + n.id} className="mundo-cartao mc-azul">
+                <button className="mundo-cartao-link mundo-cartao-botao" onClick={() => abrir('npc', n.id)}>
+                  <span className="mundo-cartao-ico" aria-hidden="true">{n.icone || '💬'}</span>
+                  <span><b>{n.nome}</b>{n.descricao ? <span className="small muted"> · {n.descricao}</span> : null}</span>
+                  <span className="small muted">💬 Falar</span>
+                  {equipe && n.estado === 'rascunho' && <span className="chip aviso">Rascunho</span>}
+                </button>
+                {equipe && <button className="btn" onClick={() => comecarMarcar('npc', n)}>📍 {n.posicao ? 'Mover no mapa' : 'Marcar no mapa'}</button>}
+                {equipe && <Link className="btn" href={`/mundo/npc/${n.id}`}>✏ Falas e NPC</Link>}
+              </li>
+            ))}
+            {objetos.map((o) => (
+              <li key={'o' + o.id} className="mundo-cartao mc-ambar">
+                <button className="mundo-cartao-link mundo-cartao-botao" onClick={() => abrir('objeto', o.id)}>
+                  <span className="mundo-cartao-ico" aria-hidden="true">{o.icone || '🔍'}</span>
+                  <span><b>{o.nome}</b></span>
+                  <span className="small muted">👁 Examinar</span>
+                  {equipe && o.estado === 'rascunho' && <span className="chip aviso">Rascunho</span>}
+                </button>
+                {equipe && <button className="btn" onClick={() => comecarMarcar('objeto', o)}>📍 {o.posicao ? 'Mover no mapa' : 'Marcar no mapa'}</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {(filhos.length > 0 || equipe) && (
         <section className="mundo-lugares">
@@ -127,7 +210,7 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
         </section>
       )}
 
-      {equipe && <Editor local={local} destinos={destinos} pend={pend} fazer={fazer} router={router} />}
+      {equipe && <Editor local={local} destinos={destinos} pend={pend} fazer={fazer} router={router} objetos={objetos} />}
     </div>
   );
 }
@@ -154,7 +237,43 @@ function CamposLocal({ inicial, onSalvar, pend, rotulo }) {
   );
 }
 
-function Editor({ local, destinos, pend, fazer, router }) {
+function CamposObjeto({ inicial, onSalvar, pend, rotulo }) {
+  const [c, setC] = useState({ nome: '', icone: '', texto: '', wiki: '', ordem: 0, estado: 'rascunho', ...inicial });
+  const m = (k) => (e) => setC((x) => ({ ...x, [k]: e.target.value }));
+  return (
+    <form className="mundo-form" onSubmit={(e) => { e.preventDefault(); onSalvar(c); }}>
+      <div className="row" style={{ gap: 8 }}>
+        <label style={{ flex: 1 }}>Nome<input className="input" value={c.nome} onChange={m('nome')} maxLength={80} required /></label>
+        <label>Ícone<input className="input" value={c.icone} onChange={m('icone')} maxLength={8} placeholder="ex.: 🗿" style={{ width: 90 }} /></label>
+        <label>Ordem<input className="input" type="number" value={c.ordem} onChange={m('ordem')} style={{ width: 80 }} /></label>
+      </div>
+      <label>O que a pessoa descobre ao examinar<textarea className="input" rows={4} value={c.texto} onChange={m('texto')} maxLength={6000} /></label>
+      <div className="row" style={{ gap: 8 }}>
+        <label style={{ flex: 1 }}>Wiki ligada<input className="input" value={c.wiki || ''} onChange={m('wiki')} /></label>
+        <label>Situação<select className="input" value={c.estado} onChange={m('estado')}><option value="rascunho">Rascunho</option><option value="publicado">Publicado</option></select></label>
+      </div>
+      <button className="btn" disabled={pend}>{pend ? 'Salvando…' : rotulo}</button>
+    </form>
+  );
+}
+
+function CamposNpc({ onSalvar, pend }) {
+  const [c, setC] = useState({ nome: '', icone: '', descricao: '', estado: 'rascunho' });
+  const m = (k) => (e) => setC((x) => ({ ...x, [k]: e.target.value }));
+  return (
+    <form className="mundo-form" onSubmit={(e) => { e.preventDefault(); onSalvar(c); }}>
+      <div className="row" style={{ gap: 8 }}>
+        <label style={{ flex: 1 }}>Nome<input className="input" value={c.nome} onChange={m('nome')} maxLength={80} required /></label>
+        <label>Ícone<input className="input" value={c.icone} onChange={m('icone')} maxLength={8} placeholder="ex.: 🧑‍🔧" style={{ width: 90 }} /></label>
+      </div>
+      <label>Quem é (uma linha, aparece na lista)<input className="input" value={c.descricao} onChange={m('descricao')} maxLength={600} /></label>
+      <button className="btn" disabled={pend}>{pend ? 'Criando…' : 'Criar NPC e escrever as falas'}</button>
+    </form>
+  );
+}
+
+function Editor({ local, destinos, pend, fazer, router, objetos = [] }) {
+  const [novoObj, setNovoObj] = useState(0);
   const [novo, setNovo] = useState(0);
   const [pai, setPai] = useState(local?.pai ?? '');
   const [apagar, setApagar] = useState(false);
@@ -168,6 +287,15 @@ function Editor({ local, destinos, pend, fazer, router }) {
       </details>
       {local && (
         <>
+          <details>
+            <summary>＋ Novo NPC aqui</summary>
+            <CamposNpc pend={pend} onSalvar={(c) => fazer(() => salvarNpc({ ...c, local: local.id }), (r) => router.push(`/mundo/npc/${r.id}`))} />
+          </details>
+          <details>
+            <summary>＋ Novo objeto para examinar</summary>
+            <CamposObjeto key={'no' + novoObj} inicial={{}} pend={pend} rotulo="Criar objeto" onSalvar={(c) => fazer(() => salvarObjeto({ ...c, local: local.id }), () => setNovoObj((n) => n + 1))} />
+          </details>
+          {objetos.map((o) => <EditarObjeto key={o.id + o.atualizado_em} o={o} pend={pend} fazer={fazer} />)}
           <details>
             <summary>Editar "{local.nome}"</summary>
             <CamposLocal key={local.id + local.atualizado_em} inicial={local} pend={pend} rotulo="Salvar mudanças" onSalvar={(c) => fazer(() => salvarLocal({ ...c, id: local.id }))} />
@@ -196,7 +324,7 @@ function Editor({ local, destinos, pend, fazer, router }) {
             <summary>Apagar "{local.nome}"</summary>
             {!apagar ? <button className="btn perigo" style={{ marginTop: 6 }} onClick={() => setApagar(true)}>Apagar este lugar</button> : (
               <div className="caixa-perigo" style={{ marginTop: 6 }}>
-                Apagar "{local.nome}" de vez? As visitas a ele também somem.
+                Apagar "{local.nome}" de vez? Os objetos, os NPCs (com as falas) e as visitas dele também somem.
                 <div className="row" style={{ gap: 6, marginTop: 6 }}>
                   <button className="btn perigo" disabled={pend} onClick={() => fazer(() => apagarLocal(local.id), (r) => router.push(r.pai ? `/mundo/${r.pai}` : '/mundo'))}>Apagar de vez</button>
                   <button className="btn" onClick={() => setApagar(false)}>Cancelar</button>
@@ -207,5 +335,27 @@ function Editor({ local, destinos, pend, fazer, router }) {
         </>
       )}
     </section>
+  );
+}
+
+function EditarObjeto({ o, pend, fazer }) {
+  const arq = useRef(null);
+  const [apagar, setApagar] = useState(false);
+  return (
+    <details>
+      <summary>Objeto: {o.icone} {o.nome}{o.estado === 'rascunho' ? ' (rascunho)' : ''}</summary>
+      <CamposObjeto inicial={o} pend={pend} rotulo="Salvar objeto" onSalvar={(c) => fazer(() => salvarObjeto({ ...c, id: o.id }))} />
+      <div className="row" style={{ gap: 6, marginTop: 8 }}>
+        <span className="small">Imagem de perto:</span>
+        <input ref={arq} type="file" accept="image/png,image/jpeg,image/webp" />
+        <button className="btn" disabled={pend} onClick={() => { const f = arq.current?.files?.[0]; if (!f) return; const fd = new FormData(); fd.set('id', String(o.id)); fd.set('arquivo', f); fazer(() => imagemObjeto(fd)); }}>Enviar</button>
+        {o.imagem && <button className="btn" disabled={pend} onClick={() => { const fd = new FormData(); fd.set('id', String(o.id)); fd.set('tirar', '1'); fazer(() => imagemObjeto(fd)); }}>Tirar imagem</button>}
+      </div>
+      <div style={{ marginTop: 8 }}>
+        {!apagar ? <button className="btn perigo" onClick={() => setApagar(true)}>Apagar objeto</button> : (
+          <span className="row" style={{ gap: 6 }}><span className="small">Apagar "{o.nome}"?</span><button className="btn perigo" disabled={pend} onClick={() => fazer(() => apagarObjeto(o.id))}>Apagar</button><button className="btn" onClick={() => setApagar(false)}>Cancelar</button></span>
+        )}
+      </div>
+    </details>
   );
 }

@@ -21,6 +21,16 @@ export default async function VerLocal({ id = null }) {
     visitados = (data || []).map((x) => x.local);
   }
   const filhos = m.filhos(local?.id ?? null);
+  // objetos e NPCs deste lugar (a raiz do Mundo não tem)
+  let objetos = [], npcs = [];
+  if (local) {
+    const [o, n] = await Promise.all([
+      sb.from('mundo_objetos').select('*').eq('local', local.id).order('ordem').order('nome'),
+      sb.from('mundo_npcs').select('id, nome, icone, descricao, posicao, estado, ordem, fala_inicial').eq('local', local.id).order('ordem').order('nome')
+    ]);
+    objetos = (o.data || []).filter((x) => !rel.comoMembro || x.estado === 'publicado');
+    npcs = (n.data || []).filter((x) => !rel.comoMembro || x.estado === 'publicado');
+  }
   // para "mover para": todos os lugares, menos este e os que estão dentro dele
   const dentro = new Set();
   if (local) { const marcar = (x) => { dentro.add(x); m.filhos(x).forEach((f) => marcar(f.id)); }; marcar(local.id); }
@@ -35,6 +45,8 @@ export default async function VerLocal({ id = null }) {
       equipe={equipe}
       relogio={{ iso: rel.agora.toISOString(), teste: rel.teste, turno: rel.turno, hora: rel.hora, minuto: rel.minuto, dia: rel.dia, data: rel.data, comoMembro: !!rel.comoMembro }}
       destinos={destinos}
+      objetos={objetos}
+      npcs={npcs}
     />
   );
 }

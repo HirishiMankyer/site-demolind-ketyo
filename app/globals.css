@@ -1146,3 +1146,44 @@ body.sessao-max .sessao-abas .btn.sair-max { flex: 0 0 auto; }
   .mundo-icone { font-size: 38px; }
   .mundo-cartao { flex-wrap: wrap; }
 }
+/* Mundo, etapa 2: marcas no mapa, examinar, diálogo e editor de falas */
+.mundo-marca { cursor: pointer; outline: none; }
+.mundo-marca circle { fill: #fff; stroke: #2563eb; stroke-width: 4; }
+.mundo-marca.objeto circle { stroke: #b45309; }
+.mundo-marca.rascunho circle { stroke-dasharray: 8 5; }
+.mundo-marca:hover circle, .mundo-marca:focus-visible circle { stroke-width: 7; }
+.mundo-marca-ico { font-size: 30px; pointer-events: none; }
+.mundo-marca-nome { font-size: 20px; font-weight: 700; fill: #1f2937; paint-order: stroke; stroke: #fff; stroke-width: 6px; pointer-events: none; }
+[data-theme='dark'] .mundo-marca circle { fill: #1f1f24; }
+[data-theme='dark'] .mundo-marca-nome { fill: #f3f4f6; stroke: #111; }
+.mundo-cartao-botao { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.mundo-painel { margin: 8px 0 16px; }
+.mundo-examinar { border: 1px solid var(--border); border-left: 5px solid #b45309; border-radius: 10px; padding: 10px 14px; background: var(--surf); }
+.mundo-examinar-img { display: block; max-width: 100%; max-height: 360px; border-radius: 8px; margin: 8px 0; }
+.mundo-dialogo { display: flex; gap: 14px; border: 1px solid var(--border); border-left: 5px solid #2563eb; border-radius: 12px; padding: 12px 14px; background: var(--surf); align-items: flex-start; }
+.mundo-dialogo-retrato { flex: 0 0 150px; height: 190px; display: flex; align-items: flex-end; justify-content: center; border-radius: 10px; background: var(--surf2); overflow: hidden; }
+.mundo-dialogo-retrato img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.mundo-dialogo-retrato span { font-size: 64px; align-self: center; }
+.mundo-dialogo-corpo { flex: 1; min-width: 0; }
+.mundo-dialogo-nome { font-weight: 700; font-size: 15px; letter-spacing: .5px; margin-bottom: 4px; }
+.mundo-dialogo-fala { font-family: 'Noto Serif', Georgia, serif; font-size: 17px; line-height: 1.6; margin: 4px 0 10px; }
+.mundo-dialogo-log { list-style: none; padding: 0; margin: 0 0 6px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
+.mundo-dialogo-log .voce { color: var(--text); opacity: .75; }
+.mundo-dialogo-opcoes { display: grid; gap: 6px; }
+.mundo-dialogo-opcoes .btn { text-align: left; justify-content: flex-start; white-space: normal; }
+.mundo-dialogo-sair { justify-self: end; opacity: .8; }
+.mundo-retratos { display: flex; flex-wrap: wrap; gap: 10px; }
+.mundo-retrato { display: grid; gap: 4px; width: 130px; }
+.mundo-retrato img { width: 130px; height: 150px; object-fit: contain; background: var(--surf2); border-radius: 8px; }
+.mundo-fala { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--surf); }
+.mundo-fala.inicial { border-left: 5px solid #16a34a; }
+.mundo-fala.nova summary { cursor: pointer; font-weight: 600; }
+.mundo-respostas { border-top: 1px dashed var(--border); margin-top: 8px; padding-top: 6px; display: grid; gap: 6px; }
+.mundo-resposta { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto auto; gap: 6px; align-items: center; }
+@media (max-width: 760px) {
+  .mundo-dialogo { flex-direction: column; align-items: stretch; }
+  .mundo-dialogo-retrato { flex: 0 0 auto; height: 160px; }
+  .mundo-resposta { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .mundo-resposta input { grid-column: 1 / -1; }
+  .mundo-resposta select { grid-column: 1; }
+}
