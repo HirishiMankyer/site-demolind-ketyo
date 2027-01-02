@@ -3,21 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { falar } from '../../app/acoes/mundoNpc';
 
 // Conversa com um NPC: retrato (troca de expressão a cada fala), o que ele diz e as respostas para escolher.
-// As falas vêm do servidor uma por vez.
+// As falas vêm do servidor uma por vez, já filtradas pelas condições de quem está andando.
 export default function DialogoNPC({ npc, onFechar, falarFn = falar }) {
   const [estado, setEstado] = useState(null); // resposta do servidor
   const [log, setLog] = useState([]);        // falas anteriores desta conversa
   const [retrato, setRetrato] = useState(null);
   const [erro, setErro] = useState(null);
   const [pend, setPend] = useState(false);
+  const [anotado, setAnotado] = useState(false);
   const fim = useRef(null);
-  const ir = async (fala, escolha) => {
+  const ir = async (resposta) => {
     setPend(true); setErro(null);
-    const r = await falarFn(npc.id, fala);
+    const r = await falarFn(npc.id, resposta?.id ?? null);
     setPend(false);
     if (r.erro) { setErro(r.erro); return; }
-    setLog((l) => [...l, ...(estado?.texto ? [{ quem: npc.nome, texto: estado.texto }] : []), ...(escolha ? [{ quem: 'Você', texto: escolha }] : [])].slice(-12));
+    setLog((l) => [...l, ...(estado?.texto ? [{ quem: npc.nome, texto: estado.texto }] : []), ...(resposta ? [{ quem: 'Você', texto: resposta.texto }] : [])].slice(-12));
     if (r.retrato) setRetrato(r.retrato);
+    setAnotado(!!r.diario);
     setEstado(r);
   };
   const recomecar = () => { setLog([]); setEstado(null); ir(null); };
@@ -37,12 +39,19 @@ export default function DialogoNPC({ npc, onFechar, falarFn = falar }) {
           </ol>
         )}
         {!estado && !erro && <p className="muted">…</p>}
-        {estado?.fim && !estado.texto && <p className="muted">{npc.nome} não tem nada a dizer agora.</p>}
-        {estado?.texto && <p className="mundo-dialogo-fala" aria-live="polite">{estado.texto}</p>}
+        {estado?.fim && !estado.encerrou && <p className="muted">{npc.nome} não tem nada a dizer agora.</p>}
+        {estado?.texto && (
+          <p className={`mundo-dialogo-fala ${estado.especial ? 'especial' : ''}`} aria-live="polite">
+            {estado.especial && <span className="mundo-especial" title="Fala especial">✦ </span>}{estado.texto}
+          </p>
+        )}
+        {anotado && <p className="small mundo-anotado">📔 Anotado no seu Diário.</p>}
         {erro && <div className="msg erro">{erro}</div>}
         <div className="mundo-dialogo-opcoes" ref={fim}>
           {!acabou && estado?.respostas?.map((r) => (
-            <button key={r.id} className="btn" disabled={pend} onClick={() => (r.proxima ? ir(r.proxima, r.texto) : (setLog((l) => [...l, { quem: npc.nome, texto: estado.texto }, { quem: 'Você', texto: r.texto }].slice(-12)), setEstado({ ...estado, texto: null, respostas: [], encerrou: true })))}>{r.texto}</button>
+            <button key={r.id} className={`btn ${r.especial ? 'especial' : ''}`} disabled={pend} onClick={() => ir(r)}>
+              {r.especial && <span className="mundo-especial" aria-label="Resposta especial">✦ </span>}{r.texto}
+            </button>
           ))}
           {acabou && (
             <>

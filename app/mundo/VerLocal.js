@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getViewer, ehEquipe } from '../../lib/viewer';
 import { clienteServidor } from '../../lib/supabase/server';
-import { carregarMundo, relogioMundo } from '../../lib/mundo';
+import { carregarMundo, relogioMundo, comoMundo } from '../../lib/mundo';
 import MundoCliente from '../../components/mundo/MundoCliente';
 
 // Um lugar do Mundo (ou a raiz, sem id): mapa com os lugares de dentro, descrição e, para a Equipe, o editor e o painel de teste
@@ -14,9 +14,13 @@ export default async function VerLocal({ id = null }) {
   if (m.erro) return <div className="wrap"><div className="msg erro">{m.erro}</div></div>;
   const local = id != null ? m.byId[id] : null;
   if (id != null && !local) notFound();
+  const como = await comoMundo(sb, v, equipe);
   let visitados = [];
   if (v) {
-    if (local) await sb.from('mundo_visitas').upsert({ perfil: v.id, local: local.id }, { onConflict: 'perfil,local', ignoreDuplicates: true });
+    if (local) {
+      const { error } = await sb.rpc('mundo_visitar', { p_local: local.id, p_como: como.como });
+      if (error) await sb.from('mundo_visitas').upsert({ perfil: v.id, local: local.id }, { onConflict: 'perfil,local', ignoreDuplicates: true });
+    }
     const { data } = await sb.from('mundo_visitas').select('local').eq('perfil', v.id);
     visitados = (data || []).map((x) => x.local);
   }
@@ -47,6 +51,8 @@ export default async function VerLocal({ id = null }) {
       destinos={destinos}
       objetos={objetos}
       npcs={npcs}
+      como={como}
+      logado={!!v}
     />
   );
 }
