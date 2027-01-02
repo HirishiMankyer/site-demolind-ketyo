@@ -151,6 +151,7 @@ export async function zerarMeuProgresso() {
   if (error) return { erro: erroSql(error) };
   await sb.from('mundo_progresso').delete().eq('perfil', v.id);
   await sb.from('mundo_diario').delete().eq('perfil', v.id);
+  await sb.from('mundo_humor').delete().eq('perfil', v.id);
   atualizar();
   return { ok: true };
 }

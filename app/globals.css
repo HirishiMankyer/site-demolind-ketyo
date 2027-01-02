@@ -1226,3 +1226,28 @@ body.sessao-max .sessao-abas .btn.sair-max { flex: 0 0 auto; }
 @media (max-width: 760px) {
   .mundo-resposta { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 }
+
+/* Mundo etapa 4: consequências, conversas para ouvir */
+.mundo-marca.conversa circle { stroke: #be185d; stroke-dasharray: 3 4; }
+.mundo-humor { font-size: 18px; }
+.mundo-bloqueado { color: #b91c1c; }
+[data-theme='dark'] .mundo-bloqueado { color: #fca5a5; }
+.mundo-ouvir { border: 1px solid var(--border); border-left: 5px solid #be185d; border-radius: 12px; padding: 12px 14px; background: var(--surf); }
+.mundo-ouvir-linhas { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; font-family: 'Noto Serif', Georgia, serif; line-height: 1.55; }
+.mundo-ouvir-linhas li { animation: mundo-aparece .4s ease; }
+.mundo-ouvir-pontos { animation: mundo-pisca 1.2s infinite; }
+@keyframes mundo-aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes mundo-pisca { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .mundo-ouvir-linhas li, .mundo-ouvir-pontos { animation: none; } }
+.mundo-notar { display: grid; gap: 4px; margin: 6px 0; }
+.mundo-notar-barra { height: 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+.mundo-notar-barra > div { height: 100%; background: #d99a2b; transition: width .25s linear; }
+.mundo-notar-barra > div.perto { background: #dc2626; }
+.mundo-cond.efeito { border-left: 3px solid #7c3aed; }
+.mundo-linhas { display: grid; gap: 8px; }
+.mundo-linha { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.mundo-linha-botoes { display: flex; gap: 4px; }
+@media (max-width: 760px) {
+  .mundo-linha { grid-template-columns: minmax(0, 1fr) auto; }
+  .mundo-linha textarea { grid-column: 1 / -1; grid-row: 2; }
+}

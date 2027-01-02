@@ -26,12 +26,14 @@ export default async function VerLocal({ id = null }) {
   }
   const filhos = m.filhos(local?.id ?? null);
   // objetos e NPCs deste lugar (a raiz do Mundo não tem)
-  let objetos = [], npcs = [];
+  let objetos = [], npcs = [], conversas = [];
   if (local) {
     const [o, n] = await Promise.all([
       sb.from('mundo_objetos').select('*').eq('local', local.id).order('ordem').order('nome'),
       sb.from('mundo_npcs').select('id, nome, icone, descricao, posicao, estado, ordem, fala_inicial').eq('local', local.id).order('ordem').order('nome')
     ]);
+    const cv = await sb.rpc('mundo_conversas_do_local', { p_local: local.id, p_como: como.como, p_hora: rel.teste ? rel.agora.toISOString() : null });
+    conversas = (cv.data || []).filter((x) => !rel.comoMembro || x.estado === 'publicado');
     objetos = (o.data || []).filter((x) => !rel.comoMembro || x.estado === 'publicado');
     npcs = (n.data || []).filter((x) => !rel.comoMembro || x.estado === 'publicado');
   }
@@ -52,6 +54,7 @@ export default async function VerLocal({ id = null }) {
       objetos={objetos}
       npcs={npcs}
       como={como}
+      conversas={conversas}
       logado={!!v}
     />
   );
