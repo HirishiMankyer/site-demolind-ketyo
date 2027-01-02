@@ -25,7 +25,7 @@ function cortarRuns(runs, n) {
 }
 const textoDe = (runs) => runs.map((r) => r.t || '').join('');
 
-export default function LeitorCapitulo({ secoes, midiaUrl, chave, previews = {} }) {
+export default function LeitorCapitulo({ secoes, midiaUrl, chave, previews = {}, onProgresso }) {
   const [modo, setModo] = useState('livro');
   const [duas, setDuas] = useState(true);
   const [idx, setIdx] = useState(0);
@@ -198,6 +198,23 @@ export default function LeitorCapitulo({ secoes, midiaUrl, chave, previews = {} 
     setPv({ ...d, x: Math.max(8, Math.min(r.left, window.innerWidth - 340)), y: r.bottom + 168 > window.innerHeight ? r.top - 150 : r.bottom + 8 });
   };
 
+  // progresso da leitura (0 a 100): no modo livro, até a folha à vista; no modo página, até onde a tela chegou
+  const corrido = useRef(null);
+  useEffect(() => {
+    if (!onProgresso) return;
+    if (modo === 'livro') { if (total) onProgresso(Math.round((Math.min(inicio + porVez, total) / total) * 100)); return; }
+    const medir = () => {
+      const el = corrido.current; if (!el) return;
+      const r = el.getBoundingClientRect();
+      const visto = Math.min(r.height, Math.max(0, window.innerHeight - r.top));
+      onProgresso(r.height ? Math.round((visto / r.height) * 100) : 0);
+    };
+    medir();
+    window.addEventListener('scroll', medir, { passive: true });
+    window.addEventListener('resize', medir);
+    return () => { window.removeEventListener('scroll', medir); window.removeEventListener('resize', medir); };
+  }, [modo, inicio, porVez, total, onProgresso]);
+
   // blocos com id para o medidor reaproveitar o HTML
   const comId = useMemo(() => { let n = 0; for (const s of secoes) for (const b of s.blocos) b.__id = n++; return secoes; }, [secoes]);
 
@@ -226,7 +243,7 @@ export default function LeitorCapitulo({ secoes, midiaUrl, chave, previews = {} 
       </div>
 
       {modo === 'pagina' ? (
-        <div className="fiel-corrido">
+        <div className="fiel-corrido" ref={corrido}>
           {secoes.map((s, si) => {
             const f = Math.min(1, (largura || s.largura) / s.largura);
             const larg = Math.min(s.largura, largura || s.largura);

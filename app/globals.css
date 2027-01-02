@@ -1076,3 +1076,10 @@ body.sessao-max .sessao-cab-mini.max .btn { padding: 3px 8px; font-size: 12px; }
 body.sessao-max .zoom-cena { opacity: .55; }
 body.sessao-max .digitando:empty { display: none; }
 body.sessao-max .sessao-abas .btn.sair-max { flex: 0 0 auto; }
+
+/* Equipe › Leitores */
+.chip.ok { background: #e7f6ec; border-color: #a7dcb6; color: #166534; }
+.chip.aviso { background: #fff4e0; border-color: #f3cf8f; color: #92400e; }
+[data-theme='dark'] .chip.ok { background: #10291a; border-color: #1f5a35; color: #86efac; }
+[data-theme='dark'] .chip.aviso { background: #2a1f0c; border-color: #6b4a12; color: #fcd34d; }
+.barra-pct { display: inline-block; width: 70px; height: 7px; border-radius: 4px; vertical-align: middle; background: linear-gradient(90deg, var(--accent, #2563eb) var(--p), var(--border, #d5dce6) var(--p)); }
