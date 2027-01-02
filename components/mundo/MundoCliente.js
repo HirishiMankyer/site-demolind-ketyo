@@ -6,7 +6,8 @@ import { salvarLocal, salvarForma, mudarPai, apagarLocal, enviarImagem, tirarIma
 import PainelTeste from './PainelTeste';
 import DialogoNPC from './DialogoNPC';
 import SeletorComo from './SeletorComo';
-import { salvarObjeto, apagarObjeto, imagemObjeto, salvarPosicao, salvarNpc, examinar } from '../../app/acoes/mundoNpc';
+import OuvirConversa from './OuvirConversa';
+import { salvarObjeto, apagarObjeto, imagemObjeto, salvarPosicao, salvarNpc, examinar, salvarConversa } from '../../app/acoes/mundoNpc';
 
 const LARG = 1000, ALT = 700;
 const TIPOS = { planeta: 'Planeta', regiao: 'Região', cidade: 'Cidade', bairro: 'Bairro', rua: 'Rua', edificio: 'Edifício', sala: 'Sala', lugar: 'Lugar' };
@@ -23,7 +24,7 @@ function centro(p) {
   return [cx / (3 * a), cy / (3 * a)];
 }
 
-export default function MundoCliente({ local, caminho, filhos, netos, visitados, equipe, relogio, destinos, objetos = [], npcs = [], como = { como: 0, opcoes: [] }, logado = false }) {
+export default function MundoCliente({ local, caminho, filhos, netos, visitados, equipe, relogio, destinos, objetos = [], npcs = [], conversas = [], como = { como: 0, opcoes: [] }, logado = false }) {
   const router = useRouter();
   const [pend, iniciar] = useTransition();
   const [msg, setMsg] = useState(null);
@@ -38,9 +39,10 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
     setAnotado(null);
     if (tipo === 'objeto' && logado) examinar(id).then((r) => { if (r?.diario) setAnotado(id); });
     setAberto({ tipo, id }); setTimeout(() => painel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); };
-  const noMapa = [...objetos.map((o) => ({ ...o, tipo: 'objeto' })), ...npcs.map((n) => ({ ...n, tipo: 'npc' }))].filter((x) => Array.isArray(x.posicao));
+  const noMapa = [...objetos.map((o) => ({ ...o, tipo: 'objeto' })), ...npcs.map((n) => ({ ...n, tipo: 'npc' })), ...conversas.map((c) => ({ ...c, nome: c.titulo || 'Conversa', icone: '💭', tipo: 'conversa' }))].filter((x) => Array.isArray(x.posicao));
   const objAberto = aberto?.tipo === 'objeto' ? objetos.find((o) => o.id === aberto.id) : null;
   const npcAberto = aberto?.tipo === 'npc' ? npcs.find((n) => n.id === aberto.id) : null;
+  const convAberta = aberto?.tipo === 'conversa' ? conversas.find((c) => c.id === aberto.id) : null;
   const vistos = useMemo(() => new Set(visitados), [visitados]);
   const comArea = filhos.filter((f) => Array.isArray(f.forma) && f.forma.length >= 3);
   const temMapa = comArea.length > 0 || local?.imagem || noMapa.length > 0 || (equipe && (desenhando || marcando));
@@ -126,7 +128,7 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
               const ir = () => { if (!desenhando && !marcando) abrir(x.tipo, x.id); };
               return (
                 <g key={x.tipo + x.id} className={`mundo-marca ${x.tipo} ${x.estado === 'rascunho' ? 'rascunho' : ''}`} tabIndex={desenhando || marcando ? -1 : 0} role="button"
-                  aria-label={x.tipo === 'npc' ? `Falar com ${x.nome}` : `Examinar ${x.nome}`}
+                  aria-label={x.tipo === 'npc' ? `Falar com ${x.nome}` : x.tipo === 'conversa' ? `Ouvir: ${x.nome}` : `Examinar ${x.nome}`}
                   onClick={(e) => { e.stopPropagation(); ir(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } }}>
                   <circle cx={mx} cy={my} r="30" />
                   <text x={mx} y={my + 1} textAnchor="middle" dominantBaseline="central" className="mundo-marca-ico">{x.icone || (x.tipo === 'npc' ? '💬' : '🔍')}</text>
@@ -164,10 +166,11 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
             </div>
           )}
           {npcAberto && <DialogoNPC key={npcAberto.id} npc={npcAberto} onFechar={() => setAberto(null)} />}
+          {convAberta && <OuvirConversa key={convAberta.id} conversa={convAberta} npcs={npcs} onFechar={() => setAberto(null)} />}
         </div>
       )}
 
-      {(objetos.length > 0 || npcs.length > 0) && (
+      {(objetos.length > 0 || npcs.length > 0 || conversas.length > 0) && (
         <section className="mundo-lugares">
           <h2>Aqui você encontra</h2>
           <ul>
@@ -181,6 +184,18 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
                 </button>
                 {equipe && <button className="btn" onClick={() => comecarMarcar('npc', n)}>📍 {n.posicao ? 'Mover no mapa' : 'Marcar no mapa'}</button>}
                 {equipe && <Link className="btn" href={`/mundo/npc/${n.id}`}>✏ Falas e NPC</Link>}
+              </li>
+            ))}
+            {conversas.map((c) => (
+              <li key={'c' + c.id} className="mundo-cartao mc-rosa">
+                <button className="mundo-cartao-link mundo-cartao-botao" onClick={() => abrir('conversa', c.id)}>
+                  <span className="mundo-cartao-ico" aria-hidden="true">💭</span>
+                  <span><b>{c.titulo || 'Uma conversa'}</b>{c.npcs?.length ? <span className="small muted"> · {c.npcs.join(', ')}</span> : null}</span>
+                  <span className="small muted">👂 Ouvir{c.ouvida ? ' (já ouviu)' : ''}</span>
+                  {equipe && c.estado === 'rascunho' && <span className="chip aviso">Rascunho</span>}
+                </button>
+                {equipe && <button className="btn" onClick={() => comecarMarcar('conversa', { id: c.id, nome: c.titulo || 'Conversa', posicao: c.posicao })}>📍 {c.posicao ? 'Mover no mapa' : 'Marcar no mapa'}</button>}
+                {equipe && <Link className="btn" href={`/mundo/conversa/${c.id}`}>✏ Editar conversa</Link>}
               </li>
             ))}
             {objetos.map((o) => (
@@ -301,6 +316,10 @@ function Editor({ local, destinos, pend, fazer, router, objetos = [] }) {
             <CamposNpc pend={pend} onSalvar={(c) => fazer(() => salvarNpc({ ...c, local: local.id }), (r) => router.push(`/mundo/npc/${r.id}`))} />
           </details>
           <details>
+            <summary>＋ Nova conversa entre NPCs (para ouvir)</summary>
+            <NovaConversa pend={pend} onSalvar={(titulo) => fazer(() => salvarConversa({ titulo, local: local.id }), (r) => router.push(`/mundo/conversa/${r.id}`))} />
+          </details>
+          <details>
             <summary>＋ Novo objeto para examinar</summary>
             <CamposObjeto key={'no' + novoObj} inicial={{}} pend={pend} rotulo="Criar objeto" onSalvar={(c) => fazer(() => salvarObjeto({ ...c, local: local.id }), () => setNovoObj((n) => n + 1))} />
           </details>
@@ -366,5 +385,16 @@ function EditarObjeto({ o, pend, fazer }) {
         )}
       </div>
     </details>
+  );
+}
+
+function NovaConversa({ onSalvar, pend }) {
+  const [titulo, setTitulo] = useState('');
+  return (
+    <form className="mundo-form" onSubmit={(e) => { e.preventDefault(); onSalvar(titulo); }}>
+      <p className="small muted" style={{ margin: 0 }}>Dois ou mais NPCs deste lugar conversando. Quem passa pode ouvir; se ficar tempo demais, eles notam. Depois de criar, você escreve as linhas e o que acontece ao ser notado.</p>
+      <label>Nome (aparece para todos)<input className="input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={80} placeholder="ex.: Cochicho no balcão" /></label>
+      <button className="btn" disabled={pend}>Criar conversa</button>
+    </form>
   );
 }
