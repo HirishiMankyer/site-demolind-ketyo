@@ -51,13 +51,13 @@ export default function PainelTeste({ relogio }) {
         <div style={{ marginTop: 8 }}>
           {!zerar ? <button className="btn" onClick={() => setZerar(true)}>Zerar meu progresso</button> : (
             <span className="row" style={{ gap: 6 }}>
-              <span className="small">Apagar os lugares que você já visitou, para testar do começo?</span>
+              <span className="small">Apagar os lugares visitados, o que você examinou, as conversas e o seu Diário (de todos os personagens), para testar do começo?</span>
               <button className="btn perigo" disabled={pend} onClick={() => { setZerar(false); fazer(zerarMeuProgresso, 'Seu progresso no Mundo foi zerado.'); }}>Zerar</button>
               <button className="btn" onClick={() => setZerar(false)}>Cancelar</button>
             </span>
           )}
         </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>Andar como protagonista ou personagem secundário entra na etapa dos diálogos.</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>Para andar como um protagonista, use <b>Andando como</b>, logo abaixo do título. A Equipe pode escolher qualquer protagonista, para testar as falas de cada um.</p>
         {msg?.erro && <div className="msg erro" style={{ marginTop: 8 }}>{msg.erro}</div>}
         {msg?.ok && <div className="msg ok" style={{ marginTop: 8 }}>{msg.ok}</div>}
       </div>

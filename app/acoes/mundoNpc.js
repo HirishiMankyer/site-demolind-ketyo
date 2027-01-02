@@ -3,9 +3,11 @@ import { revalidatePath } from 'next/cache';
 import { clienteServidor, clienteAdmin } from '../../lib/supabase/server';
 import { getViewer, ehEquipe } from '../../lib/viewer';
 import { slugify } from '../../lib/slug';
+import { cookies } from 'next/headers';
+import { limparCondicoes } from '../../lib/mundoCond';
 
 const atualizar = () => revalidatePath('/mundo', 'layout');
-const erroSql = (e) => (/mundo_(objetos|npcs|retratos|falas|respostas)|mundo_fala/.test(e.message) ? 'Falta rodar o mundo-npcs.sql no Supabase.' : e.message);
+const erroSql = (e) => (/condicoes|saudacao|nota_diario|diario|mundo_examinar|mundo_progresso/.test(e.message) ? 'Falta rodar o mundo-condicoes.sql no Supabase.' : /mundo_(objetos|npcs|retratos|falas|respostas)|mundo_fala/.test(e.message) ? 'Falta rodar o mundo-npcs.sql no Supabase.' : e.message);
 async function equipe() {
   const v = await getViewer();
   if (!ehEquipe(v)) return { erro: 'Só o Narrador e os editores mexem no Mundo.' };
@@ -32,7 +34,7 @@ export async function salvarObjeto(d) {
     const { sb, erro } = await equipe(); if (erro) return { erro };
     const nome = txt(d.nome, 80).trim();
     if (!nome) return { erro: 'Dê um nome ao objeto.' };
-    const c = { nome, icone: txt(d.icone, 8).trim(), texto: txt(d.texto, 6000), wiki: d.wiki ? slugify(String(d.wiki)).slice(0, 120) || null : null, ordem: num(d.ordem), estado: d.estado === 'publicado' ? 'publicado' : 'rascunho' };
+    const c = { nome, icone: txt(d.icone, 8).trim(), texto: txt(d.texto, 6000), wiki: d.wiki ? slugify(String(d.wiki)).slice(0, 120) || null : null, ordem: num(d.ordem), estado: d.estado === 'publicado' ? 'publicado' : 'rascunho', diario: d.diario !== false };
     const { data, error } = d.id ? await sb.from('mundo_objetos').update(c).eq('id', Number(d.id)).select('id').single() : await sb.from('mundo_objetos').insert({ ...c, local: Number(d.local) }).select('id').single();
     if (error) return { erro: erroSql(error) };
     atualizar();
@@ -136,7 +138,7 @@ export async function apagarRetrato(id) {
 export async function salvarFala(d) {
   try {
     const { sb, erro } = await equipe(); if (erro) return { erro };
-    const c = { titulo: txt(d.titulo, 80), texto: txt(d.texto, 3000), retrato: d.retrato ? Number(d.retrato) : null, ordem: num(d.ordem) };
+    const c = { titulo: txt(d.titulo, 80), texto: txt(d.texto, 3000), retrato: d.retrato ? Number(d.retrato) : null, ordem: num(d.ordem), condicoes: limparCondicoes(d.condicoes), saudacao: !!d.saudacao, nota_diario: txt(d.nota_diario, 1000).trim() || null };
     if (d.id) {
       const { error } = await sb.from('mundo_falas').update(c).eq('id', Number(d.id));
       if (error) return { erro: erroSql(error) };
@@ -172,7 +174,7 @@ export async function salvarResposta(d) {
     const { sb, erro } = await equipe(); if (erro) return { erro };
     const texto = txt(d.texto, 400).trim();
     if (!texto) return { erro: 'Escreva a resposta.' };
-    const c = { texto, proxima: d.proxima ? Number(d.proxima) : null, ordem: num(d.ordem) };
+    const c = { texto, proxima: d.proxima ? Number(d.proxima) : null, ordem: num(d.ordem), condicoes: limparCondicoes(d.condicoes) };
     const { error } = d.id ? await sb.from('mundo_respostas').update(c).eq('id', Number(d.id)) : await sb.from('mundo_respostas').insert({ ...c, fala: Number(d.fala) });
     if (error) return { erro: erroSql(error) };
     atualizar();
@@ -187,14 +189,35 @@ export async function apagarResposta(id) {
   return { ok: true };
 }
 
-// ---------- conversar (todos) ----------
-export async function falar(npc, fala = null) {
+// ---------- conversar e examinar (todos) ----------
+// com quem a pessoa anda e, para a Equipe, a hora de teste
+async function contexto(v) {
+  const c = await cookies();
+  const como = Number(c.get('dk_mundo_como')?.value || 0) || 0;
+  const hora = ehEquipe(v) ? c.get('dk_mundo_hora')?.value || null : null;
+  return { como, hora };
+}
+const limpar = (e) => (/mundo_fala|mundo_examinar|function .* does not exist/.test(e.message) ? 'Falta rodar o mundo-condicoes.sql no Supabase.' : e.message.replace(/^.*?: /, ''));
+// sem resposta, começa a conversa; com resposta, segue por ela
+export async function falar(npc, resposta = null) {
   try {
     const v = await getViewer();
     if (!v) return { erro: 'Entre na sua conta.' };
     const sb = await clienteServidor();
-    const { data, error } = await sb.rpc('mundo_fala', { p_npc: Number(npc), p_fala: fala ? Number(fala) : null });
-    if (error) return { erro: /mundo_fala/.test(error.message) ? 'Falta rodar o mundo-npcs.sql no Supabase.' : error.message.replace(/^.*?: /, '') };
+    const { como, hora } = await contexto(v);
+    const { data, error } = await sb.rpc('mundo_fala', { p_npc: Number(npc), p_resposta: resposta ? Number(resposta) : null, p_como: como, p_hora: hora });
+    if (error) return { erro: limpar(error) };
+    return { ok: true, ...data };
+  } catch (e) { return { erro: e.message }; }
+}
+export async function examinar(objeto) {
+  try {
+    const v = await getViewer();
+    if (!v) return { ok: true };
+    const sb = await clienteServidor();
+    const { como } = await contexto(v);
+    const { data, error } = await sb.rpc('mundo_examinar', { p_objeto: Number(objeto), p_como: como });
+    if (error) return { erro: limpar(error) };
     return { ok: true, ...data };
   } catch (e) { return { erro: e.message }; }
 }

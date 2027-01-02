@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { salvarLocal, salvarForma, mudarPai, apagarLocal, enviarImagem, tirarImagem } from '../../app/acoes/mundo';
 import PainelTeste from './PainelTeste';
 import DialogoNPC from './DialogoNPC';
-import { salvarObjeto, apagarObjeto, imagemObjeto, salvarPosicao, salvarNpc } from '../../app/acoes/mundoNpc';
+import SeletorComo from './SeletorComo';
+import { salvarObjeto, apagarObjeto, imagemObjeto, salvarPosicao, salvarNpc, examinar } from '../../app/acoes/mundoNpc';
 
 const LARG = 1000, ALT = 700;
 const TIPOS = { planeta: 'Planeta', regiao: 'Região', cidade: 'Cidade', bairro: 'Bairro', rua: 'Rua', edificio: 'Edifício', sala: 'Sala', lugar: 'Lugar' };
@@ -22,7 +23,7 @@ function centro(p) {
   return [cx / (3 * a), cy / (3 * a)];
 }
 
-export default function MundoCliente({ local, caminho, filhos, netos, visitados, equipe, relogio, destinos, objetos = [], npcs = [] }) {
+export default function MundoCliente({ local, caminho, filhos, netos, visitados, equipe, relogio, destinos, objetos = [], npcs = [], como = { como: 0, opcoes: [] }, logado = false }) {
   const router = useRouter();
   const [pend, iniciar] = useTransition();
   const [msg, setMsg] = useState(null);
@@ -32,7 +33,11 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
   const [aberto, setAberto] = useState(null);      // { tipo: 'objeto' | 'npc', id }
   const [marcando, setMarcando] = useState(null);  // { tipo, id, nome }: próximo toque no mapa marca a posição
   const painel = useRef(null);
-  const abrir = (tipo, id) => { setAberto({ tipo, id }); setTimeout(() => painel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); };
+  const [anotado, setAnotado] = useState(null); // id do objeto que acabou de entrar no Diário
+  const abrir = (tipo, id) => {
+    setAnotado(null);
+    if (tipo === 'objeto' && logado) examinar(id).then((r) => { if (r?.diario) setAnotado(id); });
+    setAberto({ tipo, id }); setTimeout(() => painel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); };
   const noMapa = [...objetos.map((o) => ({ ...o, tipo: 'objeto' })), ...npcs.map((n) => ({ ...n, tipo: 'npc' }))].filter((x) => Array.isArray(x.posicao));
   const objAberto = aberto?.tipo === 'objeto' ? objetos.find((o) => o.id === aberto.id) : null;
   const npcAberto = aberto?.tipo === 'npc' ? npcs.find((n) => n.id === aberto.id) : null;
@@ -68,7 +73,9 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
         {local && <span className="small muted">{TIPOS[local.tipo]}</span>}
         {equipe && local?.estado === 'rascunho' && <span className="chip aviso">Rascunho</span>}
         {local && <Link className="btn" href={local.pai ? `/mundo/${local.pai}` : '/mundo'}>↩ Voltar</Link>}
+        {logado && <Link className="btn" href="/mundo/diario">📔 Diário</Link>}
       </header>
+      {logado && <SeletorComo como={como} equipe={equipe} />}
 
       {equipe && <PainelTeste relogio={relogio} />}
 
@@ -152,6 +159,7 @@ export default function MundoCliente({ local, caminho, filhos, netos, visitados,
               </div>
               {objAberto.imagem && <img className="mundo-examinar-img" src={`/api/mundo/objeto/${objAberto.id}?v=${encodeURIComponent(objAberto.imagem)}`} alt={objAberto.nome} />}
               {(objAberto.texto || 'Nada de especial.').split(/\n{2,}/).map((t, i) => <p key={i}>{t}</p>)}
+              {anotado === objAberto.id && <p className="small mundo-anotado">📔 Anotado no seu Diário.</p>}
               {objAberto.wiki && <Link className="btn" href={`/wiki/${objAberto.wiki}`}>📖 Ler na Wiki</Link>}
             </div>
           )}
@@ -238,7 +246,7 @@ function CamposLocal({ inicial, onSalvar, pend, rotulo }) {
 }
 
 function CamposObjeto({ inicial, onSalvar, pend, rotulo }) {
-  const [c, setC] = useState({ nome: '', icone: '', texto: '', wiki: '', ordem: 0, estado: 'rascunho', ...inicial });
+  const [c, setC] = useState({ nome: '', icone: '', texto: '', wiki: '', ordem: 0, estado: 'rascunho', diario: true, ...inicial });
   const m = (k) => (e) => setC((x) => ({ ...x, [k]: e.target.value }));
   return (
     <form className="mundo-form" onSubmit={(e) => { e.preventDefault(); onSalvar(c); }}>
@@ -248,6 +256,7 @@ function CamposObjeto({ inicial, onSalvar, pend, rotulo }) {
         <label>Ordem<input className="input" type="number" value={c.ordem} onChange={m('ordem')} style={{ width: 80 }} /></label>
       </div>
       <label>O que a pessoa descobre ao examinar<textarea className="input" rows={4} value={c.texto} onChange={m('texto')} maxLength={6000} /></label>
+      <label className="check small"><input type="checkbox" checked={c.diario !== false} onChange={(e) => setC((x) => ({ ...x, diario: e.target.checked }))} /> Anotar no Diário de quem examinar</label>
       <div className="row" style={{ gap: 8 }}>
         <label style={{ flex: 1 }}>Wiki ligada<input className="input" value={c.wiki || ''} onChange={m('wiki')} /></label>
         <label>Situação<select className="input" value={c.estado} onChange={m('estado')}><option value="rascunho">Rascunho</option><option value="publicado">Publicado</option></select></label>

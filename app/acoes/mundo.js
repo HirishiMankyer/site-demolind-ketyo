@@ -149,6 +149,23 @@ export async function zerarMeuProgresso() {
   const sb = await clienteServidor();
   const { error } = await sb.from('mundo_visitas').delete().eq('perfil', v.id);
   if (error) return { erro: erroSql(error) };
+  await sb.from('mundo_progresso').delete().eq('perfil', v.id);
+  await sb.from('mundo_diario').delete().eq('perfil', v.id);
+  atualizar();
+  return { ok: true };
+}
+
+// Com quem andar no Mundo: 0 = visitante; senão um protagonista seu (a Equipe pode escolher qualquer um, para testar)
+export async function andarComo(id) {
+  const v = await getViewer();
+  if (!v) return { erro: 'Entre na sua conta.' };
+  const n = Number(id) || 0;
+  const c = await cookies();
+  if (!n) { c.delete('dk_mundo_como'); atualizar(); return { ok: true }; }
+  const sb = await clienteServidor();
+  const { error } = await sb.rpc('mundo_como', { p_como: n });
+  if (error) return { erro: /mundo_como/.test(error.message) ? 'Falta rodar o mundo-condicoes.sql no Supabase.' : error.message.replace(/^.*?: /, '') };
+  c.set('dk_mundo_como', String(n), opcoes);
   atualizar();
   return { ok: true };
 }

@@ -1187,3 +1187,42 @@ body.sessao-max .sessao-abas .btn.sair-max { flex: 0 0 auto; }
   .mundo-resposta input { grid-column: 1 / -1; }
   .mundo-resposta select { grid-column: 1; }
 }
+
+/* Mundo etapa 3: andar como, falas especiais, condições, Diário */
+.mundo-como { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14px; }
+.mundo-como select { width: auto; min-width: 180px; }
+.mundo-como.ligado label { font-weight: 700; color: #1d4ed8; }
+[data-theme='dark'] .mundo-como.ligado label { color: #93b4ff; }
+.mundo-especial { color: #b7791f; font-weight: 700; }
+.mundo-dialogo-fala.especial { border-left: 3px solid #d99a2b; padding-left: 10px; }
+.mundo-dialogo-opcoes .btn.especial, .btn.especial { border-color: #d99a2b; }
+.chip.especial { background: #fff3d6; color: #8a5a00; border-color: #e7c277; }
+[data-theme='dark'] .chip.especial { background: #3a2a0c; color: #f3c766; border-color: #6e5218; }
+.mundo-anotado { color: #166534; margin: 0 0 8px; }
+[data-theme='dark'] .mundo-anotado { color: #86efac; }
+.mundo-fala-extras { margin: 6px 0; border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; }
+.mundo-fala-extras summary { cursor: pointer; }
+.mundo-fala-extras > * + * { margin-top: 6px; }
+.mundo-conds { display: grid; gap: 6px; margin: 4px 0; }
+.mundo-cond { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
+.mundo-cond .input, .mundo-cond-nova { width: auto; max-width: 100%; }
+.mundo-resposta-conds { margin: -2px 0 8px 14px; padding: 6px 10px; border-left: 3px solid #d99a2b; }
+.mundo-diario-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.mundo-diario-abas .btn.ativo { background: var(--accent, #2563eb); color: #fff; border-color: transparent; }
+.mundo-progresso { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 16px; }
+.mundo-progresso > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surf); }
+.mundo-progresso b { font-size: 22px; display: block; }
+.mundo-progresso span { font-size: 13px; color: var(--muted, #64748b); }
+.mundo-diario-grupo h2 { font-size: 18px; margin: 18px 0 8px; }
+.mundo-diario { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.mundo-diario-item { border: 1px solid var(--border); border-left: 4px solid #64748b; border-radius: 10px; padding: 10px 12px; background: var(--surf); }
+.mundo-diario-item.fala { border-left-color: #2563eb; }
+.mundo-diario-item.objeto { border-left-color: #a16207; }
+.mundo-diario-cab { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mundo-diario-item p { margin: 6px 0 0; font-family: 'Noto Serif', Georgia, serif; line-height: 1.55; }
+.mundo-resposta { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto auto auto; }
+.mundo-form label.check, .mundo-fala-extras label.check { display: flex; gap: 6px; align-items: flex-start; }
+.mundo-form label.check input { width: auto; margin-top: 3px; }
+@media (max-width: 760px) {
+  .mundo-resposta { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+}
