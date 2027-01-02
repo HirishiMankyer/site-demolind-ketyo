@@ -20,6 +20,7 @@ export default async function EquipeLayout({ children }) {
         <Link className="btn" href="/equipe/membros">Membros{pendentes > 0 && <span className="contador">{pendentes}</span>}</Link>
         <Link className="btn" href="/equipe/wikis">Wikis</Link>
         {ehNarrador(v) && <Link className="btn" href="/equipe/categorias">Categorias da Wiki</Link>}
+        <Link className="btn" href="/mundo">🗺 Mundo (editor)</Link>
         <Link className="btn" href="/equipe/leitura">Leitura</Link>
         <Link className="btn" href="/equipe/leitores">📊 Leitores</Link>
         <Link className="btn" href="/equipe/visitas">Visualizações</Link>

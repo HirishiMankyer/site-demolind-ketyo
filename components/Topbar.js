@@ -73,6 +73,7 @@ export default function Topbar({ viewer, loginLigado, naoLidas }) {
           {viewer && <Link href="/noticias" className={on('/noticias')}>Notícias<ContadorPublicacoes aba="noticias" /></Link>}
           {viewer && <Link href="/extras" className={on('/extras')}>Extras<ContadorPublicacoes aba="extras" /></Link>}
           {viewer && <Link href="/forum" className={on('/forum')}>Fórum<ContadorForum /></Link>}
+          {viewer && <Link href="/mundo" className={on('/mundo')}>Mundo</Link>}
           <Link href="/biblioteca" className={on('/biblioteca')}>Biblioteca</Link>
           <Link href="/protagonistas" className={on('/protagonistas')}>Protagonistas</Link>
           <Link href="/membros" className={on('/membros')}>Membros</Link>
